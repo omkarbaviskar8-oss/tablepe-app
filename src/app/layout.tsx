@@ -1,0 +1,16 @@
+import type { Metadata } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "TablePe — QR Table Ordering & Hotel Dashboard",
+  description: "Smart QR Table Ordering, Owner PWA Dashboard & Multi-Hotel SaaS",
+  manifest: "/manifest.json",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="mr">
+      <body className="min-h-screen">{children}</body>
+    </html>
+  );
+}

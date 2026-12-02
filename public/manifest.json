@@ -1,0 +1,16 @@
+{
+  "name": "TablePe — Hotel Dashboard",
+  "short_name": "TablePe",
+  "description": "Smart QR Table Ordering & Hotel Dashboard",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#065f46",
+  "icons": [
+    {
+      "src": "/logo.jpg",
+      "sizes": "320x320",
+      "type": "image/jpeg"
+    }
+  ]
+}
