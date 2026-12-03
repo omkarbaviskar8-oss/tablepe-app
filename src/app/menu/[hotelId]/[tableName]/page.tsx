@@ -136,7 +136,8 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
 
   async function startOnlinePay() {
     if (!order) return;
-    const upi = `upi://pay?pa=${encodeURIComponent(hotel.upi_id || "hotel@upi")}&pn=${encodeURIComponent(hotel.name)}&am=${order.total}&cu=INR`;
+    const payAmt = Math.ceil(order.total / (splitCount || 1));
+    const upi = `upi://pay?pa=${encodeURIComponent(hotel.upi_id || "hotel@upi")}&pn=${encodeURIComponent(hotel.name)}&am=${payAmt}&cu=INR`;
     const qr = await QRCode.toDataURL(upi, { width: 160, margin: 1 });
     setPayQrUrl(qr);
     setOnlineTimer(60);
@@ -159,7 +160,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   }, 0);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-amber-50/60 via-white to-emerald-50/40">
+    <div className={`min-h-screen ${hotel.theme === "slate" ? "bg-slate-950" : "bg-gradient-to-b from-amber-50/60 via-white to-emerald-50/40"}`}>
       <div className="max-w-md mx-auto p-3 space-y-4 pb-28">
         {toast && <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg">{toast}</div>}
 
@@ -211,7 +212,13 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           <div className="bg-white rounded-3xl p-4 border-2 border-emerald-500 shadow-md space-y-3">
             <div className="flex justify-between items-center">
               <h3 className="font-extrabold text-base text-gray-900">तुमची चालू ऑर्डर</h3>
-              <span className="bg-emerald-100 text-emerald-800 font-extrabold text-sm px-3 py-1 rounded-xl">₹{order.total}</span>
+              <span className="bg-emerald-100 text-emerald-800 font-extrabold text-sm px-3 py-1 rounded-xl">एकूण: ₹{order.total}</span>
+            </div>
+            <div className="bg-gray-50 rounded-xl p-2.5 border text-xs space-y-1 text-gray-800">
+              {(order.items || []).map((it: any, idx: number) => (
+                <div key={idx} className="flex justify-between"><span>{it.name} × {it.qty}</span><strong>₹{it.price * it.qty}</strong></div>
+              ))}
+              {order.gst > 0 && <div className="flex justify-between text-gray-600 border-t pt-1"><span>GST (5%)</span><span>₹{order.gst}</span></div>}
             </div>
 
             <div className="bg-sky-50 border border-sky-200 p-3 rounded-2xl space-y-2">
@@ -257,11 +264,15 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
             {onlineTimer !== null && (
               <div className="bg-amber-50 border-2 border-amber-400 rounded-2xl p-3 text-center space-y-2">
                 <p className="text-xs font-bold text-amber-950">{t.oneMin}</p>
+                <div className="bg-white rounded-xl p-2 border border-amber-200 flex justify-around text-xs">
+                  <div><span className="text-gray-500 block">एकूण बिल</span><strong className="text-gray-900 text-sm">₹{order.total}</strong></div>
+                  <div className="border-l pl-3"><span className="text-gray-500 block">वाटा ({splitCount} जण)</span><strong className="text-emerald-700 text-sm">₹{Math.ceil(order.total / splitCount)}</strong></div>
+                </div>
                 <p className="text-xl font-extrabold text-red-600 font-mono">00:{String(onlineTimer).padStart(2, "0")}</p>
                 {payQrUrl && <img src={payQrUrl} alt="UPI QR" className="w-32 h-32 mx-auto rounded-xl border bg-white p-1" />}
                 <div className="flex flex-col gap-1.5">
                   {hotel.settings?.upiLink && (
-                    <a href={`upi://pay?pa=${encodeURIComponent(hotel.upi_id || "hotel@upi")}&pn=${encodeURIComponent(hotel.name)}&am=${order.total}&cu=INR`} className="bg-indigo-600 text-white font-bold py-2 rounded-xl text-xs">📲 GPay / PhonePe ने पेमेंट करा</a>
+                    <a href={`upi://pay?pa=${encodeURIComponent(hotel.upi_id || "hotel@upi")}&pn=${encodeURIComponent(hotel.name)}&am=${Math.ceil(order.total / (splitCount || 1))}&cu=INR`} className="bg-indigo-600 text-white font-bold py-2 rounded-xl text-xs">📲 GPay / PhonePe ने पेमेंट करा</a>
                   )}
                   {payQrUrl && (
                     <a href={payQrUrl} download={`${hotel.id}_pay_qr.png`} className="bg-white border border-gray-300 text-gray-900 font-bold py-2 rounded-xl text-xs">⬇️ QR सेव्ह करा</a>
@@ -275,11 +286,12 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         {order && order.pay_status === "paid" && (
           <div className="bg-white rounded-3xl p-4 border-2 border-emerald-400 shadow text-center space-y-3">
             <h3 className="font-extrabold text-lg text-emerald-800">🎉 पेमेंट पूर्ण! (₹{order.total})</h3>
-            <p className="text-xs font-bold text-gray-800 text-left">📲 बिलासाठी तुमचा WhatsApp नंबर द्या:</p><div className="flex gap-2">
+            <p className="text-xs font-bold text-gray-800 text-left">📲 बिलासाठी तुमचा WhatsApp नंबर द्या:</p>
+            <div className="flex gap-2">
               <input value={waNumber} onChange={(e) => setWaNumber(e.target.value)} placeholder="WhatsApp नंबर टाका" className="flex-1 border rounded-xl px-3 py-2 text-xs text-gray-900" />
               <button onClick={() => { supabase.from("orders").update({ whatsapp_number: waNumber }).eq("id", order.id); ping("नंबर सेव्ह झाला!"); }} className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs">पाठवा</button>
             </div>
-            <p className="text-xs font-bold text-gray-800 text-left">📲 बिलासाठी तुमचा WhatsApp नंबर द्या:</p><div className="flex gap-2">
+            <div className="flex gap-2">
               <button onClick={() => window.print()} className="flex-1 bg-slate-900 text-white font-bold py-2.5 rounded-xl text-xs">📄 Bill PDF</button>
               {hotel.settings?.review && hotel.google_review_url && (
                 <a href={hotel.google_review_url} target="_blank" rel="noreferrer" className="flex-1 bg-amber-400 text-slate-950 font-extrabold py-2.5 rounded-xl text-xs">⭐ Google Review</a>
