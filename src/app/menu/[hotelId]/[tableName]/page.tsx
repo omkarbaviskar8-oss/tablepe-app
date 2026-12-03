@@ -177,7 +177,17 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const upiDeepLink = `upi://pay?pa=${encodeURIComponent(hotel.upi_id || "tablepe@upi")}&pn=${encodeURIComponent(hotel.name)}&am=${perPerson}&cu=INR`;
 
   return (
-    <div className={`min-h-screen ${isDark ? "bg-slate-950" : "bg-stone-50"}`}>
+    <div
+      className={`min-h-screen ${isDark ? "bg-fixed" : "bg-stone-50"}`}
+      style={
+        isDark
+          ? {
+              background: "linear-gradient(135deg, #19104d 0%, #4c1d95 48%, #a855f7 74%, #f97316 100%)",
+              backgroundAttachment: "fixed",
+            }
+          : undefined
+      }
+    >
       <div className="max-w-md mx-auto p-3 space-y-4 pb-28">
         {!langChosen && (
           <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
@@ -207,7 +217,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           </div>
         )}
 
-        <div className={`bg-gradient-to-br ${THEME_GRADIENTS[hotel.theme] || THEME_GRADIENTS.emerald} text-white rounded-2xl p-4 shadow`}>
+        <div className={`bg-gradient-to-br ${THEME_GRADIENTS[hotel.theme] || THEME_GRADIENTS.emerald} text-white rounded-2xl p-4 shadow-lg border border-white/15`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <img src={hotel.logo_url || "/logo.jpg"} alt={hotel.name} className="w-10 h-10 rounded-xl object-cover" />
@@ -226,13 +236,13 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         </div>
 
         {hotel.promo_ad?.enabled && hotel.promo_ad?.text && (
-          <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 text-xs text-amber-950 font-bold">
+          <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 text-xs text-amber-950 font-bold shadow">
             ✨ ऑफर: {hotel.promo_ad.text}
           </div>
         )}
 
         {showWaterService && (
-          <div className="bg-white rounded-2xl p-3.5 border-2 border-sky-400 space-y-2.5 text-gray-900 shadow-sm">
+          <div className="bg-white/95 rounded-2xl p-3.5 border-2 border-sky-400 space-y-2.5 text-gray-900 shadow-lg">
             <div className="bg-sky-50 p-2.5 rounded-xl space-y-2">
               <p className="text-xs font-extrabold text-sky-900">{t.waterPrompt}</p>
               <div className="grid grid-cols-3 gap-1.5">
@@ -262,7 +272,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           </div>
         )}
 
-        <div className="bg-white rounded-2xl p-3 border space-y-2 text-gray-900">
+        <div className="bg-white/95 rounded-2xl p-3 border space-y-2 text-gray-900 shadow-lg">
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPh} className="w-full border rounded-xl px-3 py-2 text-xs bg-gray-50 text-gray-900" />
           <div className="flex gap-1.5 overflow-x-auto">
             {[["all", t.all], ["veg", t.veg], ["nonveg", t.nonveg], ["cold", t.cold]].map(([k, lbl]) => (
@@ -273,7 +283,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
 
         <div className="space-y-2.5">
           {filtered.map((item) => (
-            <div key={item.id} className="bg-white rounded-2xl p-3 border flex items-start gap-3 text-gray-900">
+            <div key={item.id} className="bg-white/95 rounded-2xl p-3 border flex items-start gap-3 text-gray-900 shadow-lg">
               <img src={item.image_url || "/logo.jpg"} alt={dishTitle(item)} className="w-20 h-20 rounded-xl object-cover shrink-0" />
               <div className="flex-1 min-w-0 space-y-1.5">
                 <div className="flex items-center gap-1.5">
@@ -305,7 +315,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         </div>
 
         {order && order.pay_status !== "paid" && (
-          <div className="bg-white rounded-2xl p-4 border-2 border-emerald-500 space-y-3 text-gray-900 shadow">
+          <div className="bg-white/95 rounded-2xl p-4 border-2 border-emerald-400 space-y-3 text-gray-900 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="font-extrabold text-base">तुमची चालू ऑर्डर</h3>
               <span className="bg-emerald-100 text-emerald-900 font-extrabold text-sm px-3 py-1 rounded-xl">एकूण: ₹{orderTotal}</span>
@@ -386,7 +396,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         )}
 
         {order && order.pay_status === "paid" && (
-          <div className="bg-white rounded-2xl p-4 border-2 border-emerald-400 text-center space-y-2.5 text-gray-900">
+          <div className="bg-white/95 rounded-2xl p-4 border-2 border-emerald-400 text-center space-y-2.5 text-gray-900 shadow-xl">
             <h3 className="font-extrabold text-base">🎉 पेमेंट पूर्ण! (₹{orderTotal})</h3>
             {Number(order.split_count) > 1 && (
               <p className="text-xs font-bold text-emerald-800">
