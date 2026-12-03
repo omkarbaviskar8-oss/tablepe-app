@@ -38,7 +38,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       const { data: m } = await supabase.from("menu_items").select("*").eq("hotel_id", hotelId);
       if (m) setMenu(m);
       await supabase.from("hotel_tables").upsert({ hotel_id: hotelId, table_name: tableName, status: "occupied" }, { onConflict: "hotel_id,table_name" });
-      const { data: tblRow } = await supabase.from("hotel_tables").select("status").eq("hotel_id", hotelId).eq("table_name", tableName).maybeSingle() : { data: null };
+      const { data: tblRow } = await supabase.from("hotel_tables").select("status").eq("hotel_id", hotelId).eq("table_name", tableName).maybeSingle();
       const { data: ord } = tblRow?.status === "ordered" ? await supabase
         .from("orders")
         .select("*")
@@ -209,24 +209,14 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           )}
         </div>
 
+        {/* TOP SECTION AFTER ORDER: Water Bottle + Quick Service + Optional Ad */}
         {order && order.pay_status !== "paid" && (
-          <div className="bg-white rounded-3xl p-4 border-2 border-emerald-500 shadow-md space-y-3">
-            <div className="flex justify-between items-center">
-              <h3 className="font-extrabold text-base text-gray-900">तुमची चालू ऑर्डर</h3>
-              <span className="bg-emerald-100 text-emerald-800 font-extrabold text-sm px-3 py-1 rounded-xl">एकूण: ₹{order.total}</span>
-            </div>
-            <div className="bg-gray-50 rounded-xl p-2.5 border text-xs space-y-1 text-gray-800">
-              {(order.items || []).map((it: any, idx: number) => (
-                <div key={idx} className="flex justify-between"><span>{it.name} × {it.qty}</span><strong>₹{it.price * it.qty}</strong></div>
-              ))}
-              {order.gst > 0 && <div className="flex justify-between text-gray-600 border-t pt-1"><span>GST (5%)</span><span>₹{order.gst}</span></div>}
-            </div>
-
+          <div className="bg-white rounded-3xl p-4 border-2 border-sky-400 shadow-md space-y-3">
             <div className="bg-sky-50 border border-sky-200 p-3 rounded-2xl space-y-2">
               <p className="text-xs font-extrabold text-sky-900">{t.waterPrompt}</p>
               <div className="grid grid-cols-3 gap-1.5">
                 {(hotel.water_options || []).map((w: any) => (
-                  <button key={w.id} onClick={() => addWater(w)} className="bg-white border border-sky-300 rounded-xl py-1.5 text-[11px] font-bold text-sky-950 shadow-sm">
+                  <button key={w.id} onClick={() => addWater(w)} className="bg-white border border-sky-300 rounded-xl py-2 text-xs font-extrabold text-sky-950 shadow-sm">
                     + {w.name}<br /><span className="text-sky-600">{w.price === 0 ? "Free" : `₹${w.price}`}</span>
                   </button>
                 ))}
@@ -246,6 +236,68 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                 ✨ ऑफर: {hotel.promo_ad.text}
               </div>
             )}
+          </div>
+        )}
+
+        {/* MIDDLE SECTION: MENU */}
+        <div className="bg-white rounded-2xl p-3 border shadow-sm space-y-2.5">
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPh} className="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs bg-gray-50 text-gray-900 font-medium" />
+          <div className="flex gap-1.5 overflow-x-auto">
+            {[["all", t.all, "bg-slate-900 text-white"], ["veg", t.veg, "bg-emerald-700 text-white"], ["nonveg", t.nonveg, "bg-rose-700 text-white"], ["cold", t.cold, "bg-sky-700 text-white"]].map(([k, lbl, activeCls]) => (
+              <button key={k} onClick={() => setCat(k)} className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap ${cat === k ? activeCls : "bg-gray-100 text-gray-800"}`}>{lbl}</button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          {filtered.map((item) => (
+            <div key={item.id} className={`bg-white rounded-2xl p-3 border shadow-sm flex items-start gap-3 ${item.out_of_stock ? "opacity-60" : "border-gray-200"}`}>
+              <img src={item.image_url || "/logo.jpg"} alt={dishTitle(item)} className="w-20 h-20 rounded-2xl object-cover border flex-shrink-0" />
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs">{item.category === "veg" ? "🟢" : item.category === "nonveg" ? "🔴" : "🥤"}</span>
+                  {item.is_special && <span className="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">⭐ Special</span>}
+                </div>
+                <h4 className="font-extrabold text-base text-gray-900 truncate">{dishTitle(item)}</h4>
+                <p className="text-sm font-extrabold text-emerald-700">
+                  Full ₹{item.full_price} {item.half_price ? <span className="text-amber-700">| Half ₹{item.half_price}</span> : ""}
+                </p>
+                {!item.out_of_stock ? (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    <button onClick={() => setCart({ ...cart, [`${item.id}_full`]: (cart[`${item.id}_full`] || 0) + 1 })} className="bg-emerald-50 text-emerald-900 border border-emerald-300 px-3.5 py-2 rounded-xl text-xs font-extrabold">
+                      + Full ({cart[`${item.id}_full`] || 0})
+                    </button>
+                    {item.half_price && (
+                      <button onClick={() => setCart({ ...cart, [`${item.id}_half`]: (cart[`${item.id}_half`] || 0) + 1 })} className="bg-amber-50 text-amber-900 border border-amber-300 px-3.5 py-2 rounded-xl text-xs font-extrabold">
+                        + Half ({cart[`${item.id}_half`] || 0})
+                      </button>
+                    )}
+                    <button onClick={() => setParcelItems({ ...parcelItems, [item.id]: !parcelItems[item.id] })} className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border ${parcelItems[item.id] ? "bg-amber-400 text-slate-950 border-amber-500" : "bg-gray-50 text-gray-700"}`}>
+                      📦 Parcel
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-xs text-red-600 font-extrabold">{t.outOfStock}</span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* BOTTOM SECTION: ACTIVE ORDER BILL + SPLIT + PAYMENT */}
+        {order && order.pay_status !== "paid" && (
+          <div className="bg-white rounded-3xl p-4 border-2 border-emerald-500 shadow-lg space-y-3">
+            <div className="flex justify-between items-center">
+              <h3 className="font-extrabold text-base text-gray-900">तुमची चालू ऑर्डर व बिल</h3>
+              <span className="bg-emerald-100 text-emerald-800 font-extrabold text-sm px-3 py-1 rounded-xl">एकूण: ₹{order.total}</span>
+            </div>
+
+            <div className="bg-gray-50 rounded-xl p-2.5 border text-xs space-y-1 text-gray-800">
+              {(order.items || []).map((it: any, idx: number) => (
+                <div key={idx} className="flex justify-between"><span>{it.name} × {it.qty}</span><strong>₹{it.price * it.qty}</strong></div>
+              ))}
+              {order.gst > 0 && <div className="flex justify-between text-gray-600 border-t pt-1"><span>GST (5%)</span><span>₹{order.gst}</span></div>}
+            </div>
 
             <div className="bg-gray-50 p-3 rounded-2xl border space-y-2">
               <p className="text-xs font-bold text-gray-800">{t.splitQ}</p>
@@ -300,50 +352,6 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
             </div>
           </div>
         )}
-
-        <div className="bg-white rounded-2xl p-3 border shadow-sm space-y-2.5">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPh} className="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs bg-gray-50 text-gray-900 font-medium" />
-          <div className="flex gap-1.5 overflow-x-auto">
-            {[["all", t.all, "bg-slate-900 text-white"], ["veg", t.veg, "bg-emerald-700 text-white"], ["nonveg", t.nonveg, "bg-rose-700 text-white"], ["cold", t.cold, "bg-sky-700 text-white"]].map(([k, lbl, activeCls]) => (
-              <button key={k} onClick={() => setCat(k)} className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap ${cat === k ? activeCls : "bg-gray-100 text-gray-800"}`}>{lbl}</button>
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          {filtered.map((item) => (
-            <div key={item.id} className={`bg-white rounded-2xl p-3 border shadow-sm flex items-start gap-3 ${item.out_of_stock ? "opacity-60" : "border-gray-200"}`}>
-              <img src={item.image_url || "/logo.jpg"} alt={dishTitle(item)} className="w-20 h-20 rounded-2xl object-cover border flex-shrink-0" />
-              <div className="flex-1 min-w-0 space-y-1.5">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs">{item.category === "veg" ? "🟢" : item.category === "nonveg" ? "🔴" : "🥤"}</span>
-                  {item.is_special && <span className="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">⭐ Special</span>}
-                </div>
-                <h4 className="font-extrabold text-base font-extrabold text-gray-900 truncate">{dishTitle(item)}</h4>
-                <p className="text-sm font-extrabold text-emerald-700">
-                  Full ₹{item.full_price} {item.half_price ? <span className="text-amber-700">| Half ₹{item.half_price}</span> : ""}
-                </p>
-                {!item.out_of_stock ? (
-                  <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    <button onClick={() => setCart({ ...cart, [`${item.id}_full`]: (cart[`${item.id}_full`] || 0) + 1 })} className="bg-emerald-50 text-emerald-900 border border-emerald-300 px-3.5 py-2 rounded-xl text-xs font-extrabold">
-                      + Full ({cart[`${item.id}_full`] || 0})
-                    </button>
-                    {item.half_price && (
-                      <button onClick={() => setCart({ ...cart, [`${item.id}_half`]: (cart[`${item.id}_half`] || 0) + 1 })} className="bg-amber-50 text-amber-900 border border-amber-300 px-3.5 py-2 rounded-xl text-xs font-extrabold">
-                        + Half ({cart[`${item.id}_half`] || 0})
-                      </button>
-                    )}
-                    <button onClick={() => setParcelItems({ ...parcelItems, [item.id]: !parcelItems[item.id] })} className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border ${parcelItems[item.id] ? "bg-amber-400 text-slate-950 border-amber-500" : "bg-gray-50 text-gray-700"}`}>
-                      📦 Parcel
-                    </button>
-                  </div>
-                ) : (
-                  <span className="text-xs text-red-600 font-extrabold">{t.outOfStock}</span>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
 
         {cartTotal > 0 && (
           <div className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md bg-gradient-to-r from-emerald-900 to-teal-900 text-white rounded-2xl p-3.5 shadow-2xl border border-emerald-700 space-y-2">
