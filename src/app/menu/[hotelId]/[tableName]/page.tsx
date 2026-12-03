@@ -8,6 +8,7 @@ import { I18N, Lang } from "@/lib/i18n";
 export default function OrderMenuPage({ params }: { params: { hotelId: string; tableName: string } }) {
   const hotelId = decodeURIComponent(params.hotelId);
   const tableName = decodeURIComponent(params.tableName);
+  const storageKey = `tablepe_state_${hotelId}_${tableName}`;
 
   const [hotel, setHotel] = useState<any>(null);
   const [menu, setMenu] = useState<any[]>([]);
@@ -25,6 +26,53 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const [upiQr, setUpiQr] = useState<string>("");
   const [waNumber, setWaNumber] = useState("");
   const [serviceMsg, setServiceMsg] = useState("");
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved.lang) setLang(saved.lang);
+        if (saved.langChosen) setLangChosen(true);
+        if (saved.cart) setCart(saved.cart);
+        if (saved.parcelItems) setParcelItems(saved.parcelItems);
+        if (saved.note) setNote(saved.note);
+        if (saved.splitCount) setSplitCount(saved.splitCount);
+        if (saved.onlineEndTime && saved.onlineEndTime > Date.now()) {
+          setOnlineTimer(Math.ceil((saved.onlineEndTime - Date.now()) / 1000));
+        }
+      }
+    } catch {}
+    setHydrated(true);
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      const onlineEndTime = onlineTimer !== null ? Date.now() + onlineTimer * 1000 : null;
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({ lang, langChosen, cart, parcelItems, note, splitCount, onlineEndTime })
+      );
+    } catch {}
+  }, [hydrated, storageKey, lang, langChosen, cart, parcelItems, note, splitCount, onlineTimer]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.history.pushState({ tpGuard: true }, "", window.location.href);
+    let lastBack = 0;
+    const onPop = () => {
+      const now = Date.now();
+      if (now - lastBack < 2000) return;
+      lastBack = now;
+      window.history.pushState({ tpGuard: true }, "", window.location.href);
+      setServiceMsg("बाहेर पडण्यासाठी पुन्हा Back दाबा");
+      setTimeout(() => setServiceMsg(""), 2000);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   useEffect(() => {
     async function load() {
@@ -89,7 +137,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     if (onlineTimer === null || !hotel || !order) return;
     const upi = hotel.upi_id || "tablepe@upi";
     const upiUri = `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(hotel.name)}&am=${perPerson}&cu=INR`;
-    QRCode.toDataURL(upiUri, { width: 220, margin: 1 }).then(setUpiQr);
+    QRCode.toDataURL(upiUri, { width: 260, margin: 1 }).then(setUpiQr);
   }, [onlineTimer, perPerson, hotel, order]);
 
   if (!hotel) return <div className="p-8 text-center text-sm text-gray-500">Loading Order Menu...</div>;
@@ -235,7 +283,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               <h2 className="font-bold text-lg">{hotel.name}</h2>
               <p className="text-xs text-gray-500">भाषा निवडा / भाषा चुनें / Language</p>
               {(["mr", "hi", "en"] as Lang[]).map((l) => (
-                <button key={l} onClick={() => { setLang(l); setLangChosen(true); }} className="w-full py-2.5 rounded-xl bg-emerald-700 text-white font-bold text-sm">
+                <button key={l} onClick={() => { setLang(l); setLangChosen(true); }} className="w-full py-3.5 rounded-xl bg-emerald-700 text-white font-extrabold text-base">
                   {l === "mr" ? "मराठी" : l === "hi" ? "हिंदी" : "English"}
                 </button>
               ))}
@@ -247,7 +295,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           <div className="fixed inset-0 z-50 bg-emerald-600 text-white flex flex-col items-center justify-center p-6 text-center">
             <div className="text-6xl mb-3">✅</div>
             <h2 className="text-2xl font-extrabold">{greenMsg}</h2>
-            <button onClick={() => setGreenMsg(null)} className="mt-6 bg-white text-emerald-800 font-bold px-6 py-2.5 rounded-xl">पुढे जा</button>
+            <button onClick={() => setGreenMsg(null)} className="mt-6 bg-white text-emerald-800 font-extrabold px-8 py-3.5 rounded-2xl text-base">पुढे जा</button>
           </div>
         )}
 
@@ -260,89 +308,89 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         <div className={`bg-gradient-to-br ${THEME_GRADIENTS[hotel.theme] || THEME_GRADIENTS.emerald} text-white rounded-2xl p-4 shadow-lg border border-white/20 backdrop-blur-sm`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <img src={hotel.logo_url || "/logo.jpg"} alt={hotel.name} className="w-10 h-10 rounded-xl object-cover" />
+              <img src={hotel.logo_url || "/logo.jpg"} alt={hotel.name} className="w-11 h-11 rounded-xl object-cover" />
               <div>
                 <h1 className="font-extrabold text-base">{hotel.name}</h1>
                 <p className="text-[11px] text-white/80">{t.scanSub}</p>
               </div>
             </div>
-            <span className="bg-amber-400 text-slate-950 font-extrabold px-3 py-1 rounded-xl text-xs">{tableName}</span>
+            <span className="bg-amber-400 text-slate-950 font-extrabold px-3.5 py-1.5 rounded-xl text-sm">{tableName}</span>
           </div>
           {hotel.settings?.wifi !== false && hotel.wifi_pass && (
-            <p className="text-[11px] text-white/90 mt-2 bg-black/20 rounded-lg px-2.5 py-1 inline-block">
+            <p className="text-xs text-white/95 mt-2 bg-black/25 rounded-lg px-3 py-1.5 inline-block">
               📶 {t.wifi} <span className="font-bold">{hotel.wifi_pass}</span>
             </p>
           )}
         </div>
 
         {hotel.promo_ad?.enabled && hotel.promo_ad?.text && (
-          <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 text-xs text-amber-950 font-bold shadow">
+          <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 text-sm text-amber-950 font-bold shadow">
             ✨ ऑफर: {hotel.promo_ad.text}
           </div>
         )}
 
         {showWaterService && (
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-3.5 border-2 border-sky-400 space-y-2.5 text-gray-900 shadow-lg">
-            <div className="bg-sky-50 p-2.5 rounded-xl space-y-2">
-              <p className="text-xs font-extrabold text-sky-900">{t.waterPrompt}</p>
-              <div className="grid grid-cols-3 gap-1.5">
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-3.5 border-2 border-sky-400 space-y-3 text-gray-900 shadow-lg">
+            <div className="bg-sky-50 p-3 rounded-xl space-y-2">
+              <p className="text-sm font-extrabold text-sky-900">{t.waterPrompt}</p>
+              <div className="grid grid-cols-3 gap-2">
                 {(hotel.water_options || []).map((w: any) => (
-                  <button key={w.id} onClick={() => addWater(w)} className="bg-white border border-sky-300 rounded-xl py-2 px-1 text-[11px] font-bold text-gray-900">
+                  <button key={w.id} onClick={() => addWater(w)} className="bg-white border-2 border-sky-300 rounded-xl py-3 px-1.5 text-xs font-extrabold text-gray-900">
                     <div>+ {w.name}</div>
-                    <div className="text-sky-600 font-extrabold">{w.price > 0 ? `₹${w.price}` : "Free"}</div>
+                    <div className="text-sky-600 font-black mt-0.5">{w.price > 0 ? `₹${w.price}` : "Free"}</div>
                   </button>
                 ))}
               </div>
             </div>
             {showServiceBtns && (
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-4 gap-2">
                 {[
                   ["💧 पाणी", "पाणी"],
                   ["🧻 नॅपकिन", "नॅपकिन"],
                   ["🥄 चमचा", "चमचा"],
                   ["🧾 बिल", "बिल"],
                 ].map(([lbl, type]) => (
-                  <button key={type} onClick={() => sendServiceReq(type)} className="bg-amber-50 border border-amber-300 rounded-xl py-2 text-[11px] font-bold text-amber-950">
+                  <button key={type} onClick={() => sendServiceReq(type)} className="bg-amber-50 border-2 border-amber-300 rounded-xl py-3 text-xs font-extrabold text-amber-950">
                     {lbl}
                   </button>
                 ))}
               </div>
             )}
-            {serviceMsg && <p className="text-center text-xs font-extrabold text-emerald-700">{serviceMsg}</p>}
+            {serviceMsg && <p className="text-center text-sm font-extrabold text-emerald-700">{serviceMsg}</p>}
           </div>
         )}
 
-        <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-3 border space-y-2 text-gray-900 shadow-lg">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPh} className="w-full border rounded-xl px-3 py-2 text-xs bg-gray-50 text-gray-900" />
-          <div className="flex gap-1.5 overflow-x-auto">
+        <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-3 border space-y-2.5 text-gray-900 shadow-lg">
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPh} className="w-full border rounded-xl px-3.5 py-2.5 text-sm bg-gray-50 text-gray-900" />
+          <div className="flex gap-2 overflow-x-auto pb-0.5">
             {[["all", t.all], ["veg", t.veg], ["nonveg", t.nonveg], ["cold", t.cold]].map(([k, lbl]) => (
-              <button key={k} onClick={() => setCat(k)} className={`px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap ${cat === k ? "bg-emerald-700 text-white" : "bg-gray-100 text-gray-800"}`}>{lbl}</button>
+              <button key={k} onClick={() => setCat(k)} className={`px-4 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap ${cat === k ? "bg-emerald-700 text-white" : "bg-gray-100 text-gray-800"}`}>{lbl}</button>
             ))}
           </div>
         </div>
 
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           {filtered.map((item) => (
-            <div key={item.id} className="bg-white/95 backdrop-blur-sm rounded-2xl p-3 border flex items-start gap-3 text-gray-900 shadow-lg">
+            <div key={item.id} className="bg-white/95 backdrop-blur-sm rounded-2xl p-3.5 border flex items-start gap-3 text-gray-900 shadow-lg">
               <img src={item.image_url || "/logo.jpg"} alt={dishTitle(item)} className="w-20 h-20 rounded-xl object-cover shrink-0" />
-              <div className="flex-1 min-w-0 space-y-1.5">
+              <div className="flex-1 min-w-0 space-y-2">
                 <div className="flex items-center gap-1.5">
                   <span>{item.category === "veg" ? "🟢" : item.category === "nonveg" ? "🔴" : "🥤"}</span>
                   <h4 className="font-extrabold text-base truncate text-gray-900">{dishTitle(item)}</h4>
                 </div>
                 {item.is_special && <span className="inline-block bg-amber-100 text-amber-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">⭐ Chef&apos;s Special</span>}
-                <p className="text-xs font-extrabold text-emerald-700">Full ₹{item.full_price} {item.half_price ? `| Half ₹${item.half_price}` : ""}</p>
+                <p className="text-sm font-extrabold text-emerald-700">Full ₹{item.full_price} {item.half_price ? `| Half ₹${item.half_price}` : ""}</p>
                 {!item.out_of_stock ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    <button onClick={() => setCart({ ...cart, [`${item.id}_full`]: (cart[`${item.id}_full`] || 0) + 1 })} className="bg-emerald-50 border border-emerald-300 px-2.5 py-1 rounded-lg text-[11px] font-bold text-emerald-950">
+                  <div className="flex flex-wrap gap-2">
+                    <button onClick={() => setCart({ ...cart, [`${item.id}_full`]: (cart[`${item.id}_full`] || 0) + 1 })} className="bg-emerald-50 border-2 border-emerald-400 px-3.5 py-2 rounded-xl text-xs font-extrabold text-emerald-950">
                       + Full ({cart[`${item.id}_full`] || 0})
                     </button>
                     {item.half_price && (
-                      <button onClick={() => setCart({ ...cart, [`${item.id}_half`]: (cart[`${item.id}_half`] || 0) + 1 })} className="bg-amber-50 border border-amber-300 px-2.5 py-1 rounded-lg text-[11px] font-bold text-amber-950">
+                      <button onClick={() => setCart({ ...cart, [`${item.id}_half`]: (cart[`${item.id}_half`] || 0) + 1 })} className="bg-amber-50 border-2 border-amber-400 px-3.5 py-2 rounded-xl text-xs font-extrabold text-amber-950">
                         + Half ({cart[`${item.id}_half`] || 0})
                       </button>
                     )}
-                    <button onClick={() => setParcelItems({ ...parcelItems, [item.id]: !parcelItems[item.id] })} className={`px-2 py-1 rounded-lg text-[11px] font-bold border ${parcelItems[item.id] ? "bg-amber-400 text-slate-950 border-amber-500" : "bg-gray-50 text-gray-800"}`}>
+                    <button onClick={() => setParcelItems({ ...parcelItems, [item.id]: !parcelItems[item.id] })} className={`px-3 py-2 rounded-xl text-xs font-extrabold border-2 ${parcelItems[item.id] ? "bg-amber-400 text-slate-950 border-amber-500" : "bg-gray-50 text-gray-800 border-gray-200"}`}>
                       📦 Parcel
                     </button>
                   </div>
@@ -355,15 +403,15 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         </div>
 
         {order && order.pay_status !== "paid" && (
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 border-2 border-emerald-400 space-y-3 text-gray-900 shadow-xl">
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 border-2 border-emerald-400 space-y-3.5 text-gray-900 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="font-extrabold text-base">तुमची चालू ऑर्डर</h3>
-              <span className="bg-emerald-100 text-emerald-900 font-extrabold text-sm px-3 py-1 rounded-xl">एकूण: ₹{orderTotal}</span>
+              <span className="bg-emerald-100 text-emerald-900 font-extrabold text-sm px-3.5 py-1.5 rounded-xl">एकूण: ₹{orderTotal}</span>
             </div>
 
-            <div className="bg-gray-50 border rounded-xl p-2.5 space-y-1 text-xs">
+            <div className="bg-gray-50 border rounded-xl p-3 space-y-1.5 text-xs">
               {(order.items || []).map((it: any, idx: number) => (
-                <div key={idx} className="flex justify-between font-semibold text-gray-800">
+                <div key={idx} className="flex justify-between font-bold text-gray-800">
                   <span>{it.name} × {it.qty}</span>
                   <span>₹{Number(it.price) * Number(it.qty)}</span>
                 </div>
@@ -378,18 +426,18 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
 
             <div className="bg-gray-50 border rounded-xl p-3">
               <p className="text-xs font-extrabold mb-2 text-gray-900">{t.splitQ}</p>
-              <div className="grid grid-cols-8 gap-1">
+              <div className="grid grid-cols-8 gap-1.5">
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
                   <button
                     key={n}
                     onClick={() => setSplitCount(n)}
-                    className={`py-1.5 rounded-lg text-xs font-extrabold ${splitCount === n ? "bg-emerald-700 text-white" : "bg-white border text-gray-900"}`}
+                    className={`py-2.5 rounded-xl text-sm font-extrabold ${splitCount === n ? "bg-emerald-700 text-white" : "bg-white border text-gray-900"}`}
                   >
                     {n}
                   </button>
                 ))}
               </div>
-              <div className="mt-2.5 bg-emerald-100 border-2 border-emerald-400 rounded-xl px-3 py-2 flex items-center justify-between">
+              <div className="mt-2.5 bg-emerald-100 border-2 border-emerald-400 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
                 <span className="text-xs font-bold text-emerald-900">
                   ₹{orderTotal} ÷ {splitCount} जण
                 </span>
@@ -399,58 +447,58 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => completePay("cash")} className="bg-amber-500 text-white font-extrabold py-2.5 rounded-xl text-xs">💵 Cash (रोख)</button>
-              <button onClick={() => setOnlineTimer(60)} className="bg-emerald-700 text-white font-extrabold py-2.5 rounded-xl text-xs">📱 Online (UPI / QR)</button>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button onClick={() => completePay("cash")} className="bg-amber-500 text-white font-extrabold py-3.5 rounded-2xl text-sm">💵 Cash (रोख)</button>
+              <button onClick={() => setOnlineTimer(60)} className="bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-sm">📱 Online (UPI / QR)</button>
             </div>
 
             {onlineTimer !== null && (
-              <div className="bg-amber-50 border-2 border-amber-400 rounded-xl p-3 text-center space-y-2.5">
+              <div className="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 text-center space-y-3">
                 <p className="text-xs font-bold text-amber-950">{t.oneMin}</p>
-                <p className="text-2xl font-black text-red-600 font-mono">00:{String(onlineTimer).padStart(2, "0")}</p>
-                <div className="bg-white rounded-xl p-2 border border-amber-200 text-xs font-extrabold text-gray-900">
+                <p className="text-3xl font-black text-red-600 font-mono">00:{String(onlineTimer).padStart(2, "0")}</p>
+                <div className="bg-white rounded-xl p-2.5 border border-amber-200 text-xs font-extrabold text-gray-900">
                   <div>एकूण बिल: ₹{orderTotal}</div>
-                  <div className="text-sm text-emerald-800 mt-0.5">
+                  <div className="text-base text-emerald-800 mt-0.5">
                     प्रत्येकी वाटा ({splitCount} जण): ₹{perPerson}
                   </div>
                 </div>
-                {upiQr && <img src={upiQr} alt="UPI QR" className="w-40 h-40 mx-auto rounded-xl border bg-white p-1" />}
-                <div className="flex flex-wrap justify-center gap-2">
+                {upiQr && <img src={upiQr} alt="UPI QR" className="w-56 h-56 mx-auto rounded-2xl border-2 bg-white p-2 shadow" />}
+                <div className="space-y-2.5">
                   {hotel.settings?.upiLink !== false && (
-                    <a href={upiDeepLink} className="bg-emerald-700 text-white font-bold px-3 py-2 rounded-xl text-xs">
+                    <a href={upiDeepLink} className="block w-full bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-base shadow">
                       📱 UPI App ने भरा (₹{perPerson})
                     </a>
                   )}
                   {upiQr && (
-                    <a href={upiQr} download={`TablePe_QR_${perPerson}.png`} className="bg-slate-900 text-white font-bold px-3 py-2 rounded-xl text-xs">
+                    <a href={upiQr} download={`TablePe_QR_${perPerson}.png`} className="block w-full bg-slate-900 text-white font-extrabold py-3.5 rounded-2xl text-base shadow">
                       ⬇️ QR डाउनलोड करा
                     </a>
                   )}
+                  <button onClick={() => completePay("online")} className="w-full bg-emerald-600 text-white font-extrabold py-3.5 rounded-2xl text-base shadow">
+                    ✅ पेमेंट पूर्ण झाले
+                  </button>
                 </div>
-                <button onClick={() => completePay("online")} className="w-full bg-emerald-600 text-white font-extrabold py-2 rounded-xl text-xs">
-                  ✅ पेमेंट पूर्ण झाले
-                </button>
               </div>
             )}
           </div>
         )}
 
         {order && order.pay_status === "paid" && (
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 border-2 border-emerald-400 text-center space-y-2.5 text-gray-900 shadow-xl">
-            <h3 className="font-extrabold text-base">🎉 पेमेंट पूर्ण! (₹{orderTotal})</h3>
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 border-2 border-emerald-400 text-center space-y-3 text-gray-900 shadow-xl">
+            <h3 className="font-extrabold text-lg">🎉 पेमेंट पूर्ण! (₹{orderTotal})</h3>
             {Number(order.split_count) > 1 && (
-              <p className="text-xs font-bold text-emerald-800">
+              <p className="text-sm font-bold text-emerald-800">
                 {order.split_count} जणांमध्ये प्रत्येकी वाटा: ₹{Math.ceil(orderTotal / Number(order.split_count))}
               </p>
             )}
             <p className="text-xs font-bold text-gray-700 text-left">📲 बिलासाठी तुमचा WhatsApp नंबर द्या:</p>
             <div className="flex gap-2">
-              <input value={waNumber} onChange={(e) => setWaNumber(e.target.value)} placeholder="WhatsApp नंबर टाका" className="flex-1 border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white" />
-              <button onClick={() => supabase.from("orders").update({ whatsapp_number: waNumber }).eq("id", order.id)} className="bg-emerald-700 text-white font-bold px-3 py-2 rounded-xl text-xs">पाठवा</button>
+              <input value={waNumber} onChange={(e) => setWaNumber(e.target.value)} placeholder="WhatsApp नंबर टाका" className="flex-1 border rounded-xl px-3.5 py-2.5 text-sm text-gray-900 bg-white" />
+              <button onClick={() => supabase.from("orders").update({ whatsapp_number: waNumber }).eq("id", order.id)} className="bg-emerald-700 text-white font-extrabold px-5 py-2.5 rounded-xl text-sm">पाठवा</button>
             </div>
-            <button onClick={() => window.print()} className="w-full bg-slate-900 text-white font-bold py-2 rounded-xl text-xs">📄 Bill PDF</button>
+            <button onClick={() => window.print()} className="w-full bg-slate-900 text-white font-extrabold py-3.5 rounded-2xl text-sm">📄 Bill PDF</button>
             {hotel.settings?.review && hotel.google_review_url && (
-              <a href={hotel.google_review_url} target="_blank" rel="noreferrer" className="block w-full bg-amber-400 text-slate-950 font-extrabold py-2 rounded-xl text-xs">
+              <a href={hotel.google_review_url} target="_blank" rel="noreferrer" className="block w-full bg-amber-400 text-slate-950 font-extrabold py-3.5 rounded-2xl text-sm">
                 ⭐ Google वर Review द्या
               </a>
             )}
@@ -464,9 +512,9 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               <span className="text-xl font-black text-white">एकूण: ₹{cartTotal}</span>
             </div>
             {hotel.settings?.cookingNote !== false && (
-              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="📝 कुकिंग नोट (उदा. कमी तिखट)..." className="w-full bg-emerald-950 text-white text-xs px-3 py-1.5 rounded-lg placeholder:text-white/60" />
+              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="📝 कुकिंग नोट (उदा. कमी तिखट)..." className="w-full bg-emerald-950 text-white text-sm px-3 py-2 rounded-xl placeholder:text-white/60" />
             )}
-            <button onClick={placeOrder} className="w-full bg-amber-400 text-slate-950 font-extrabold py-2.5 rounded-xl text-sm">
+            <button onClick={placeOrder} className="w-full bg-amber-400 text-slate-950 font-extrabold py-3.5 rounded-xl text-base">
               {t.bookOrder} (₹{cartTotal})
             </button>
           </div>
