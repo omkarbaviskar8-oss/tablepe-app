@@ -319,21 +319,21 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                   <span className="text-xs">{item.category === "veg" ? "🟢" : item.category === "nonveg" ? "🔴" : "🥤"}</span>
                   {item.is_special && <span className="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">⭐ Special</span>}
                 </div>
-                <h4 className="font-extrabold text-sm text-gray-900 truncate">{dishTitle(item)}</h4>
-                <p className="text-xs font-extrabold text-emerald-700">
+                <h4 className="font-extrabold text-base font-extrabold text-gray-900 truncate">{dishTitle(item)}</h4>
+                <p className="text-sm font-extrabold text-emerald-700">
                   Full ₹{item.full_price} {item.half_price ? <span className="text-amber-700">| Half ₹{item.half_price}</span> : ""}
                 </p>
                 {!item.out_of_stock ? (
                   <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    <button onClick={() => setCart({ ...cart, [`${item.id}_full`]: (cart[`${item.id}_full`] || 0) + 1 })} className="bg-emerald-50 text-emerald-900 border border-emerald-300 px-2.5 py-1 rounded-xl text-[11px] font-extrabold">
+                    <button onClick={() => setCart({ ...cart, [`${item.id}_full`]: (cart[`${item.id}_full`] || 0) + 1 })} className="bg-emerald-50 text-emerald-900 border border-emerald-300 px-3.5 py-2 rounded-xl text-xs font-extrabold">
                       + Full ({cart[`${item.id}_full`] || 0})
                     </button>
                     {item.half_price && (
-                      <button onClick={() => setCart({ ...cart, [`${item.id}_half`]: (cart[`${item.id}_half`] || 0) + 1 })} className="bg-amber-50 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-xl text-[11px] font-extrabold">
+                      <button onClick={() => setCart({ ...cart, [`${item.id}_half`]: (cart[`${item.id}_half`] || 0) + 1 })} className="bg-amber-50 text-amber-900 border border-amber-300 px-3.5 py-2 rounded-xl text-xs font-extrabold">
                         + Half ({cart[`${item.id}_half`] || 0})
                       </button>
                     )}
-                    <button onClick={() => setParcelItems({ ...parcelItems, [item.id]: !parcelItems[item.id] })} className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold border ${parcelItems[item.id] ? "bg-amber-400 text-slate-950 border-amber-500" : "bg-gray-50 text-gray-700"}`}>
+                    <button onClick={() => setParcelItems({ ...parcelItems, [item.id]: !parcelItems[item.id] })} className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border ${parcelItems[item.id] ? "bg-amber-400 text-slate-950 border-amber-500" : "bg-gray-50 text-gray-700"}`}>
                       📦 Parcel
                     </button>
                   </div>
