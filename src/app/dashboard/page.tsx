@@ -108,6 +108,9 @@ export default function HotelDashboardPage() {
   const todayStart = new Date(); todayStart.setHours(0,0,0,0);
   const todayOrders = orders.filter((o) => new Date(o.created_at) >= todayStart);
   const paidOrders = todayOrders.filter((o) => o.pay_status === "paid");
+  const itemCounts: Record<string, number> = {};
+  todayOrders.forEach((o) => (o.items || []).forEach((it: any) => { const k = String(it.name || "").split(" (")[0]; itemCounts[k] = (itemCounts[k] || 0) + (it.qty || 1); }));
+  const bestDish = Object.entries(itemCounts).sort((a, b) => b[1] - a[1])[0];
   const cashTotal = paidOrders.filter((o) => o.pay_mode === "cash").reduce((s, o) => s + o.total, 0);
   const onlineTotal = paidOrders.filter((o) => o.pay_mode === "online").reduce((s, o) => s + o.total, 0);
   const planMeta = PLAN_LIMITS[hotel.plan as keyof typeof PLAN_LIMITS] || PLAN_LIMITS.silver;
@@ -207,7 +210,7 @@ export default function HotelDashboardPage() {
 
         {tab === "live" && (
           <div className="space-y-4 text-gray-900">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="bg-white rounded-2xl p-4 border"><p className="text-xs text-gray-700 font-bold">एकूण कमाई</p><p className="text-2xl font-extrabold text-emerald-700">₹{cashTotal + onlineTotal}</p></div>
               <div className="bg-white rounded-2xl p-4 border"><p className="text-xs text-gray-700 font-bold">Cash / Online</p><p className="text-sm font-extrabold mt-1">💵 ₹{cashTotal} | 📱 ₹{onlineTotal}</p></div>
               <div className="bg-white rounded-2xl p-4 border"><p className="text-xs text-gray-700 font-bold">टेबल्सवर ग्राहक</p><p className="text-xl font-extrabold text-amber-600">{tables.filter((t) => t.status !== "free").length} / {tables.length}</p></div>
