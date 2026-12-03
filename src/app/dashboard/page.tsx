@@ -24,6 +24,12 @@ export default function HotelDashboardPage() {
   const [dPhoto, setDPhoto] = useState("");
   const [newTable, setNewTable] = useState("");
 
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [edName, setEdName] = useState("");
+  const [edFull, setEdFull] = useState("");
+  const [edHalf, setEdHalf] = useState("");
+  const [edPhoto, setEdPhoto] = useState("");
+
   async function loginWithPin() {
     setErr("");
     const { data } = await supabase.from("hotels").select("*").eq("pin", pin.trim()).maybeSingle();
@@ -66,7 +72,7 @@ export default function HotelDashboardPage() {
     });
   }, [tab, tables, hotel]);
 
-  function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  function compressPhoto(e: React.ChangeEvent<HTMLInputElement>, setter: (val: string) => void) {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -74,11 +80,10 @@ export default function HotelDashboardPage() {
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement("canvas");
-        canvas.width = 240;
-        canvas.height = 240;
+        canvas.width = 240; canvas.height = 240;
         const ctx = canvas.getContext("2d");
         ctx?.drawImage(img, 0, 0, 240, 240);
-        setDPhoto(canvas.toDataURL("image/jpeg", 0.75));
+        setter(canvas.toDataURL("image/jpeg", 0.75));
       };
       img.src = ev.target?.result as string;
     };
@@ -108,33 +113,45 @@ export default function HotelDashboardPage() {
   async function addDish() {
     if (!dNameMr.trim() || !dFull) return setMsg("पदार्थाचे नाव आणि Full किंमत टाका.");
     await supabase.from("menu_items").insert({
-      hotel_id: hotel.id,
-      name_mr: dNameMr.trim(),
-      full_price: parseInt(dFull, 10),
-      half_price: dHalf ? parseInt(dHalf, 10) : null,
-      category: dCat,
-      is_special: dSpecial,
-      image_url: dPhoto || "",
+      hotel_id: hotel.id, name_mr: dNameMr.trim(), full_price: parseInt(dFull, 10),
+      half_price: dHalf ? parseInt(dHalf, 10) : null, category: dCat, is_special: dSpecial, image_url: dPhoto || "",
     });
     setDNameMr(""); setDFull(""); setDHalf(""); setDSpecial(false); setDPhoto("");
     setMsg("नवीन पदार्थ अ‍ॅड झाला!");
     refreshAll(hotel.id);
   }
 
+  async function saveDishEdit(id: string) {
+    if (!edName.trim() || !edFull) return;
+    await supabase.from("menu_items").update({
+      name_mr: edName.trim(),
+      full_price: parseInt(edFull, 10),
+      half_price: edHalf ? parseInt(edHalf, 10) : null,
+      ...(edPhoto ? { image_url: edPhoto } : {}),
+    }).eq("id", id);
+    setEditingId(null);
+    setEdPhoto("");
+    setMsg("डिश अपडेट झाली!");
+    refreshAll(hotel.id);
+  }
+
+  async function deleteDish(id: string) {
+    await supabase.from("menu_items").delete().eq("id", id);
+    setMsg("डिश काढून टाकली!");
+    refreshAll(hotel.id);
+  }
+
   async function addTable() {
     if (!newTable.trim()) return;
     await supabase.from("hotel_tables").insert({ hotel_id: hotel.id, table_name: newTable.trim() });
-    setNewTable("");
-    setMsg("नवीन टेबल अ‍ॅड झाला!");
-    refreshAll(hotel.id);
+    setNewTable(""); setMsg("नवीन टेबल अ‍ॅड झाला!"); refreshAll(hotel.id);
   }
 
   async function addDevice() {
     const mobiles = devices.filter((d) => d.device_type === "mobile").length;
     if (mobiles >= planMeta.maxMobiles) return setMsg(`${planMeta.label} प्लॅनमध्ये जास्तीत जास्त ${planMeta.maxMobiles} मोबाईल जोडता येतात!`);
     await supabase.from("kitchen_devices").insert({ hotel_id: hotel.id, device_name: `Kitchen Mobile #${mobiles + 1}`, device_type: "mobile" });
-    setMsg("नवीन डिव्हाइस जोडले!");
-    refreshAll(hotel.id);
+    setMsg("नवीन डिव्हाइस जोडले!"); refreshAll(hotel.id);
   }
 
   async function toggleSetting(key: string) {
@@ -145,212 +162,206 @@ export default function HotelDashboardPage() {
 
   async function saveHotelDetails() {
     await supabase.from("hotels").update({
-      name: hotel.name,
-      wifi_pass: hotel.wifi_pass,
-      upi_id: hotel.upi_id,
-      google_review_url: hotel.google_review_url,
-      is_open: hotel.is_open,
+      name: hotel.name, wifi_pass: hotel.wifi_pass, upi_id: hotel.upi_id,
+      google_review_url: hotel.google_review_url, is_open: hotel.is_open,
     }).eq("id", hotel.id);
-    setMsg("सेटिंग्ज सेव्ह झाल्या!");
-    refreshAll(hotel.id);
+    setMsg("सेटिंग्ज सेव्ह झाल्या!"); refreshAll(hotel.id);
   }
 
   function downloadCsv() {
     const rows = ["Date,Table,Total,Mode,Status", ...paidOrders.map((o) => `"${o.created_at}","${o.table_name}",${o.total},${o.pay_mode || ""},${o.pay_status}`)];
     const blob = new Blob([rows.join("\n")], { type: "text/csv" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${hotel.id}_report.csv`;
-    a.click();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${hotel.id}_report.csv`; a.click();
   }
 
+  const isDark = hotel.theme === "slate";
+
   return (
-    <div className="max-w-5xl mx-auto p-3 sm:p-4 space-y-4 pb-16 text-gray-900">
-      <div className="bg-white rounded-2xl p-4 border flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-extrabold text-gray-900">{hotel.name}</h1>
-          <p className="text-xs text-gray-700 font-semibold">Plan: {planMeta.label} • PIN: {hotel.pin}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={async () => { await supabase.from("hotels").update({ ringtone_on: !hotel.ringtone_on }).eq("id", hotel.id); refreshAll(hotel.id); }} className="px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-900 border">
-            {hotel.ringtone_on ? "🔔 Ringtone: ON" : "🔕 Muted"}
-          </button>
-          <button onClick={async () => { await supabase.from("hotels").update({ is_open: !hotel.is_open }).eq("id", hotel.id); refreshAll(hotel.id); }} className={`px-3 py-1.5 rounded-xl text-xs font-bold ${hotel.is_open ? "bg-emerald-700 text-white" : "bg-red-600 text-white"}`}>
-            {hotel.is_open ? "🟢 Hotel: Open" : "🔴 Hotel: Closed"}
-          </button>
-          <button onClick={() => setHotel(null)} className="bg-red-50 text-red-700 font-bold px-3 py-1.5 rounded-xl text-xs border border-red-200">लॉक करा</button>
-        </div>
-      </div>
-
-      {msg && <div className="bg-emerald-50 border border-emerald-400 text-emerald-950 text-xs font-bold p-3 rounded-xl">{msg}</div>}
-
-      <div className="flex gap-1.5 overflow-x-auto bg-white p-1.5 rounded-2xl border text-xs font-bold">
-        {[["live", "📊 टेबल्स & कमाई"], ["menu", "🍽️ मेनू एडिट"], ["tables", "🏁 टेबल्स & QR प्रिंट"], ["devices", "📱 किचन डिव्हाइस"], ["settings", "⚙️ सेटिंग्ज & रिपोर्ट"]].map(([k, lbl]) => (
-          <button key={k} onClick={() => setTab(k as any)} className={`px-3.5 py-2 rounded-xl whitespace-nowrap ${tab === k ? "bg-emerald-700 text-white" : "text-gray-900 hover:bg-gray-100"}`}>{lbl}</button>
-        ))}
-      </div>
-
-      {tab === "live" && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div className="bg-white rounded-2xl p-4 border"><p className="text-xs text-gray-700 font-bold">एकूण कमाई</p><p className="text-2xl font-extrabold text-emerald-700">₹{cashTotal + onlineTotal}</p></div>
-            <div className="bg-white rounded-2xl p-4 border"><p className="text-xs text-gray-700 font-bold">Cash / Online</p><p className="text-sm font-extrabold text-gray-900 mt-1">💵 ₹{cashTotal} | 📱 ₹{onlineTotal}</p></div>
-            <div className="bg-white rounded-2xl p-4 border"><p className="text-xs text-gray-700 font-bold">टेबल्सवर ग्राहक</p><p className="text-xl font-extrabold text-amber-600">{tables.filter((t) => t.status !== "free").length} / {tables.length}</p></div>
+    <div className={`min-h-screen ${isDark ? "bg-slate-950 text-white" : "bg-gray-100 text-gray-900"}`}>
+      <div className="max-w-5xl mx-auto p-3 sm:p-4 space-y-4 pb-16">
+        <div className="bg-white text-gray-900 rounded-2xl p-4 border flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-extrabold">{hotel.name}</h1>
+            <p className="text-xs text-gray-700 font-semibold">Plan: {planMeta.label} • PIN: {hotel.pin}</p>
           </div>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={async () => { await supabase.from("hotels").update({ ringtone_on: !hotel.ringtone_on }).eq("id", hotel.id); refreshAll(hotel.id); }} className="px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-900 border">
+              {hotel.ringtone_on ? "🔔 Ringtone: ON" : "🔕 Muted"}
+            </button>
+            <button onClick={async () => { await supabase.from("hotels").update({ is_open: !hotel.is_open }).eq("id", hotel.id); refreshAll(hotel.id); }} className={`px-3 py-1.5 rounded-xl text-xs font-bold ${hotel.is_open ? "bg-emerald-700 text-white" : "bg-red-600 text-white"}`}>
+              {hotel.is_open ? "🟢 Hotel: Open" : "🔴 Hotel: Closed"}
+            </button>
+            <button onClick={() => setHotel(null)} className="bg-red-50 text-red-700 font-bold px-3 py-1.5 rounded-xl text-xs border border-red-200">लॉक करा</button>
+          </div>
+        </div>
 
-          <div className="bg-white rounded-2xl p-4 border space-y-2">
-            <h2 className="font-bold text-sm text-gray-900">लाइव्ह टेबल्स</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {tables.map((t) => (
-                <div key={t.id} className={`p-3 rounded-xl border text-xs space-y-2 ${t.status === "free" ? "bg-emerald-50 border-emerald-300" : "bg-amber-50 border-amber-400"}`}>
-                  <div className="font-extrabold text-gray-900">{t.table_name} — {t.status.toUpperCase()}</div>
-                  {t.status !== "free" && (
-                    <button onClick={async () => { await supabase.from("hotel_tables").update({ status: "free" }).eq("id", t.id); refreshAll(hotel.id); }} className="w-full bg-white border border-gray-300 text-gray-900 rounded-lg py-1 font-bold">Free करा</button>
+        {msg && <div className="bg-emerald-50 border border-emerald-400 text-emerald-950 text-xs font-bold p-3 rounded-xl">{msg}</div>}
+
+        <div className="flex gap-1.5 overflow-x-auto bg-white p-1.5 rounded-2xl border text-xs font-bold">
+          {[["live", "📊 टेबल्स & कमाई"], ["menu", "🍽️ मेनू एडिट"], ["tables", "🏁 टेबल्स & QR प्रिंट"], ["devices", "📱 किचन डिव्हाइस"], ["settings", "⚙️ सेटिंग्ज & रिपोर्ट"]].map(([k, lbl]) => (
+            <button key={k} onClick={() => setTab(k as any)} className={`px-3.5 py-2 rounded-xl whitespace-nowrap ${tab === k ? "bg-emerald-700 text-white" : "text-gray-900 hover:bg-gray-100"}`}>{lbl}</button>
+          ))}
+        </div>
+
+        {tab === "live" && (
+          <div className="space-y-4 text-gray-900">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div className="bg-white rounded-2xl p-4 border"><p className="text-xs text-gray-700 font-bold">एकूण कमाई</p><p className="text-2xl font-extrabold text-emerald-700">₹{cashTotal + onlineTotal}</p></div>
+              <div className="bg-white rounded-2xl p-4 border"><p className="text-xs text-gray-700 font-bold">Cash / Online</p><p className="text-sm font-extrabold mt-1">💵 ₹{cashTotal} | 📱 ₹{onlineTotal}</p></div>
+              <div className="bg-white rounded-2xl p-4 border"><p className="text-xs text-gray-700 font-bold">टेबल्सवर ग्राहक</p><p className="text-xl font-extrabold text-amber-600">{tables.filter((t) => t.status !== "free").length} / {tables.length}</p></div>
+            </div>
+            <div className="bg-white rounded-2xl p-4 border space-y-2">
+              <h2 className="font-bold text-sm">लाइव्ह टेबल्स</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {tables.map((t) => (
+                  <div key={t.id} className={`p-3 rounded-xl border text-xs space-y-2 ${t.status === "free" ? "bg-emerald-50 border-emerald-300" : "bg-amber-50 border-amber-400"}`}>
+                    <div className="font-extrabold">{t.table_name} — {t.status.toUpperCase()}</div>
+                    {t.status !== "free" && <button onClick={async () => { await supabase.from("hotel_tables").update({ status: "free" }).eq("id", t.id); refreshAll(hotel.id); }} className="w-full bg-white border border-gray-300 rounded-lg py-1 font-bold">Free करा</button>}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="bg-white rounded-2xl p-4 border space-y-2">
+              <h2 className="font-bold text-sm">अलीकडील ऑर्डर्स & WhatsApp बिल</h2>
+              {orders.slice(0, 10).map((o) => (
+                <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-gray-50 border rounded-xl text-xs">
+                  <div><strong>{o.table_name}</strong> • ₹{o.total} ({o.pay_status})</div>
+                  {o.whatsapp_number && <a href={`https://wa.me/91${o.whatsapp_number}?text=${encodeURIComponent(`${hotel.name} Bill (${o.table_name}): ₹${o.total}. धन्यवाद!`)}`} target="_blank" rel="noreferrer" className="bg-emerald-700 text-white font-bold px-3 py-1 rounded-lg">📲 Send WhatsApp</a>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === "menu" && (
+          <div className="space-y-4 text-gray-900">
+            <div className="bg-white rounded-2xl p-4 border space-y-2.5">
+              <h2 className="font-bold text-sm">नवीन डिश / थंडा अ‍ॅड करा</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
+                <input value={dNameMr} onChange={(e) => setDNameMr(e.target.value)} placeholder="पदार्थाचे नाव" className="border border-gray-300 rounded-xl px-3 py-2 sm:col-span-2 font-semibold" />
+                <input type="number" value={dFull} onChange={(e) => setDFull(e.target.value)} placeholder="Full ₹" className="border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
+                <input type="number" value={dHalf} onChange={(e) => setDHalf(e.target.value)} placeholder="Half ₹ (ऐच्छिक)" className="border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
+                <select value={dCat} onChange={(e) => setDCat(e.target.value)} className="border border-gray-300 rounded-xl px-3 py-2 font-semibold">
+                  <option value="veg">🟢 Veg</option>
+                  <option value="nonveg">🔴 Non-Veg</option>
+                  <option value="cold">🥤 थंडा</option>
+                </select>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="flex items-center gap-1.5 font-bold"><input type="checkbox" checked={dSpecial} onChange={(e) => setDSpecial(e.target.checked)} /> ⭐ Chef Special</label>
+                  <label className="font-bold">📷 फोटो: <input type="file" accept="image/*" onChange={(e) => compressPhoto(e, setDPhoto)} className="text-xs ml-1" /></label>
+                </div>
+                <button onClick={addDish} className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl">+ अ‍ॅड करा</button>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl p-4 border space-y-2.5">
+              <h2 className="font-bold text-sm">सध्याचा मेनू ({menu.length})</h2>
+              {menu.map((m) => (
+                <div key={m.id} className="p-3 rounded-xl bg-gray-50 border space-y-2 text-xs">
+                  {editingId === m.id ? (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input value={edName} onChange={(e) => setEdName(e.target.value)} placeholder="नवीन नाव" className="border rounded-lg px-2.5 py-1.5 font-bold" />
+                        <input type="number" value={edFull} onChange={(e) => setEdFull(e.target.value)} placeholder="Full ₹" className="border rounded-lg px-2.5 py-1.5 font-bold" />
+                        <input type="number" value={edHalf} onChange={(e) => setEdHalf(e.target.value)} placeholder="Half ₹" className="border rounded-lg px-2.5 py-1.5 font-bold" />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="font-bold">📷 नवीन फोटो: <input type="file" accept="image/*" onChange={(e) => compressPhoto(e, setEdPhoto)} className="text-xs" /></label>
+                        <div className="flex gap-2">
+                          <button onClick={() => setEditingId(null)} className="px-3 py-1.5 rounded-lg border bg-white font-bold">रद्द करा</button>
+                          <button onClick={() => saveDishEdit(m.id)} className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold">सेव्ह करा</button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <img src={m.image_url || "/logo.jpg"} alt={m.name_mr} className="w-11 h-11 rounded-lg object-cover border" />
+                        <div><strong>{m.name_mr}</strong><p className="text-gray-700 font-medium">Full ₹{m.full_price} {m.half_price ? `| Half ₹${m.half_price}` : ""}</p></div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button onClick={() => { setEditingId(m.id); setEdName(m.name_mr); setEdFull(String(m.full_price)); setEdHalf(m.half_price ? String(m.half_price) : ""); setEdPhoto(""); }} className="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-900 border border-indigo-200 font-bold">✏️ Edit</button>
+                        <button onClick={async () => { await supabase.from("menu_items").update({ out_of_stock: !m.out_of_stock }).eq("id", m.id); refreshAll(hotel.id); }} className={`px-2.5 py-1.5 rounded-lg font-bold ${m.out_of_stock ? "bg-red-600 text-white" : "bg-white border border-gray-300"}`}>
+                          {m.out_of_stock ? "Out of Stock" : "Available"}
+                        </button>
+                        <button onClick={() => deleteDish(m.id)} className="px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 font-bold">🗑️ Delete</button>
+                      </div>
+                    </div>
                   )}
                 </div>
               ))}
             </div>
           </div>
+        )}
 
-          <div className="bg-white rounded-2xl p-4 border space-y-2">
-            <h2 className="font-bold text-sm text-gray-900">अलीकडील ऑर्डर्स & WhatsApp बिल</h2>
-            {orders.slice(0, 10).map((o) => (
-              <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-gray-50 border rounded-xl text-xs">
-                <div><strong>{o.table_name}</strong> • ₹{o.total} ({o.pay_status})</div>
-                {o.whatsapp_number && (
-                  <a href={`https://wa.me/91${o.whatsapp_number}?text=${encodeURIComponent(`${hotel.name} Bill (${o.table_name}): ₹${o.total}. धन्यवाद!`)}`} target="_blank" rel="noreferrer" className="bg-emerald-700 text-white font-bold px-3 py-1 rounded-lg">
-                    📲 Send WhatsApp
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === "menu" && (
-        <div className="space-y-4">
-          <div className="bg-white rounded-2xl p-4 border space-y-2.5">
-            <h2 className="font-bold text-sm text-gray-900">नवीन डिश / थंडा अ‍ॅड करा</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
-              <input value={dNameMr} onChange={(e) => setDNameMr(e.target.value)} placeholder="पदार्थाचे नाव" className="border border-gray-300 rounded-xl px-3 py-2 sm:col-span-2 text-gray-900 font-semibold" />
-              <input type="number" value={dFull} onChange={(e) => setDFull(e.target.value)} placeholder="Full ₹" className="border border-gray-300 rounded-xl px-3 py-2 text-gray-900 font-semibold" />
-              <input type="number" value={dHalf} onChange={(e) => setDHalf(e.target.value)} placeholder="Half ₹ (ऐच्छिक)" className="border border-gray-300 rounded-xl px-3 py-2 text-gray-900 font-semibold" />
-              <select value={dCat} onChange={(e) => setDCat(e.target.value)} className="border border-gray-300 rounded-xl px-3 py-2 bg-white text-gray-900 font-semibold">
-                <option value="veg">🟢 Veg</option>
-                <option value="nonveg">🔴 Non-Veg</option>
-                <option value="cold">🥤 थंडा</option>
-              </select>
+        {tab === "tables" && (
+          <div className="bg-white text-gray-900 rounded-2xl p-4 border space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-sm">हवे तेवढे टेबल्स अ‍ॅड करा व QR प्रिंट करा</h2>
+              <button onClick={() => window.print()} className="bg-amber-400 text-slate-950 font-extrabold px-4 py-2 rounded-xl text-xs">🖨️ सर्व QR Print / PDF</button>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="flex items-center gap-1.5 font-bold text-gray-900"><input type="checkbox" checked={dSpecial} onChange={(e) => setDSpecial(e.target.checked)} /> ⭐ Chef Special</label>
-                <label className="font-bold text-gray-900">📷 फोटो: <input type="file" accept="image/*" onChange={handlePhotoUpload} className="text-xs ml-1" /></label>
-              </div>
-              <button onClick={addDish} className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl">+ अ‍ॅड करा</button>
+            <div className="flex gap-2 max-w-sm text-xs">
+              <input value={newTable} onChange={(e) => setNewTable(e.target.value)} placeholder="उदा. Table 5 किंवा AC-1" className="flex-1 border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
+              <button onClick={addTable} className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl">+ Table</button>
             </div>
-          </div>
-
-          <div className="bg-white rounded-2xl p-4 border space-y-2">
-            <h2 className="font-bold text-sm text-gray-900">सध्याचा मेनू ({menu.length})</h2>
-            {menu.map((m) => (
-              <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-gray-50 border text-xs">
-                <div className="flex items-center gap-2.5">
-                  <img src={m.image_url || "/logo.jpg"} alt={m.name_mr} className="w-10 h-10 rounded-lg object-cover" />
-                  <div><strong className="text-gray-900">{m.name_mr}</strong><p className="text-gray-700 font-medium">Full ₹{m.full_price} {m.half_price ? `| Half ₹${m.half_price}` : ""}</p></div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {tables.map((t) => (
+                <div key={t.id} className="border-2 border-emerald-700 rounded-2xl p-3 text-center space-y-1.5">
+                  <div className="text-[11px] font-extrabold text-emerald-800 uppercase">{hotel.name}</div>
+                  <div className="bg-slate-900 text-amber-300 font-extrabold text-xs py-1 px-2 rounded-lg">{t.table_name}</div>
+                  {qrMap[t.id] && <img src={qrMap[t.id]} alt={t.table_name} className="w-28 h-28 mx-auto" />}
+                  <button onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/menu/${hotel.id}/${encodeURIComponent(t.table_name)}`); setMsg(`${t.table_name} ची लिंक कॉपी झाली!`); }} className="w-full bg-emerald-50 text-emerald-950 font-bold py-1 rounded-lg text-[11px] border border-emerald-200">📋 Copy Link</button>
                 </div>
-                <div className="flex items-center gap-2">
-                  <input type="number" defaultValue={m.full_price} onBlur={async (e) => { const v = parseInt(e.target.value, 10); if (v > 0) { await supabase.from("menu_items").update({ full_price: v }).eq("id", m.id); refreshAll(hotel.id); } }} className="w-16 border border-gray-300 rounded-lg px-2 py-1 font-bold text-gray-900" />
-                  <button onClick={async () => { await supabase.from("menu_items").update({ out_of_stock: !m.out_of_stock }).eq("id", m.id); refreshAll(hotel.id); }} className={`px-3 py-1 rounded-lg font-bold ${m.out_of_stock ? "bg-red-600 text-white" : "bg-white border border-gray-300 text-gray-900"}`}>
-                    {m.out_of_stock ? "Out of Stock" : "Available"}
-                  </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === "devices" && (
+          <div className="bg-white text-gray-900 rounded-2xl p-4 border space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><h2 className="font-bold text-sm">किचन डिव्हाइस मॅनेजमेंट ({planMeta.label})</h2><p className="text-xs text-gray-700">किचन स्क्रीन लिंक: <code className="font-bold">/kitchen</code> (PIN: {hotel.pin})</p></div>
+              <div className="flex gap-2">
+                <button onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/kitchen`); setMsg("किचन स्क्रीन लिंक कॉपी झाली!"); }} className="bg-amber-100 text-amber-950 font-bold px-3 py-2 rounded-xl text-xs">📋 Copy Kitchen Link</button>
+                <button onClick={addDevice} className="bg-emerald-700 text-white font-bold px-3 py-2 rounded-xl text-xs">+ डिव्हाइस जोडा</button>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {devices.map((d) => (
+                <div key={d.id} className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border text-xs">
+                  <strong>{d.device_type === "screen" ? "📺" : "📱"} {d.device_name}</strong>
+                  <button onClick={async () => { await supabase.from("kitchen_devices").delete().eq("id", d.id); refreshAll(hotel.id); }} className="bg-red-50 text-red-700 border border-red-200 font-bold px-3 py-1 rounded-lg">Disconnect</button>
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === "tables" && (
-        <div className="bg-white rounded-2xl p-4 border space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-bold text-sm text-gray-900">हवे तेवढे टेबल्स अ‍ॅड करा व QR प्रिंट करा</h2>
-            <button onClick={() => window.print()} className="bg-amber-400 text-slate-950 font-extrabold px-4 py-2 rounded-xl text-xs">🖨️ सर्व QR Print / PDF</button>
-          </div>
-          <div className="flex gap-2 max-w-sm text-xs">
-            <input value={newTable} onChange={(e) => setNewTable(e.target.value)} placeholder="उदा. Table 5 किंवा AC-1" className="flex-1 border border-gray-300 rounded-xl px-3 py-2 text-gray-900 font-semibold" />
-            <button onClick={addTable} className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl">+ Table</button>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {tables.map((t) => (
-              <div key={t.id} className="border-2 border-emerald-700 rounded-2xl p-3 text-center space-y-1.5">
-                <div className="text-[11px] font-extrabold text-emerald-800 uppercase">{hotel.name}</div>
-                <div className="bg-slate-900 text-amber-300 font-extrabold text-xs py-1 px-2 rounded-lg">{t.table_name}</div>
-                {qrMap[t.id] && <img src={qrMap[t.id]} alt={t.table_name} className="w-28 h-28 mx-auto" />}
-                <button onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/menu/${hotel.id}/${encodeURIComponent(t.table_name)}`); setMsg(`${t.table_name} ची लिंक कॉपी झाली!`); }} className="w-full bg-emerald-50 text-emerald-950 font-bold py-1 rounded-lg text-[11px] border border-emerald-200">📋 Copy Link</button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === "devices" && (
-        <div className="bg-white rounded-2xl p-4 border space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-bold text-sm text-gray-900">किचन डिव्हाइस मॅनेजमेंट ({planMeta.label})</h2>
-              <p className="text-xs text-gray-700">किचन स्क्रीन लिंक: <code className="font-bold">/kitchen</code> (PIN: {hotel.pin})</p>
-            </div>
-            <div className="flex gap-2">
-              <button onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/kitchen`); setMsg("किचन स्क्रीन लिंक कॉपी झाली!"); }} className="bg-amber-100 text-amber-950 font-bold px-3 py-2 rounded-xl text-xs">📋 Copy Kitchen Link</button>
-              <button onClick={addDevice} className="bg-emerald-700 text-white font-bold px-3 py-2 rounded-xl text-xs">+ डिव्हाइस जोडा</button>
+              ))}
             </div>
           </div>
-          <div className="space-y-2">
-            {devices.map((d) => (
-              <div key={d.id} className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border text-xs">
-                <strong className="text-gray-900">{d.device_type === "screen" ? "📺" : "📱"} {d.device_name}</strong>
-                <button onClick={async () => { await supabase.from("kitchen_devices").delete().eq("id", d.id); refreshAll(hotel.id); }} className="bg-red-50 text-red-700 border border-red-200 font-bold px-3 py-1 rounded-lg">Disconnect</button>
+        )}
+
+        {tab === "settings" && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-gray-900">
+            <div className="bg-white rounded-2xl p-4 border space-y-2 text-xs">
+              <h2 className="font-bold text-sm mb-2">Optional फीचर्स (On/Off)</h2>
+              {[["wifi", "📶 मोफत WiFi दाखवा"], ["review", "⭐ Google Review दाखवा"], ["upsell", "🥤 अपसेल पॉप-अप दाखवा"], ["serviceBtns", "🔔 सर्व्हिस बटणं (पाणी/नॅपकिन/बिल)"], ["cookingNote", "📝 स्पेशल कुकिंग नोट"], ["gst", "🧾 ५% GST जोडा"], ["upiLink", "📲 UPI App थेट लिंक बटण"]].map(([k, lbl]) => (
+                <label key={k} className="flex items-center justify-between p-2.5 bg-gray-50 rounded-xl border"><span className="font-bold">{lbl}</span><input type="checkbox" checked={!!hotel.settings?.[k]} onChange={() => toggleSetting(k)} className="w-4 h-4 accent-emerald-700" /></label>
+              ))}
+            </div>
+            <div className="bg-white rounded-2xl p-4 border space-y-3 text-xs">
+              <h2 className="font-bold text-sm">हॉटेल माहिती व पेमेंट सेटिंग्ज</h2>
+              <input value={hotel.name || ""} onChange={(e) => setHotel({ ...hotel, name: e.target.value })} placeholder="हॉटेल नाव" className="w-full border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
+              <input value={hotel.wifi_pass || ""} onChange={(e) => setHotel({ ...hotel, wifi_pass: e.target.value })} placeholder="WiFi पासवर्ड" className="w-full border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
+              <input value={hotel.upi_id || ""} onChange={(e) => setHotel({ ...hotel, upi_id: e.target.value })} placeholder="UPI ID (उदा. hotel@okaxis)" className="w-full border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
+              <input value={hotel.google_review_url || ""} onChange={(e) => setHotel({ ...hotel, google_review_url: e.target.value })} placeholder="Google Review लिंक" className="w-full border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
+              <button onClick={saveHotelDetails} className="w-full bg-emerald-700 text-white font-bold py-2.5 rounded-xl">सेव्ह करा</button>
+              <div className="border-t pt-3 flex gap-2">
+                <button onClick={() => window.print()} className="flex-1 bg-slate-900 text-white font-bold py-2 rounded-xl">📄 PDF रिपोर्ट</button>
+                <button onClick={downloadCsv} className="flex-1 bg-emerald-50 text-emerald-900 border border-emerald-200 font-bold py-2 rounded-xl">📊 Excel (CSV)</button>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === "settings" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-white rounded-2xl p-4 border space-y-2 text-xs">
-            <h2 className="font-bold text-sm mb-2 text-gray-900">Optional फीचर्स (On/Off)</h2>
-            {[
-              ["wifi", "📶 मोफत WiFi दाखवा"],
-              ["review", "⭐ Google Review दाखवा"],
-              ["upsell", "🥤 अपसेल पॉप-अप दाखवा"],
-              ["serviceBtns", "🔔 सर्व्हिस बटणं (पाणी/नॅपकिन/बिल)"],
-              ["cookingNote", "📝 स्पेशल कुकिंग नोट"],
-              ["gst", "🧾 ५% GST जोडा"],
-              ["upiLink", "📲 UPI App थेट लिंक बटण"],
-            ].map(([k, lbl]) => (
-              <label key={k} className="flex items-center justify-between p-2.5 bg-gray-50 rounded-xl border">
-                <span className="font-bold text-gray-900">{lbl}</span>
-                <input type="checkbox" checked={!!hotel.settings?.[k]} onChange={() => toggleSetting(k)} className="w-4 h-4 accent-emerald-700" />
-              </label>
-            ))}
-          </div>
-
-          <div className="bg-white rounded-2xl p-4 border space-y-3 text-xs">
-            <h2 className="font-bold text-sm text-gray-900">हॉटेल माहिती व पेमेंट सेटिंग्ज</h2>
-            <input value={hotel.name || ""} onChange={(e) => setHotel({ ...hotel, name: e.target.value })} placeholder="हॉटेल नाव" className="w-full border border-gray-300 rounded-xl px-3 py-2 text-gray-900 font-semibold" />
-            <input value={hotel.wifi_pass || ""} onChange={(e) => setHotel({ ...hotel, wifi_pass: e.target.value })} placeholder="WiFi पासवर्ड" className="w-full border border-gray-300 rounded-xl px-3 py-2 text-gray-900 font-semibold" />
-            <input value={hotel.upi_id || ""} onChange={(e) => setHotel({ ...hotel, upi_id: e.target.value })} placeholder="UPI ID (उदा. hotel@okaxis)" className="w-full border border-gray-300 rounded-xl px-3 py-2 text-gray-900 font-semibold" />
-            <input value={hotel.google_review_url || ""} onChange={(e) => setHotel({ ...hotel, google_review_url: e.target.value })} placeholder="Google Review लिंक" className="w-full border border-gray-300 rounded-xl px-3 py-2 text-gray-900 font-semibold" />
-            <button onClick={saveHotelDetails} className="w-full bg-emerald-700 text-white font-bold py-2.5 rounded-xl">सेव्ह करा</button>
-            <div className="border-t pt-3 flex gap-2">
-              <button onClick={() => window.print()} className="flex-1 bg-slate-900 text-white font-bold py-2 rounded-xl">📄 PDF रिपोर्ट</button>
-              <button onClick={downloadCsv} className="flex-1 bg-emerald-50 text-emerald-900 border border-emerald-200 font-bold py-2 rounded-xl">📊 Excel (CSV)</button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
