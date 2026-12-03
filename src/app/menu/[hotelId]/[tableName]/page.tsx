@@ -275,11 +275,11 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         {order && order.pay_status === "paid" && (
           <div className="bg-white rounded-3xl p-4 border-2 border-emerald-400 shadow text-center space-y-3">
             <h3 className="font-extrabold text-lg text-emerald-800">🎉 पेमेंट पूर्ण! (₹{order.total})</h3>
-            <div className="flex gap-2">
+            <p className="text-xs font-bold text-gray-800 text-left">📲 बिलासाठी तुमचा WhatsApp नंबर द्या:</p><div className="flex gap-2">
               <input value={waNumber} onChange={(e) => setWaNumber(e.target.value)} placeholder="WhatsApp नंबर टाका" className="flex-1 border rounded-xl px-3 py-2 text-xs text-gray-900" />
               <button onClick={() => { supabase.from("orders").update({ whatsapp_number: waNumber }).eq("id", order.id); ping("नंबर सेव्ह झाला!"); }} className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs">पाठवा</button>
             </div>
-            <div className="flex gap-2">
+            <p className="text-xs font-bold text-gray-800 text-left">📲 बिलासाठी तुमचा WhatsApp नंबर द्या:</p><div className="flex gap-2">
               <button onClick={() => window.print()} className="flex-1 bg-slate-900 text-white font-bold py-2.5 rounded-xl text-xs">📄 Bill PDF</button>
               {hotel.settings?.review && hotel.google_review_url && (
                 <a href={hotel.google_review_url} target="_blank" rel="noreferrer" className="flex-1 bg-amber-400 text-slate-950 font-extrabold py-2.5 rounded-xl text-xs">⭐ Google Review</a>
