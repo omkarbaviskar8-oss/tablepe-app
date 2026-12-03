@@ -111,6 +111,16 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const showServiceBtns = hotel.settings?.serviceBtns !== false;
   const dishTitle = (item: any) => (lang === "hi" && item.name_hi ? item.name_hi : lang === "en" && item.name_en ? item.name_en : item.name_mr);
 
+  const cartEntries = Object.entries(cart).filter(([, q]) => q > 0);
+  const cartCount = cartEntries.reduce((s, [, q]) => s + q, 0);
+  const cartTotal = cartEntries.reduce((s, [key, q]) => {
+    const [id, size] = key.split("_");
+    const m = menu.find((x) => x.id === id);
+    if (!m) return s;
+    const price = size === "half" && m.half_price ? m.half_price : m.full_price;
+    return s + Number(price) * q;
+  }, 0);
+
   async function placeOrder() {
     const items: any[] = order?.items ? [...order.items] : [];
     Object.entries(cart).forEach(([key, qty]) => {
@@ -188,7 +198,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           : undefined
       }
     >
-      <div className="max-w-md mx-auto p-3 space-y-4 pb-28">
+      <div className="max-w-md mx-auto p-3 space-y-4 pb-36">
         {!langChosen && (
           <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl p-6 max-w-sm w-full text-center space-y-3 text-gray-900">
@@ -417,12 +427,18 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           </div>
         )}
 
-        {Object.values(cart).some((q) => q > 0) && (
-          <div className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md bg-emerald-900 text-white rounded-2xl p-3 shadow-xl space-y-2 z-40">
+        {cartCount > 0 && (
+          <div className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md bg-emerald-900 text-white rounded-2xl p-3.5 shadow-2xl border border-emerald-700 space-y-2 z-40">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-sm font-extrabold text-amber-300">🛒 {cartCount} आयटम निवडले</span>
+              <span className="text-xl font-black text-white">एकूण: ₹{cartTotal}</span>
+            </div>
             {hotel.settings?.cookingNote !== false && (
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="📝 कुकिंग नोट (उदा. कमी तिखट)..." className="w-full bg-emerald-950 text-white text-xs px-3 py-1.5 rounded-lg placeholder:text-white/60" />
             )}
-            <button onClick={placeOrder} className="w-full bg-amber-400 text-slate-950 font-extrabold py-2.5 rounded-xl text-sm">{t.bookOrder}</button>
+            <button onClick={placeOrder} className="w-full bg-amber-400 text-slate-950 font-extrabold py-2.5 rounded-xl text-sm">
+              {t.bookOrder} (₹{cartTotal})
+            </button>
           </div>
         )}
       </div>
