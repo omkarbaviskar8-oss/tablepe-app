@@ -105,7 +105,9 @@ export default function HotelDashboardPage() {
     );
   }
 
-  const paidOrders = orders.filter((o) => o.pay_status === "paid");
+  const todayStart = new Date(); todayStart.setHours(0,0,0,0);
+  const todayOrders = orders.filter((o) => new Date(o.created_at) >= todayStart);
+  const paidOrders = todayOrders.filter((o) => o.pay_status === "paid");
   const cashTotal = paidOrders.filter((o) => o.pay_mode === "cash").reduce((s, o) => s + o.total, 0);
   const onlineTotal = paidOrders.filter((o) => o.pay_mode === "online").reduce((s, o) => s + o.total, 0);
   const planMeta = PLAN_LIMITS[hotel.plan as keyof typeof PLAN_LIMITS] || PLAN_LIMITS.silver;
@@ -223,7 +225,7 @@ export default function HotelDashboardPage() {
             </div>
             <div className="bg-white rounded-2xl p-4 border space-y-2">
               <h2 className="font-bold text-sm">अलीकडील ऑर्डर्स & WhatsApp बिल</h2>
-              {orders.slice(0, 10).map((o) => (
+              {todayOrders.slice(0, 15).map((o) => (
                 <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-gray-50 border rounded-xl text-xs">
                   <div><strong>{o.table_name}</strong> • ₹{o.total} ({o.pay_status})</div>
                   {o.whatsapp_number && <a href={`https://wa.me/91${o.whatsapp_number}?text=${encodeURIComponent(`${hotel.name} Bill (${o.table_name}): ₹${o.total}. धन्यवाद!`)}`} target="_blank" rel="noreferrer" className="bg-emerald-700 text-white font-bold px-3 py-1 rounded-lg">📲 Send WhatsApp</a>}
