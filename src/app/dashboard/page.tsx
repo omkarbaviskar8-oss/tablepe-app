@@ -7,7 +7,7 @@ import { supabase, PLAN_LIMITS } from "@/lib/supabase";
 export default function HotelDashboardPage() {
   const [pin, setPin] = useState("");
   const [hotel, setHotel] = useState<any>(null);
-  const [tab, setTab] = useState<"live" | "menu" | "tables" | "devices" | "settings">("live");
+  const [tab, setTab] = useState<"live" | "menu" | "tables" | "devices" | "optional" | "settings">("live");
   const [orders, setOrders] = useState<any[]>([]);
   const [tables, setTables] = useState<any[]>([]);
   const [menu, setMenu] = useState<any[]>([]);
@@ -105,14 +105,15 @@ export default function HotelDashboardPage() {
     );
   }
 
-  const todayStart = new Date(); todayStart.setHours(0,0,0,0);
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
   const todayOrders = orders.filter((o) => new Date(o.created_at) >= todayStart);
   const paidOrders = todayOrders.filter((o) => o.pay_status === "paid");
+  const cashTotal = paidOrders.filter((o) => o.pay_mode === "cash").reduce((s, o) => s + o.total, 0);
+  const onlineTotal = paidOrders.filter((o) => o.pay_mode === "online").reduce((s, o) => s + o.total, 0);
   const itemCounts: Record<string, number> = {};
   todayOrders.forEach((o) => (o.items || []).forEach((it: any) => { const k = String(it.name || "").split(" (")[0]; itemCounts[k] = (itemCounts[k] || 0) + (it.qty || 1); }));
   const bestDish = Object.entries(itemCounts).sort((a, b) => b[1] - a[1])[0];
-  const cashTotal = paidOrders.filter((o) => o.pay_mode === "cash").reduce((s, o) => s + o.total, 0);
-  const onlineTotal = paidOrders.filter((o) => o.pay_mode === "online").reduce((s, o) => s + o.total, 0);
   const planMeta = PLAN_LIMITS[hotel.plan as keyof typeof PLAN_LIMITS] || PLAN_LIMITS.silver;
 
   async function addDish() {
@@ -129,21 +130,15 @@ export default function HotelDashboardPage() {
   async function saveDishEdit(id: string) {
     if (!edName.trim() || !edFull) return;
     await supabase.from("menu_items").update({
-      name_mr: edName.trim(),
-      full_price: parseInt(edFull, 10),
-      half_price: edHalf ? parseInt(edHalf, 10) : null,
+      name_mr: edName.trim(), full_price: parseInt(edFull, 10), half_price: edHalf ? parseInt(edHalf, 10) : null,
       ...(edPhoto ? { image_url: edPhoto } : {}),
     }).eq("id", id);
-    setEditingId(null);
-    setEdPhoto("");
-    setMsg("डिश अपडेट झाली!");
-    refreshAll(hotel.id);
+    setEditingId(null); setEdPhoto(""); setMsg("डिश अपडेट झाली!"); refreshAll(hotel.id);
   }
 
   async function deleteDish(id: string) {
     await supabase.from("menu_items").delete().eq("id", id);
-    setMsg("डिश काढून टाकली!");
-    refreshAll(hotel.id);
+    setMsg("डिश काढून टाकली!"); refreshAll(hotel.id);
   }
 
   async function addTable() {
@@ -174,7 +169,7 @@ export default function HotelDashboardPage() {
   }
 
   function downloadCsv() {
-    const rows = ["Date,Table,Total,Mode,Status", ...paidOrders.map((o) => `"${o.created_at}","${o.table_name}",${o.total},${o.pay_mode || ""},${o.pay_status}`)];
+    const rows = ["Date,Table,Total,Mode,Status", ...orders.filter((o) => o.pay_status === "paid").map((o) => `"${o.created_at}","${o.table_name}",${o.total},${o.pay_mode || ""},${o.pay_status}`)];
     const blob = new Blob([rows.join("\n")], { type: "text/csv" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${hotel.id}_report.csv`; a.click();
   }
@@ -203,7 +198,7 @@ export default function HotelDashboardPage() {
         {msg && <div className="bg-emerald-50 border border-emerald-400 text-emerald-950 text-xs font-bold p-3 rounded-xl">{msg}</div>}
 
         <div className="flex gap-1.5 overflow-x-auto bg-white p-1.5 rounded-2xl border text-xs font-bold">
-          {[["live", "📊 टेबल्स & कमाई"], ["menu", "🍽️ मेनू एडिट"], ["tables", "🏁 टेबल्स & QR प्रिंट"], ["devices", "📱 किचन डिव्हाइस"], ["settings", "⚙️ सेटिंग्ज & रिपोर्ट"]].map(([k, lbl]) => (
+          {[["live", "📊 टेबल्स & कमाई"], ["menu", "🍽️ मेनू एडिट"], ["tables", "🏁 टेबल्स & QR प्रिंट"], ["devices", "📱 किचन डिव्हाइस"], ["optional", "🎛️ Optional फीचर्स"], ["settings", "⚙️ सेटिंग्ज & रिपोर्ट"]].map(([k, lbl]) => (
             <button key={k} onClick={() => setTab(k as any)} className={`px-3.5 py-2 rounded-xl whitespace-nowrap ${tab === k ? "bg-emerald-700 text-white" : "text-gray-900 hover:bg-gray-100"}`}>{lbl}</button>
           ))}
         </div>
@@ -211,9 +206,10 @@ export default function HotelDashboardPage() {
         {tab === "live" && (
           <div className="space-y-4 text-gray-900">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-white rounded-2xl p-4 border"><p className="text-xs text-gray-700 font-bold">एकूण कमाई</p><p className="text-2xl font-extrabold text-emerald-700">₹{cashTotal + onlineTotal}</p></div>
+              <div className="bg-white rounded-2xl p-4 border"><p className="text-xs text-gray-700 font-bold">आजची कमाई</p><p className="text-2xl font-extrabold text-emerald-700">₹{cashTotal + onlineTotal}</p></div>
               <div className="bg-white rounded-2xl p-4 border"><p className="text-xs text-gray-700 font-bold">Cash / Online</p><p className="text-sm font-extrabold mt-1">💵 ₹{cashTotal} | 📱 ₹{onlineTotal}</p></div>
               <div className="bg-white rounded-2xl p-4 border"><p className="text-xs text-gray-700 font-bold">टेबल्सवर ग्राहक</p><p className="text-xl font-extrabold text-amber-600">{tables.filter((t) => t.status !== "free").length} / {tables.length}</p></div>
+              <div className="bg-white rounded-2xl p-4 border"><p className="text-xs text-gray-700 font-bold">आजची Best-Seller</p><p className="text-sm font-extrabold text-gray-900 mt-1 truncate">{bestDish ? `${bestDish[0]} (${bestDish[1]})` : "—"}</p></div>
             </div>
             <div className="bg-white rounded-2xl p-4 border space-y-2">
               <h2 className="font-bold text-sm">लाइव्ह टेबल्स</h2>
@@ -221,13 +217,15 @@ export default function HotelDashboardPage() {
                 {tables.map((t) => (
                   <div key={t.id} className={`p-3 rounded-xl border text-xs space-y-2 ${t.status === "free" ? "bg-emerald-50 border-emerald-300" : "bg-amber-50 border-amber-400"}`}>
                     <div className="font-extrabold">{t.table_name} — {t.status.toUpperCase()}</div>
-                    {t.status !== "free" && <button onClick={async () => { await supabase.from("hotel_tables").update({ status: "free" }).eq("id", t.id); await supabase.from("orders").update({ status: "cancelled", pay_status: "unpaid" }).eq("hotel_id", hotel.id).eq("table_name", t.table_name).eq("pay_status", "pending"); refreshAll(hotel.id); }} className="w-full bg-white border border-gray-300 rounded-lg py-1 font-bold">Free करा</button>}
+                    {t.status !== "free" && (
+                      <button onClick={async () => { await supabase.from("hotel_tables").update({ status: "free" }).eq("id", t.id); await supabase.from("orders").update({ status: "cancelled", pay_status: "unpaid" }).eq("hotel_id", hotel.id).eq("table_name", t.table_name).eq("pay_status", "pending"); refreshAll(hotel.id); }} className="w-full bg-white border border-gray-300 rounded-lg py-1 font-bold">Free करा</button>
+                    )}
                   </div>
                 ))}
               </div>
             </div>
             <div className="bg-white rounded-2xl p-4 border space-y-2">
-              <h2 className="font-bold text-sm">अलीकडील ऑर्डर्स & WhatsApp बिल</h2>
+              <h2 className="font-bold text-sm">आजच्या ऑर्डर्स & WhatsApp बिल</h2>
               {todayOrders.slice(0, 15).map((o) => (
                 <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-gray-50 border rounded-xl text-xs">
                   <div><strong>{o.table_name}</strong> • ₹{o.total} ({o.pay_status})</div>
@@ -344,25 +342,55 @@ export default function HotelDashboardPage() {
           </div>
         )}
 
-        {tab === "settings" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-gray-900">
-            <div className="bg-white rounded-2xl p-4 border space-y-2 text-xs">
-              <h2 className="font-bold text-sm mb-2">Optional फीचर्स (On/Off)</h2>
-              {[["wifi", "📶 मोफत WiFi दाखवा"], ["review", "⭐ Google Review दाखवा"], ["upsell", "🥤 अपसेल पॉप-अप दाखवा"], ["serviceBtns", "🔔 सर्व्हिस बटणं (पाणी/नॅपकिन/बिल)"], ["cookingNote", "📝 स्पेशल कुकिंग नोट"], ["gst", "🧾 ५% GST जोडा"], ["upiLink", "📲 UPI App थेट लिंक बटण"]].map(([k, lbl]) => (
-                <label key={k} className="flex items-center justify-between p-2.5 bg-gray-50 rounded-xl border"><span className="font-bold">{lbl}</span><input type="checkbox" checked={!!hotel.settings?.[k]} onChange={() => toggleSetting(k)} className="w-4 h-4 accent-emerald-700" /></label>
-              ))}
+        {tab === "optional" && (
+          <div className="bg-white text-gray-900 rounded-2xl p-4 border space-y-3">
+            <div>
+              <h2 className="font-extrabold text-base">🎛️ Optional फीचर्स (ON = हिरवा / OFF = लाल)</h2>
+              <p className="text-xs text-gray-600">मोठ्या टॉगल स्विचवर टॅप करून कोणताही पर्याय चालू किंवा बंद करा</p>
             </div>
-            <div className="bg-white rounded-2xl p-4 border space-y-3 text-xs">
-              <h2 className="font-bold text-sm">हॉटेल माहिती व पेमेंट सेटिंग्ज</h2>
-              <input value={hotel.name || ""} onChange={(e) => setHotel({ ...hotel, name: e.target.value })} placeholder="हॉटेल नाव" className="w-full border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
-              <input value={hotel.wifi_pass || ""} onChange={(e) => setHotel({ ...hotel, wifi_pass: e.target.value })} placeholder="WiFi पासवर्ड" className="w-full border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
-              <input value={hotel.upi_id || ""} onChange={(e) => setHotel({ ...hotel, upi_id: e.target.value })} placeholder="UPI ID (उदा. hotel@okaxis)" className="w-full border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
-              <input value={hotel.google_review_url || ""} onChange={(e) => setHotel({ ...hotel, google_review_url: e.target.value })} placeholder="Google Review लिंक" className="w-full border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
-              <button onClick={saveHotelDetails} className="w-full bg-emerald-700 text-white font-bold py-2.5 rounded-xl">सेव्ह करा</button>
-              <div className="border-t pt-3 flex gap-2">
-                <button onClick={() => window.print()} className="flex-1 bg-slate-900 text-white font-bold py-2 rounded-xl">📄 PDF रिपोर्ट</button>
-                <button onClick={downloadCsv} className="flex-1 bg-emerald-50 text-emerald-900 border border-emerald-200 font-bold py-2 rounded-xl">📊 Excel (CSV)</button>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {[
+                ["wifi", "📶 मोफत WiFi पासवर्ड बॉक्स", "ग्राहकांना WiFi कॉपी बटन दाखवा"],
+                ["review", "⭐ Google Review बटण", "बिल भरल्यानंतर 5-Star रिव्ह्यू लिंक"],
+                ["upsell", "🥤 अपसेल पॉप-अप", "ऑर्डर करताना लस्सी/अ‍ॅड-ऑन विचारा"],
+                ["serviceBtns", "🔔 एक-टॅप सर्व्हिस बटणं", "पाणी, नॅपकिन, चमचा, बिल बटणं"],
+                ["cookingNote", "📝 स्पेशल कुकिंग नोट", "ग्राहक कमी तिखट/कांदा नको लिहू शकतात"],
+                ["gst", "🧾 ५% GST बिलात जोडा", "बिलावर आपोआप 5% GST लावा"],
+                ["upiLink", "📲 GPay/PhonePe थेट लिंक", "एका टॅपवर UPI अ‍ॅप उघडण्याचे बटण"],
+              ].map(([k, title, desc]) => {
+                const isOn = !!hotel.settings?.[k];
+                return (
+                  <div key={k} className={`p-3.5 rounded-2xl border-2 flex items-center justify-between gap-3 transition-colors duration-300 ${isOn ? "bg-emerald-50 border-emerald-400" : "bg-red-50/70 border-red-300"}`}>
+                    <div>
+                      <div className="font-extrabold text-sm text-gray-900">{title}</div>
+                      <div className="text-[11px] text-gray-700 mt-0.5">{desc}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleSetting(k)}
+                      aria-label={title}
+                      className={`relative w-16 h-9 rounded-full p-1 transition-colors duration-300 flex-shrink-0 shadow-inner ${isOn ? "bg-emerald-600" : "bg-red-600"}`}
+                    >
+                      <span className={`block w-7 h-7 rounded-full bg-white shadow-md transform transition-transform duration-300 ${isOn ? "translate-x-7" : "translate-x-0"}`} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {tab === "settings" && (
+          <div className="bg-white text-gray-900 rounded-2xl p-4 border space-y-3 text-xs max-w-xl">
+            <h2 className="font-bold text-sm">हॉटेल माहिती, पेमेंट सेटिंग्ज & रिपोर्ट</h2>
+            <input value={hotel.name || ""} onChange={(e) => setHotel({ ...hotel, name: e.target.value })} placeholder="हॉटेल नाव" className="w-full border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
+            <input value={hotel.wifi_pass || ""} onChange={(e) => setHotel({ ...hotel, wifi_pass: e.target.value })} placeholder="WiFi पासवर्ड" className="w-full border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
+            <input value={hotel.upi_id || ""} onChange={(e) => setHotel({ ...hotel, upi_id: e.target.value })} placeholder="UPI ID (उदा. hotel@okaxis)" className="w-full border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
+            <input value={hotel.google_review_url || ""} onChange={(e) => setHotel({ ...hotel, google_review_url: e.target.value })} placeholder="Google Review लिंक" className="w-full border border-gray-300 rounded-xl px-3 py-2 font-semibold" />
+            <button onClick={saveHotelDetails} className="w-full bg-emerald-700 text-white font-bold py-2.5 rounded-xl">सेव्ह करा</button>
+            <div className="border-t pt-3 flex gap-2">
+              <button onClick={() => window.print()} className="flex-1 bg-slate-900 text-white font-bold py-2 rounded-xl">📄 PDF रिपोर्ट</button>
+              <button onClick={downloadCsv} className="flex-1 bg-emerald-50 text-emerald-900 border border-emerald-200 font-bold py-2 rounded-xl">📊 Excel (CSV)</button>
             </div>
           </div>
         )}
