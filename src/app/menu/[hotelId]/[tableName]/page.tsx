@@ -38,7 +38,8 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       const { data: m } = await supabase.from("menu_items").select("*").eq("hotel_id", hotelId);
       if (m) setMenu(m);
       await supabase.from("hotel_tables").upsert({ hotel_id: hotelId, table_name: tableName, status: "occupied" }, { onConflict: "hotel_id,table_name" });
-      const { data: ord } = await supabase
+      const { data: tblRow } = await supabase.from("hotel_tables").select("status").eq("hotel_id", hotelId).eq("table_name", tableName).maybeSingle() : { data: null };
+      const { data: ord } = tblRow?.status === "ordered" ? await supabase
         .from("orders")
         .select("*")
         .eq("hotel_id", hotelId)
@@ -46,7 +47,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         .neq("pay_status", "paid")
         .order("created_at", { ascending: false })
         .limit(1)
-        .maybeSingle();
+        .maybeSingle() : { data: null };
       if (ord) setOrder(ord);
     }
     load();

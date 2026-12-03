@@ -216,7 +216,7 @@ export default function HotelDashboardPage() {
                 {tables.map((t) => (
                   <div key={t.id} className={`p-3 rounded-xl border text-xs space-y-2 ${t.status === "free" ? "bg-emerald-50 border-emerald-300" : "bg-amber-50 border-amber-400"}`}>
                     <div className="font-extrabold">{t.table_name} — {t.status.toUpperCase()}</div>
-                    {t.status !== "free" && <button onClick={async () => { await supabase.from("hotel_tables").update({ status: "free" }).eq("id", t.id); refreshAll(hotel.id); }} className="w-full bg-white border border-gray-300 rounded-lg py-1 font-bold">Free करा</button>}
+                    {t.status !== "free" && <button onClick={async () => { await supabase.from("hotel_tables").update({ status: "free" }).eq("id", t.id); await supabase.from("orders").update({ status: "cancelled", pay_status: "unpaid" }).eq("hotel_id", hotel.id).eq("table_name", t.table_name).eq("pay_status", "pending"); refreshAll(hotel.id); }} className="w-full bg-white border border-gray-300 rounded-lg py-1 font-bold">Free करा</button>}
                   </div>
                 ))}
               </div>
