@@ -1,8 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
-const rawUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
-const url = rawUrl.startsWith("http") ? rawUrl : "https://nsfagprxhroqyrnndrxx.supabase.co";
-const key = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim() || "placeholder-key";
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://nsfagprxhroqyrnndrxx.supabase.co";
+const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
 export const supabase = createClient(url, key);
 
@@ -15,7 +14,7 @@ export const THEME_GRADIENTS: Record<string, string> = {
 };
 
 export const PLAN_LIMITS = {
-  silver: { label: "Silver", maxMobiles: 1, hasScreen: false },
-  gold: { label: "Gold", maxMobiles: 2, hasScreen: false },
-  diamond: { label: "Diamond", maxMobiles: 2, hasScreen: true },
+  silver: { label: "Silver", maxMobiles: 1, hasScreen: false, historyDays: 1 },
+  gold: { label: "Gold", maxMobiles: 2, hasScreen: false, historyDays: 1 },
+  diamond: { label: "Diamond", maxMobiles: 2, hasScreen: true, historyDays: 30 },
 };

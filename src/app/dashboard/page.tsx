@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { supabase, PLAN_LIMITS } from "@/lib/supabase";
 
-type TabKey = "live" | "menu" | "tables" | "features" | "settings";
+type TabKey = "live" | "history" | "menu" | "tables" | "features" | "settings";
 
 const OPTIONAL_FEATURES = [
   { key: "waterService", icon: "💧", title: "पाण्याची बाटली व सर्व्हिस बॉक्स", desc: "मेनूच्या वर पाण्याची बाटली (₹10/₹20/Free) आणि पाणी/नॅपकिन/चमचा/बिल बटणे दाखवा" },
@@ -25,6 +25,7 @@ export default function HotelDashboardPage() {
   const [menu, setMenu] = useState<any[]>([]);
   const [devices, setDevices] = useState<any[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
+  const [selectedDate, setSelectedDate] = useState<string>(new Date().toLocaleDateString("en-CA"));
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
 
@@ -45,6 +46,7 @@ export default function HotelDashboardPage() {
   const [reviewUrl, setReviewUrl] = useState("");
   const [promoEnabled, setPromoEnabled] = useState(false);
   const [promoText, setPromoText] = useState("");
+  const [sheetUrl, setSheetUrl] = useState("");
 
   function showToast(msg: string) {
     setToast(msg);
@@ -62,6 +64,7 @@ export default function HotelDashboardPage() {
     setReviewUrl(data.google_review_url || "");
     setPromoEnabled(Boolean(data.promo_ad?.enabled));
     setPromoText(data.promo_ad?.text || "");
+    setSheetUrl(data.settings?.sheetWebhookUrl || "");
   }
 
   async function refreshAll(hId: string) {
@@ -108,7 +111,7 @@ export default function HotelDashboardPage() {
 
   const todayStr = new Date().toLocaleDateString("en-CA");
   const todayOrders = useMemo(
-    () => orders.filter((o) => new Date(o.created_at).toLocaleDateString("en-CA") === todayStr),
+    () => orders.filter((o) => o.status !== "cancelled" && new Date(o.created_at).toLocaleDateString("en-CA") === todayStr),
     [orders, todayStr]
   );
 
@@ -127,6 +130,26 @@ export default function HotelDashboardPage() {
     const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
     return top ? `${top[0]} (${top[1]})` : "अजून नाही";
   }, [todayOrders]);
+
+  const monthHistory = useMemo(() => {
+    const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const byDate: Record<string, { orders: any[]; cash: number; online: number; total: number }> = {};
+    orders.forEach((o) => {
+      if (o.status === "cancelled") return;
+      const ts = new Date(o.created_at).getTime();
+      if (ts < cutoff) return;
+      const dStr = new Date(o.created_at).toLocaleDateString("en-CA");
+      if (!byDate[dStr]) byDate[dStr] = { orders: [], cash: 0, online: 0, total: 0 };
+      byDate[dStr].orders.push(o);
+      if (o.pay_status === "paid") {
+        const amt = Number(o.total || 0);
+        byDate[dStr].total += amt;
+        if (o.pay_mode === "cash") byDate[dStr].cash += amt;
+        if (o.pay_mode === "online") byDate[dStr].online += amt;
+      }
+    });
+    return byDate;
+  }, [orders]);
 
   async function toggleOptionalFeature(key: string) {
     if (!hotel) return;
@@ -211,9 +234,10 @@ export default function HotelDashboardPage() {
 
   async function saveSettings() {
     const nextPromo = { ...(hotel.promo_ad || { type: "text", url: "" }), enabled: promoEnabled, text: promoText };
+    const nextSettings = { ...(hotel.settings || {}), sheetWebhookUrl: sheetUrl.trim() };
     const { data } = await supabase
       .from("hotels")
-      .update({ wifi_pass: wifiPass, upi_id: upiId, google_review_url: reviewUrl, promo_ad: nextPromo })
+      .update({ wifi_pass: wifiPass, upi_id: upiId, google_review_url: reviewUrl, promo_ad: nextPromo, settings: nextSettings })
       .eq("id", hotel.id)
       .select()
       .single();
@@ -221,15 +245,20 @@ export default function HotelDashboardPage() {
     showToast("सेटिंग्ज सेव्ह झाल्या ✅");
   }
 
-  function exportCsv() {
-    const rows = [["Date", "Table", "Total", "Mode", "Status", "WhatsApp"].join(",")];
-    todayOrders.forEach((o) => {
-      rows.push([new Date(o.created_at).toLocaleString(), o.table_name, o.total, o.pay_mode || "-", o.pay_status, o.whatsapp_number || "-"].join(","));
+  function exportCsv(onlyToday = true) {
+    const list = onlyToday
+      ? todayOrders
+      : orders.filter((o) => o.status !== "cancelled" && new Date(o.created_at).getTime() >= Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const rows = [["Date", "Time", "Table", "Dishes", "Total", "Mode", "Status", "WhatsApp"].join(",")];
+    list.forEach((o) => {
+      const dt = new Date(o.created_at);
+      const dishes = (o.items || []).map((i: any) => `${i.name} x${i.qty}`).join(" | ").replace(/,/g, " ");
+      rows.push([dt.toLocaleDateString("en-CA"), dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), o.table_name, `"${dishes}"`, o.total, o.pay_mode || "-", o.pay_status, o.whatsapp_number || "-"].join(","));
     });
     const blob = new Blob([rows.join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `tablepe_${todayStr}.csv`;
+    a.download = onlyToday ? `tablepe_${todayStr}.csv` : `tablepe_30days_${todayStr}.csv`;
     a.click();
   }
 
@@ -249,6 +278,8 @@ export default function HotelDashboardPage() {
   }
 
   const planMeta = PLAN_LIMITS[hotel.plan as keyof typeof PLAN_LIMITS] || PLAN_LIMITS.silver;
+  const isDiamond = hotel.plan === "diamond";
+  const sortedDates = Object.keys(monthHistory).sort((a, b) => b.localeCompare(a));
 
   return (
     <div className="max-w-5xl mx-auto p-3 sm:p-5 space-y-4 pb-20">
@@ -293,11 +324,12 @@ export default function HotelDashboardPage() {
 
       <div className="flex gap-2 overflow-x-auto pb-1">
         {([
-          ["live", "📊 ऑर्डर्स व टेबल्स"],
+          ["live", "📊 आजच्या ऑर्डर्स"],
+          ["history", "📅 १ महिना इतिहास (Diamond)"],
           ["menu", "🍽️ मेनू"],
           ["tables", "🪑 टेबल्स व QR"],
           ["features", "🎛️ Optional फीचर्स"],
-          ["settings", "⚙️ सेटिंग्ज व डिव्हाइस"],
+          ["settings", "⚙️ सेटिंग्ज व शीट"],
         ] as [TabKey, string][]).map(([k, lbl]) => (
           <button key={k} onClick={() => setTab(k)} className={`px-4 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap border ${tab === k ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-gray-800"}`}>
             {lbl}
@@ -385,6 +417,71 @@ export default function HotelDashboardPage() {
         </div>
       )}
 
+      {tab === "history" && (
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border space-y-4">
+          {!isDiamond ? (
+            <div className="text-center py-8 space-y-2">
+              <div className="text-4xl">💎</div>
+              <h2 className="font-extrabold text-base text-gray-900">१ महिन्याचा तारीख व वेळेनुसार इतिहास (Diamond Plan)</h2>
+              <p className="text-xs text-gray-600 max-w-md mx-auto">
+                सध्या तुमचा <b>{planMeta.label}</b> प्लॅन आहे (रोज २४ तासांनंतर ऑर्डर रीसेट होतात). मागील ३० दिवसांचा तारीखनुसार डेटा, कोणत्या वेळी कोणती डिश गेली आणि Google Sheet सेव्हसाठी Diamond प्लॅन निवडा.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-extrabold text-base text-gray-900">📅 १ महिन्याचा तारीख व वेळेनुसार डेटा (Diamond)</h2>
+                  <p className="text-xs text-gray-500">कोणत्याही तारखेवर क्लिक करून त्या दिवसाची एकूण कमाई व वेळेनुसार डिश पहा.</p>
+                </div>
+                <button onClick={() => exportCsv(false)} className="bg-emerald-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs">
+                  📊 30-Days Google Sheet CSV
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {sortedDates.length === 0 && <p className="text-xs text-gray-500 col-span-full">मागील ३० दिवसांत अजून ऑर्डर नाहीत.</p>}
+                {sortedDates.map((dStr) => {
+                  const info = monthHistory[dStr];
+                  const active = selectedDate === dStr;
+                  return (
+                    <button
+                      key={dStr}
+                      onClick={() => setSelectedDate(dStr)}
+                      className={`p-3 rounded-xl border text-left space-y-1 ${active ? "bg-purple-700 text-white border-purple-700" : "bg-gray-50 text-gray-900"}`}
+                    >
+                      <div className="text-xs font-extrabold">{dStr}</div>
+                      <div className="text-base font-black">₹{info.total}</div>
+                      <div className={`text-[10px] ${active ? "text-purple-100" : "text-gray-500"}`}>{info.orders.length} ऑर्डर्स</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {monthHistory[selectedDate] && (
+                <div className="border-t pt-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-purple-50 border border-purple-200 rounded-xl p-3">
+                    <span className="text-xs font-extrabold text-purple-950">तारीख: {selectedDate}</span>
+                    <span className="text-xs font-extrabold text-emerald-800">
+                      💵 Cash: ₹{monthHistory[selectedDate].cash} | 📱 Online: ₹{monthHistory[selectedDate].online} | एकूण: ₹{monthHistory[selectedDate].total}
+                    </span>
+                  </div>
+                  {monthHistory[selectedDate].orders.map((o) => (
+                    <div key={o.id} className="border rounded-xl p-3 text-xs bg-gray-50 space-y-1">
+                      <div className="flex justify-between font-extrabold text-gray-900">
+                        <span>⏰ {new Date(o.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })} • {o.table_name}</span>
+                        <span className="text-emerald-700">₹{o.total} ({o.pay_mode || "Pending"})</span>
+                      </div>
+                      <p className="text-gray-700">{(o.items || []).map((i: any) => `${i.name} × ${i.qty}`).join(", ")}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
       {tab === "menu" && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl p-4 border space-y-3">
@@ -441,7 +538,7 @@ export default function HotelDashboardPage() {
                 <h4 className="font-extrabold text-sm text-gray-900">{t.table_name}</h4>
                 {tableQrs[t.id] && <img src={tableQrs[t.id]} alt={t.table_name} className="w-36 h-36 mx-auto border rounded-xl p-1" />}
                 {tableQrs[t.id] && (
-                  <a href={tableQrs[t.id]} download={`${hotel.name}_${t.table_name}_QR.png`} className="inline-block bg-slate-900 text-white font-bold px-3 py-1.5 rounded-xl text-[11px]">
+                  <a href={tableQrs[t.id]} download={`${hotel.name}_${t.table_name}_QR.png`} className="inline-block bg-slate-900 text-white font-bold px-4 py-2 rounded-xl text-xs">
                     ⬇️ Download QR
                   </a>
                 )}
@@ -528,7 +625,7 @@ export default function HotelDashboardPage() {
       {tab === "settings" && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl p-4 border space-y-3">
-            <h2 className="font-extrabold text-sm text-gray-900">⚙️ हॉटेल सेटिंग्ज</h2>
+            <h2 className="font-extrabold text-sm text-gray-900">⚙️ हॉटेल सेटिंग्ज व Google Sheet Sync</h2>
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-xs font-bold text-gray-700">मोफत WiFi पासवर्ड</label>
@@ -546,10 +643,14 @@ export default function HotelDashboardPage() {
                 <label className="text-xs font-bold text-gray-700">प्रोमो ऑफर टेक्स्ट</label>
                 <input value={promoText} onChange={(e) => setPromoText(e.target.value)} placeholder="उदा. आजच्या थाळीवर 10% सूट!" className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white mt-1" />
               </div>
+              <div className="sm:col-span-2">
+                <label className="text-xs font-bold text-gray-700">📊 Google Sheet Auto-Sync URL (Apps Script Web App)</label>
+                <input value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="https://script.google.com/macros/s/..." className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white mt-1" />
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">
               <button onClick={saveSettings} className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs">सेव्ह करा ✅</button>
-              <button onClick={exportCsv} className="bg-slate-900 text-white font-bold px-4 py-2 rounded-xl text-xs">📥 आजचा रिपोर्ट (CSV)</button>
+              <button onClick={() => exportCsv(true)} className="bg-slate-900 text-white font-bold px-4 py-2 rounded-xl text-xs">📥 आजचा रिपोर्ट (CSV)</button>
             </div>
           </div>
 
