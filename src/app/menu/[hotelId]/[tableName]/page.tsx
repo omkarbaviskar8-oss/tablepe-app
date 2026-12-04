@@ -409,7 +409,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           <div className="fixed inset-0 z-50 bg-emerald-600 text-white flex flex-col items-center justify-center p-6 text-center">
             <div className="text-6xl mb-3">✅</div>
             <h2 className="text-2xl font-extrabold">{greenMsg}</h2>
-            <button onClick={() => setGreenMsg(null)} className="mt-6 bg-white text-emerald-800 font-extrabold px-8 py-3.5 rounded-2xl text-base">पुढे जा</button>
+            <button onClick={() => { setGreenMsg(null); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="mt-6 bg-white text-emerald-800 font-extrabold px-8 py-3.5 rounded-2xl text-base">पुढे जा</button>
           </div>
         )}
 
@@ -436,6 +436,148 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
             </p>
           )}
         </div>
+
+        {order && order.pay_status !== "paid" && (
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 border-2 border-emerald-400 space-y-3.5 text-gray-900 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-base">तुमची चालू ऑर्डर</h3>
+              <span className="bg-emerald-100 text-emerald-900 font-extrabold text-sm px-3.5 py-1.5 rounded-xl">एकूण: ₹{orderTotal}</span>
+            </div>
+
+            <div className="bg-gray-50 border rounded-xl p-3 space-y-2 text-xs">
+              {(order.items || []).map((it: any, idx: number) => (
+                <div key={idx} className="flex items-center justify-between gap-2 font-bold text-gray-800">
+                  <span className="flex-1">{it.name} × {it.qty}</span>
+                  <span>₹{Number(it.price) * Number(it.qty)}</span>
+                  <button onClick={() => removeOrderItem(idx)} className="bg-red-100 text-red-700 px-2 py-1 rounded-lg font-extrabold text-[11px]">✕</button>
+                </div>
+              ))}
+              {order.gst > 0 && (
+                <div className="flex justify-between text-gray-600 border-t pt-1">
+                  <span>GST (5%)</span>
+                  <span>₹{order.gst}</span>
+                </div>
+              )}
+              {appliedCoupon && (
+                <div className="flex justify-between text-emerald-700 font-extrabold border-t pt-1">
+                  <span>🎟️ कूपन ({appliedCoupon.code} - {appliedCoupon.percent}%)</span>
+                  <span>− ₹{discountAmt}</span>
+                </div>
+              )}
+            </div>
+
+            {coupons.length > 0 && !appliedCoupon && (
+              <div className="flex gap-2">
+                <input value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} placeholder="🎟️ कूपन कोड टाका (उदा. SAVE10)" className="flex-1 border rounded-xl px-3 py-2 text-xs bg-white text-gray-900" />
+                <button onClick={applyCoupon} className="bg-purple-700 text-white font-bold px-4 py-2 rounded-xl text-xs">लागू करा</button>
+              </div>
+            )}
+
+            <div className="bg-gray-50 border rounded-xl p-3">
+              <p className="text-xs font-extrabold mb-2 text-gray-900">{t.splitQ}</p>
+              <div className="grid grid-cols-8 gap-1.5">
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                  <button
+                    key={n}
+                    onClick={() => setSplitCount(n)}
+                    className={`py-2.5 rounded-xl text-sm font-extrabold ${splitCount === n ? "bg-emerald-700 text-white" : "bg-white border text-gray-900"}`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2.5 bg-emerald-100 border-2 border-emerald-400 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                <span className="text-xs font-bold text-emerald-900">
+                  ₹{orderTotal} ÷ {splitCount} जण
+                </span>
+                <span className="text-base font-black text-emerald-950">
+                  प्रत्येकी वाटा: ₹{perPerson}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button onClick={() => completePay("cash")} className="bg-amber-500 text-white font-extrabold py-3.5 rounded-2xl text-sm">💵 Cash (रोख)</button>
+              <button onClick={() => setOnlineTimer(60)} className="bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-sm">📱 Online (UPI / QR)</button>
+            </div>
+
+            <button onClick={cancelEntireOrder} className="w-full bg-red-50 border-2 border-red-300 text-red-700 font-extrabold py-2.5 rounded-xl text-xs">
+              ❌ संपूर्ण ऑर्डर कॅन्सल करा
+            </button>
+
+            {onlineTimer !== null && (
+              <div className="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 text-center space-y-3">
+                <p className="text-xs font-bold text-amber-950">{t.oneMin}</p>
+                <p className="text-3xl font-black text-red-600 font-mono">00:{String(onlineTimer).padStart(2, "0")}</p>
+                <div className="bg-white rounded-xl p-2.5 border border-amber-200 text-xs font-extrabold text-gray-900">
+                  <div>एकूण बिल: ₹{orderTotal}</div>
+                  <div className="text-base text-emerald-800 mt-0.5">
+                    प्रत्येकी वाटा ({splitCount} जण): ₹{perPerson}
+                  </div>
+                </div>
+                {upiQr && <img src={upiQr} alt="UPI QR" className="w-56 h-56 mx-auto rounded-2xl border-2 bg-white p-2 shadow" />}
+                <div className="space-y-2.5">
+                  {hotel.settings?.upiLink !== false && (
+                    <a href={upiDeepLink} className="block w-full bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-base shadow">
+                      📱 UPI App ने भरा (₹{perPerson})
+                    </a>
+                  )}
+                  {upiQr && (
+                    <a href={upiQr} download={`TablePe_QR_${perPerson}.png`} className="block w-full bg-slate-900 text-white font-extrabold py-3.5 rounded-2xl text-base shadow">
+                      ⬇️ QR डाउनलोड करा
+                    </a>
+                  )}
+                  <button onClick={() => completePay("online")} className="w-full bg-emerald-600 text-white font-extrabold py-3.5 rounded-2xl text-base shadow">
+                    ✅ पेमेंट पूर्ण झाले
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {order && order.pay_status === "paid" && (
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 border-2 border-emerald-400 text-center space-y-3 text-gray-900 shadow-xl">
+            <h3 className="font-extrabold text-lg">🎉 पेमेंट पूर्ण! (₹{orderTotal})</h3>
+            {Number(order.split_count) > 1 && (
+              <p className="text-sm font-bold text-emerald-800">
+                {order.split_count} जणांमध्ये प्रत्येकी वाटा: ₹{Math.ceil(orderTotal / Number(order.split_count))}
+              </p>
+            )}
+            <p className="text-xs font-bold text-gray-700 text-left">📲 बिलासाठी तुमचा WhatsApp नंबर द्या:</p>
+            <div className="flex gap-2">
+              <input value={waNumber} onChange={(e) => setWaNumber(e.target.value)} placeholder="WhatsApp नंबर टाका" className="flex-1 border rounded-xl px-3.5 py-2.5 text-sm text-gray-900 bg-white" />
+              <button onClick={() => supabase.from("orders").update({ whatsapp_number: waNumber }).eq("id", order.id)} className="bg-emerald-700 text-white font-extrabold px-5 py-2.5 rounded-xl text-sm">पाठवा</button>
+            </div>
+            <button onClick={() => window.print()} className="w-full bg-slate-900 text-white font-extrabold py-3.5 rounded-2xl text-sm">📄 Bill PDF</button>
+
+            {/* Customer Rating & Complaint Box (Silver, Gold, Diamond) */}
+            {!ratingSent ? (
+              <div className="bg-gray-50 border rounded-xl p-3 space-y-2 text-left">
+                <p className="text-xs font-extrabold text-gray-900">⭐ जेवण व सेवा कशी वाटली?</p>
+                <div className="flex gap-2 justify-center">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <button key={s} onClick={() => setRatingStars(s)} className={`text-2xl ${ratingStars >= s ? "opacity-100" : "opacity-30"}`}>⭐</button>
+                  ))}
+                </div>
+                {ratingStars > 0 && (
+                  <>
+                    <input value={ratingComment} onChange={(e) => setRatingComment(e.target.value)} placeholder="काही सूचना किंवा तक्रार असल्यास लिहा..." className="w-full border rounded-xl px-3 py-2 text-xs bg-white text-gray-900" />
+                    <button onClick={submitRating} className="w-full bg-emerald-700 text-white font-bold py-2 rounded-xl text-xs">रेटिंग पाठवा</button>
+                  </>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs font-extrabold text-emerald-700">🙏 तुमच्या अभिप्रायाबद्दल धन्यवाद!</p>
+            )}
+
+            {hotel.settings?.review && hotel.google_review_url && (
+              <a href={hotel.google_review_url} target="_blank" rel="noreferrer" className="block w-full bg-amber-400 text-slate-950 font-extrabold py-3.5 rounded-2xl text-sm">
+                ⭐ Google वर Review द्या
+              </a>
+            )}
+          </div>
+        )}
 
         {hotel.promo_ad?.enabled && hotel.promo_ad?.text && (
           <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 text-sm text-amber-950 font-bold shadow">
@@ -591,148 +733,6 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
             );
           })}
         </div>
-
-        {order && order.pay_status !== "paid" && (
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 border-2 border-emerald-400 space-y-3.5 text-gray-900 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h3 className="font-extrabold text-base">तुमची चालू ऑर्डर</h3>
-              <span className="bg-emerald-100 text-emerald-900 font-extrabold text-sm px-3.5 py-1.5 rounded-xl">एकूण: ₹{orderTotal}</span>
-            </div>
-
-            <div className="bg-gray-50 border rounded-xl p-3 space-y-2 text-xs">
-              {(order.items || []).map((it: any, idx: number) => (
-                <div key={idx} className="flex items-center justify-between gap-2 font-bold text-gray-800">
-                  <span className="flex-1">{it.name} × {it.qty}</span>
-                  <span>₹{Number(it.price) * Number(it.qty)}</span>
-                  <button onClick={() => removeOrderItem(idx)} className="bg-red-100 text-red-700 px-2 py-1 rounded-lg font-extrabold text-[11px]">✕</button>
-                </div>
-              ))}
-              {order.gst > 0 && (
-                <div className="flex justify-between text-gray-600 border-t pt-1">
-                  <span>GST (5%)</span>
-                  <span>₹{order.gst}</span>
-                </div>
-              )}
-              {appliedCoupon && (
-                <div className="flex justify-between text-emerald-700 font-extrabold border-t pt-1">
-                  <span>🎟️ कूपन ({appliedCoupon.code} - {appliedCoupon.percent}%)</span>
-                  <span>− ₹{discountAmt}</span>
-                </div>
-              )}
-            </div>
-
-            {coupons.length > 0 && !appliedCoupon && (
-              <div className="flex gap-2">
-                <input value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} placeholder="🎟️ कूपन कोड टाका (उदा. SAVE10)" className="flex-1 border rounded-xl px-3 py-2 text-xs bg-white text-gray-900" />
-                <button onClick={applyCoupon} className="bg-purple-700 text-white font-bold px-4 py-2 rounded-xl text-xs">लागू करा</button>
-              </div>
-            )}
-
-            <div className="bg-gray-50 border rounded-xl p-3">
-              <p className="text-xs font-extrabold mb-2 text-gray-900">{t.splitQ}</p>
-              <div className="grid grid-cols-8 gap-1.5">
-                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                  <button
-                    key={n}
-                    onClick={() => setSplitCount(n)}
-                    className={`py-2.5 rounded-xl text-sm font-extrabold ${splitCount === n ? "bg-emerald-700 text-white" : "bg-white border text-gray-900"}`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-              <div className="mt-2.5 bg-emerald-100 border-2 border-emerald-400 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-900">
-                  ₹{orderTotal} ÷ {splitCount} जण
-                </span>
-                <span className="text-base font-black text-emerald-950">
-                  प्रत्येकी वाटा: ₹{perPerson}
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <button onClick={() => completePay("cash")} className="bg-amber-500 text-white font-extrabold py-3.5 rounded-2xl text-sm">💵 Cash (रोख)</button>
-              <button onClick={() => setOnlineTimer(60)} className="bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-sm">📱 Online (UPI / QR)</button>
-            </div>
-
-            <button onClick={cancelEntireOrder} className="w-full bg-red-50 border-2 border-red-300 text-red-700 font-extrabold py-2.5 rounded-xl text-xs">
-              ❌ संपूर्ण ऑर्डर कॅन्सल करा
-            </button>
-
-            {onlineTimer !== null && (
-              <div className="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 text-center space-y-3">
-                <p className="text-xs font-bold text-amber-950">{t.oneMin}</p>
-                <p className="text-3xl font-black text-red-600 font-mono">00:{String(onlineTimer).padStart(2, "0")}</p>
-                <div className="bg-white rounded-xl p-2.5 border border-amber-200 text-xs font-extrabold text-gray-900">
-                  <div>एकूण बिल: ₹{orderTotal}</div>
-                  <div className="text-base text-emerald-800 mt-0.5">
-                    प्रत्येकी वाटा ({splitCount} जण): ₹{perPerson}
-                  </div>
-                </div>
-                {upiQr && <img src={upiQr} alt="UPI QR" className="w-56 h-56 mx-auto rounded-2xl border-2 bg-white p-2 shadow" />}
-                <div className="space-y-2.5">
-                  {hotel.settings?.upiLink !== false && (
-                    <a href={upiDeepLink} className="block w-full bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-base shadow">
-                      📱 UPI App ने भरा (₹{perPerson})
-                    </a>
-                  )}
-                  {upiQr && (
-                    <a href={upiQr} download={`TablePe_QR_${perPerson}.png`} className="block w-full bg-slate-900 text-white font-extrabold py-3.5 rounded-2xl text-base shadow">
-                      ⬇️ QR डाउनलोड करा
-                    </a>
-                  )}
-                  <button onClick={() => completePay("online")} className="w-full bg-emerald-600 text-white font-extrabold py-3.5 rounded-2xl text-base shadow">
-                    ✅ पेमेंट पूर्ण झाले
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {order && order.pay_status === "paid" && (
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 border-2 border-emerald-400 text-center space-y-3 text-gray-900 shadow-xl">
-            <h3 className="font-extrabold text-lg">🎉 पेमेंट पूर्ण! (₹{orderTotal})</h3>
-            {Number(order.split_count) > 1 && (
-              <p className="text-sm font-bold text-emerald-800">
-                {order.split_count} जणांमध्ये प्रत्येकी वाटा: ₹{Math.ceil(orderTotal / Number(order.split_count))}
-              </p>
-            )}
-            <p className="text-xs font-bold text-gray-700 text-left">📲 बिलासाठी तुमचा WhatsApp नंबर द्या:</p>
-            <div className="flex gap-2">
-              <input value={waNumber} onChange={(e) => setWaNumber(e.target.value)} placeholder="WhatsApp नंबर टाका" className="flex-1 border rounded-xl px-3.5 py-2.5 text-sm text-gray-900 bg-white" />
-              <button onClick={() => supabase.from("orders").update({ whatsapp_number: waNumber }).eq("id", order.id)} className="bg-emerald-700 text-white font-extrabold px-5 py-2.5 rounded-xl text-sm">पाठवा</button>
-            </div>
-            <button onClick={() => window.print()} className="w-full bg-slate-900 text-white font-extrabold py-3.5 rounded-2xl text-sm">📄 Bill PDF</button>
-
-            {/* Customer Rating & Complaint Box (Silver, Gold, Diamond) */}
-            {!ratingSent ? (
-              <div className="bg-gray-50 border rounded-xl p-3 space-y-2 text-left">
-                <p className="text-xs font-extrabold text-gray-900">⭐ जेवण व सेवा कशी वाटली?</p>
-                <div className="flex gap-2 justify-center">
-                  {[1, 2, 3, 4, 5].map((s) => (
-                    <button key={s} onClick={() => setRatingStars(s)} className={`text-2xl ${ratingStars >= s ? "opacity-100" : "opacity-30"}`}>⭐</button>
-                  ))}
-                </div>
-                {ratingStars > 0 && (
-                  <>
-                    <input value={ratingComment} onChange={(e) => setRatingComment(e.target.value)} placeholder="काही सूचना किंवा तक्रार असल्यास लिहा..." className="w-full border rounded-xl px-3 py-2 text-xs bg-white text-gray-900" />
-                    <button onClick={submitRating} className="w-full bg-emerald-700 text-white font-bold py-2 rounded-xl text-xs">रेटिंग पाठवा</button>
-                  </>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs font-extrabold text-emerald-700">🙏 तुमच्या अभिप्रायाबद्दल धन्यवाद!</p>
-            )}
-
-            {hotel.settings?.review && hotel.google_review_url && (
-              <a href={hotel.google_review_url} target="_blank" rel="noreferrer" className="block w-full bg-amber-400 text-slate-950 font-extrabold py-3.5 rounded-2xl text-sm">
-                ⭐ Google वर Review द्या
-              </a>
-            )}
-          </div>
-        )}
 
         {cartCount > 0 && (
           <div className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md bg-emerald-900 text-white rounded-2xl p-3.5 shadow-2xl border border-emerald-700 space-y-2 z-40">
