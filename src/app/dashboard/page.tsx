@@ -18,6 +18,11 @@ const OPTIONAL_FEATURES = [
   { key: "timeMenu", icon: "⏰", title: "वेळेनुसार मेनू (Gold / Diamond)", desc: "सकाळ, दुपार आणि रात्रीच्या वेळेनुसार वेगवेगळे पदार्थ दाखवा", plans: ["gold", "diamond"] },
   { key: "couponsEnabled", icon: "🎟️", title: "डिस्काउंट कूपन कोड (Gold / Diamond)", desc: "ग्राहकांना कूपन कोड वापरून बिलात सूट मिळेल", plans: ["gold", "diamond"] },
   { key: "thermalPrint", icon: "🖨️", title: "थर्मल बिल प्रिंटर (Diamond)", desc: "58mm Bluetooth थर्मल प्रिंटरवर पावती प्रिंट करा", plans: ["diamond"] },
+  { key: "spiceLevel", icon: "🌶️", title: "तिखट लेव्हल निवड (Diamond)", desc: "ग्राहकाला कमी तिखट / मध्यम / झणझणीत निवडता येईल", plans: ["diamond"] },
+  { key: "prepTime", icon: "⏱️", title: "अंदाजे तयार होण्याची वेळ", desc: "मेनूवर प्रत्येक पदार्थाची अंदाजे मिनिटे दाखवा", plans: ["silver", "gold", "diamond"] },
+  { key: "quickExtras", icon: "⚡", title: "झटपट 1-टॅप Extra आयटम (Gold / Diamond)", desc: "ग्राहकाला वरतीच १ क्लिकवर रोटी, भात, ताक जोडता येईल", plans: ["gold", "diamond"] },
+  { key: "voiceAlert", icon: "🔊", title: "मराठी बोलणारा ऑर्डर अलर्ट (Gold / Diamond)", desc: "नवीन ऑर्डर आल्यावर टेबल नंबरसह मराठीत आवाज येईल", plans: ["gold", "diamond"] },
+  { key: "waiterLog", icon: "🧑‍🍳", title: "स्टाफ / वेटर हजेरी यादी (Gold / Diamond)", desc: "आज कामावर असलेले वेटर व त्यांची टेबल जबाबदारी नोंदवा", plans: ["gold", "diamond"] },
 ];
 
 export default function HotelDashboardPage() {
@@ -48,6 +53,21 @@ export default function HotelDashboardPage() {
   const [dSlot, setDSlot] = useState<"all" | "morning" | "afternoon" | "night">("all");
   const [dSpecial, setDSpecial] = useState(false);
   const [dImg, setDImg] = useState("");
+  const [dPrep, setDPrep] = useState("");
+
+  // Daily Expense (#7)
+  const [expName, setExpName] = useState("");
+  const [expQty, setExpQty] = useState("");
+  const [expPrice, setExpPrice] = useState("");
+  const [simpleExp, setSimpleExp] = useState("");
+
+  // Table Shift (#8)
+  const [shiftFrom, setShiftFrom] = useState<string | null>(null);
+  const [shiftTo, setShiftTo] = useState("");
+
+  // Waiters (#10)
+  const [wName, setWName] = useState("");
+  const [wTables, setWTables] = useState("");
 
   // Combo form
   const [cName, setCName] = useState("");
@@ -156,7 +176,18 @@ export default function HotelDashboardPage() {
 
     const ch = supabase
       .channel(`dash_${hotel.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `hotel_id=eq.${hotel.id}` }, () => refreshAll(hotel.id))
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders", filter: `hotel_id=eq.${hotel.id}` }, (payload) => {
+        refreshAll(hotel.id);
+        if ((hotel.plan === "gold" || hotel.plan === "diamond") && hotel.settings?.voiceAlert && typeof window !== "undefined" && "speechSynthesis" in window) {
+          try {
+            const tbl = (payload.new as any)?.table_name || "टेबल";
+            const msg = new SpeechSynthesisUtterance(`${tbl} वरून नवीन ऑर्डर आली आहे`);
+            msg.lang = "mr-IN";
+            window.speechSynthesis.speak(msg);
+          } catch {}
+        }
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders", filter: `hotel_id=eq.${hotel.id}` }, () => refreshAll(hotel.id))
       .on("postgres_changes", { event: "*", schema: "public", table: "hotel_tables", filter: `hotel_id=eq.${hotel.id}` }, () => refreshAll(hotel.id))
       .on("postgres_changes", { event: "*", schema: "public", table: "service_requests", filter: `hotel_id=eq.${hotel.id}` }, () => refreshAll(hotel.id))
       .on("postgres_changes", { event: "*", schema: "public", table: "hotels", filter: `id=eq.${hotel.id}` }, (p) => { if (p.new && (p.new as any).id) setHotel(p.new); })
@@ -250,6 +281,19 @@ export default function HotelDashboardPage() {
     showToast(`${tableName} मोकळा केला ✅`);
   }
 
+  async function executeShiftTable() {
+    if (!shiftFrom || !shiftTo || shiftFrom === shiftTo) return;
+    const fromTbl = tables.find((t) => t.table_name === shiftFrom);
+    const nextStatus = fromTbl?.status === "ordered" ? "ordered" : "occupied";
+    await supabase.from("orders").update({ table_name: shiftTo }).eq("hotel_id", hotel.id).eq("table_name", shiftFrom).neq("pay_status", "paid");
+    await supabase.from("hotel_tables").update({ status: "free" }).eq("hotel_id", hotel.id).eq("table_name", shiftFrom);
+    await supabase.from("hotel_tables").update({ status: nextStatus }).eq("hotel_id", hotel.id).eq("table_name", shiftTo);
+    showToast(`${shiftFrom} → ${shiftTo} शिफ्ट केले ✅`);
+    setShiftFrom(null);
+    setShiftTo("");
+    refreshAll(hotel.id);
+  }
+
   function handleImageUpload(file: File) {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -292,7 +336,8 @@ export default function HotelDashboardPage() {
     }
     if (savedId) {
       const nextSlots = { ...(hotel.settings?.dishSlots || {}), [savedId]: dSlot };
-      await updateHotelSettings({ dishSlots: nextSlots });
+      const nextPreps = { ...(hotel.settings?.prepTimes || {}), [savedId]: dPrep.trim() };
+      await updateHotelSettings({ dishSlots: nextSlots, prepTimes: nextPreps });
     }
     setEditId(null);
     setDNameMr("");
@@ -302,6 +347,7 @@ export default function HotelDashboardPage() {
     setDSpecial(false);
     setDSlot("all");
     setDImg("");
+    setDPrep("");
     refreshAll(hotel.id);
   }
 
@@ -394,6 +440,26 @@ export default function HotelDashboardPage() {
   const isWifiOn = hotel.settings?.wifi !== false;
   const isReviewOn = Boolean(hotel.settings?.review);
   const isPromoOn = Boolean(hotel.promo_ad?.enabled);
+  const isPrepTimeOn = Boolean(hotel.settings?.prepTime);
+  const isWaiterLogOn = isGoldOrDiamond && Boolean(hotel.settings?.waiterLog);
+  const todayExpData = hotel.settings?.dailyExpenses?.[todayStr] || { total: 0, items: [] };
+  const todayExpItems: any[] = Array.isArray(todayExpData.items) ? todayExpData.items : [];
+  const todayExpenseTotal = isDiamond
+    ? todayExpItems.reduce((s: number, it: any) => s + Number(it.price || 0), 0) || Number(todayExpData.total || 0)
+    : Number(todayExpData.total || 0);
+  const netProfit = (cashTotal + onlineTotal) - todayExpenseTotal;
+  const waiters: any[] = Array.isArray(hotel.settings?.waiters) ? hotel.settings.waiters : [];
+  const crmCustomers = useMemo(() => {
+    const map: Record<string, { phone: string; visits: number; spent: number; lastDate: string }> = {};
+    orders.forEach((o) => {
+      const ph = String(o.whatsapp_number || "").replace(/\D/g, "").slice(-10);
+      if (ph.length < 10) return;
+      if (!map[ph]) map[ph] = { phone: ph, visits: 0, spent: 0, lastDate: new Date(o.created_at).toLocaleDateString("en-CA") };
+      map[ph].visits += 1;
+      map[ph].spent += Number(o.total || 0);
+    });
+    return Object.values(map);
+  }, [orders]);
   const sortedDates = Object.keys(monthHistory).sort((a, b) => b.localeCompare(a));
   const combos: any[] = hotel.settings?.combos || [];
   const coupons: any[] = hotel.settings?.coupons || [];
@@ -576,6 +642,80 @@ export default function HotelDashboardPage() {
             </div>
           </div>
 
+          {/* #7 Daily Expense & Net Profit (All Plans; Itemized in Diamond) */}
+          <div className={`rounded-2xl p-4 border space-y-3 ${cardCls}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-extrabold text-sm">💸 आजचा खर्च व निव्वळ नफा</h2>
+              <span className={`text-sm font-black px-3 py-1 rounded-xl ${netProfit >= 0 ? "bg-emerald-500/20 text-emerald-600" : "bg-red-500/20 text-red-600"}`}>
+                नफा: ₹{netProfit} (कमाई ₹{totalRev} − खर्च ₹{todayExpenseTotal})
+              </span>
+            </div>
+
+            {!isDiamond ? (
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  value={simpleExp}
+                  onChange={(e) => setSimpleExp(e.target.value)}
+                  placeholder={`आजचा एकूण खर्च टाका (सध्या: ₹${todayExpenseTotal})`}
+                  className={`flex-1 border rounded-xl px-3 py-2 text-xs ${inputCls}`}
+                />
+                <button
+                  onClick={async () => {
+                    if (!simpleExp) return;
+                    const allExp = { ...(hotel.settings?.dailyExpenses || {}), [todayStr]: { total: Number(simpleExp), items: [] } };
+                    await updateHotelSettings({ dailyExpenses: allExp }, "आजचा खर्च सेव्ह झाला ✅");
+                    setSimpleExp("");
+                  }}
+                  className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs"
+                >
+                  सेव्ह करा
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <input value={expName} onChange={(e) => setExpName(e.target.value)} placeholder="वस्तूचे नाव (उदा. साखर)" className={`border rounded-xl px-3 py-2 text-xs ${inputCls}`} />
+                  <input value={expQty} onChange={(e) => setExpQty(e.target.value)} placeholder="प्रमाण (उदा. 2 kg)" className={`border rounded-xl px-3 py-2 text-xs ${inputCls}`} />
+                  <input type="number" value={expPrice} onChange={(e) => setExpPrice(e.target.value)} placeholder="रक्कम (₹)" className={`border rounded-xl px-3 py-2 text-xs ${inputCls}`} />
+                  <button
+                    onClick={async () => {
+                      if (!expName.trim() || !expPrice) return;
+                      const nextItems = [...todayExpItems, { id: Date.now().toString(), name: expName.trim(), qty: expQty.trim() || "-", price: Number(expPrice) }];
+                      const nextTotal = nextItems.reduce((s, x) => s + Number(x.price || 0), 0);
+                      const allExp = { ...(hotel.settings?.dailyExpenses || {}), [todayStr]: { total: nextTotal, items: nextItems } };
+                      await updateHotelSettings({ dailyExpenses: allExp }, "खर्च नोंदवला ✅");
+                      setExpName(""); setExpQty(""); setExpPrice("");
+                    }}
+                    className="bg-purple-700 text-white font-bold px-4 py-2 rounded-xl text-xs"
+                  >
+                    + खर्च जोडा
+                  </button>
+                </div>
+                {todayExpItems.length > 0 && (
+                  <div className="space-y-1.5">
+                    {todayExpItems.map((ex: any) => (
+                      <div key={ex.id} className={`border rounded-xl px-3 py-2 text-xs flex items-center justify-between ${subCardCls}`}>
+                        <span className="font-bold">{ex.name} ({ex.qty}) — ₹{ex.price}</span>
+                        <button
+                          onClick={async () => {
+                            const nextItems = todayExpItems.filter((x: any) => x.id !== ex.id);
+                            const nextTotal = nextItems.reduce((s, x) => s + Number(x.price || 0), 0);
+                            const allExp = { ...(hotel.settings?.dailyExpenses || {}), [todayStr]: { total: nextTotal, items: nextItems } };
+                            await updateHotelSettings({ dailyExpenses: allExp }, "खर्च काढला ❌");
+                          }}
+                          className="text-red-600 font-black"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* #12 Quick Unpaid Bills Strip */}
           {unpaidOrders.length > 0 && (
             <div className={`rounded-2xl p-3.5 border-2 border-rose-400 space-y-2 ${darkMode ? "bg-rose-950/40 text-rose-100" : "bg-rose-50 text-rose-950"}`}>
@@ -636,12 +776,28 @@ export default function HotelDashboardPage() {
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/10">{tBadge}</span>
                     </div>
                     {t.status !== "free" && (
-                      <button onClick={() => freeTable(t.table_name)} className="bg-slate-900 text-white py-1.5 rounded-xl text-[11px] font-extrabold shadow">Free करा</button>
+                      <div className="flex gap-1.5">
+                        <button onClick={() => freeTable(t.table_name)} className="flex-1 bg-slate-900 text-white py-1.5 rounded-xl text-[11px] font-extrabold shadow">Free करा</button>
+                        <button onClick={() => { setShiftFrom(t.table_name); setShiftTo(""); }} className="bg-indigo-600 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold shadow">🔄 शिफ्ट</button>
+                      </div>
                     )}
                   </div>
                 );
               })}
             </div>
+            {shiftFrom && (
+              <div className={`border-2 border-indigo-400 rounded-xl p-3 flex flex-wrap items-center gap-2 ${subCardCls}`}>
+                <span className="text-xs font-extrabold">🔄 {shiftFrom} मधून कोणत्या रिकाम्या टेबलवर शिफ्ट करायचे?</span>
+                <select value={shiftTo} onChange={(e) => setShiftTo(e.target.value)} className={`border rounded-xl px-2.5 py-1.5 text-xs ${inputCls}`}>
+                  <option value="">टेबल निवडा</option>
+                  {tables.filter((x) => x.status === "free" && x.table_name !== shiftFrom).map((x) => (
+                    <option key={x.id} value={x.table_name}>{x.table_name}</option>
+                  ))}
+                </select>
+                <button onClick={executeShiftTable} className="bg-indigo-600 text-white font-bold px-3 py-1.5 rounded-xl text-xs">शिफ्ट करा ✅</button>
+                <button onClick={() => setShiftFrom(null)} className="bg-gray-300 text-gray-900 font-bold px-3 py-1.5 rounded-xl text-xs">रद्द</button>
+              </div>
+            )}
           </div>
 
           <div className={`rounded-2xl p-4 border space-y-2 ${cardCls}`}>
@@ -766,6 +922,9 @@ export default function HotelDashboardPage() {
                   <option value="night">🌙 रात्र (Dinner)</option>
                 </select>
               )}
+              {isPrepTimeOn && (
+                <input type="number" value={dPrep} onChange={(e) => setDPrep(e.target.value)} placeholder="⏱️ तयार वेळ (मिनिटे, उदा. 15)" className="border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white" />
+              )}
               <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0])} className="border rounded-xl px-3 py-1.5 text-xs text-gray-900 bg-white" />
             </div>
             <label className="flex items-center gap-2 text-xs font-bold text-gray-800">
@@ -830,7 +989,7 @@ export default function HotelDashboardPage() {
                     {m.is_special && <span className="bg-amber-400/25 text-amber-600 text-[10px] font-extrabold px-2 py-0.5 rounded-full">⭐ Special</span>}
                   </div>
                   <div className="flex flex-wrap gap-1.5 pt-1">
-                    <button onClick={() => { setEditId(m.id); setDNameMr(m.name_mr); setDNameEn(m.name_en || ""); setDFull(String(m.full_price)); setDHalf(m.half_price ? String(m.half_price) : ""); setDCat(m.category); setDSpecial(m.is_special); setDSlot(hotel.settings?.dishSlots?.[m.id] || "all"); setDImg(m.image_url || ""); }} className="bg-amber-100 text-amber-900 px-2.5 py-1 rounded-lg text-[11px] font-bold">✏️ Edit</button>
+                    <button onClick={() => { setEditId(m.id); setDNameMr(m.name_mr); setDNameEn(m.name_en || ""); setDFull(String(m.full_price)); setDHalf(m.half_price ? String(m.half_price) : ""); setDCat(m.category); setDSpecial(m.is_special); setDSlot(hotel.settings?.dishSlots?.[m.id] || "all"); setDImg(m.image_url || ""); setDPrep(hotel.settings?.prepTimes?.[m.id] || ""); }} className="bg-amber-100 text-amber-900 px-2.5 py-1 rounded-lg text-[11px] font-bold">✏️ Edit</button>
                     <button
                       onClick={() => supabase.from("menu_items").update({ out_of_stock: !m.out_of_stock }).eq("id", m.id).then(() => refreshAll(hotel.id))}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${m.out_of_stock ? "bg-red-600 text-white" : "bg-emerald-100 text-emerald-800"}`}
@@ -1041,6 +1200,70 @@ export default function HotelDashboardPage() {
               <button onClick={() => exportCsv(true)} className="bg-slate-900 text-white font-bold px-4 py-2 rounded-xl text-xs">📥 आजचा रिपोर्ट (CSV)</button>
             </div>
           </div>
+
+          {isWaiterLogOn && (
+            <div className={`rounded-2xl p-4 border space-y-3 ${cardCls}`}>
+              <h2 className="font-extrabold text-sm">🧑‍🍳 स्टाफ / वेटर हजेरी यादी (Gold / Diamond)</h2>
+              <div className="flex flex-wrap gap-2">
+                <input value={wName} onChange={(e) => setWName(e.target.value)} placeholder="वेटरचे नाव (उदा. राहुल)" className={`flex-1 border rounded-xl px-3 py-2 text-xs ${inputCls}`} />
+                <input value={wTables} onChange={(e) => setWTables(e.target.value)} placeholder="टेबल (उदा. Table 1 ते 4)" className={`flex-1 border rounded-xl px-3 py-2 text-xs ${inputCls}`} />
+                <button
+                  onClick={async () => {
+                    if (!wName.trim()) return;
+                    const nextW = [...waiters, { id: Date.now().toString(), name: wName.trim(), tables: wTables.trim() || "सर्व टेबल्स" }];
+                    await updateHotelSettings({ waiters: nextW }, "वेटर जोडला ✅");
+                    setWName(""); setWTables("");
+                  }}
+                  className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs"
+                >
+                  + वेटर जोडा
+                </button>
+              </div>
+              {waiters.length > 0 && (
+                <div className="space-y-1.5">
+                  {waiters.map((w: any) => (
+                    <div key={w.id} className={`border rounded-xl px-3 py-2 text-xs flex items-center justify-between ${subCardCls}`}>
+                      <span className="font-bold">🧑‍🍳 {w.name} — <span className="opacity-75">{w.tables}</span></span>
+                      <button onClick={() => updateHotelSettings({ waiters: waiters.filter((x: any) => x.id !== w.id) }, "वेटर काढला ❌")} className="text-red-600 font-black">✕</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {isGoldOrDiamond && (
+            <div className={`rounded-2xl p-4 border space-y-3 ${cardCls}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-extrabold text-sm">📲 ग्राहकांचा WhatsApp डेटा ({crmCustomers.length})</h2>
+                  <p className={`text-[11px] ${mutedCls}`}>हा डेटा तुमच्या Supabase मध्ये सेव्ह राहतो — येथून थेट ऑफर मेसेज पाठवा.</p>
+                </div>
+              </div>
+              {crmCustomers.length === 0 ? (
+                <p className={`text-xs ${mutedCls}`}>अजून कोणत्याही ग्राहकाने WhatsApp नंबर दिलेला नाही.</p>
+              ) : (
+                <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                  {crmCustomers.map((c) => (
+                    <div key={c.phone} className={`border rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-2 ${subCardCls}`}>
+                      <div>
+                        <span className="font-extrabold">📞 {c.phone}</span>
+                        <span className="opacity-75 ml-2">({c.visits} वेळा • ₹{c.spent})</span>
+                      </div>
+                      <a
+                        href={`https://wa.me/91${c.phone}?text=${encodeURIComponent(`नमस्कार! ${hotel.name} कडून खास ऑफर — पुन्हा नक्की भेट द्या!`)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="bg-emerald-600 text-white font-bold px-3 py-1 rounded-lg text-[11px]"
+                      >
+                        💬 ऑफर पाठवा
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="bg-white rounded-2xl p-4 border space-y-2">
             <h2 className="font-extrabold text-sm text-gray-900">📱 कनेक्टेड किचन डिव्हाइस ({devices.length})</h2>

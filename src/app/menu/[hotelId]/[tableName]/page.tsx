@@ -19,6 +19,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<Record<string, number>>({});
   const [parcelItems, setParcelItems] = useState<Record<string, boolean>>({});
+  const [spiceItems, setSpiceItems] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
   const [splitCount, setSplitCount] = useState(1);
   const [greenMsg, setGreenMsg] = useState<string | null>(null);
@@ -168,6 +169,11 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const isGoldOrDiamond = hotel.plan === "gold" || hotel.plan === "diamond";
   const showWaterService = hotel.settings?.waterService !== false;
   const showServiceBtns = hotel.settings?.serviceBtns !== false;
+  const isDiamond = hotel.plan === "diamond";
+  const showSpice = isDiamond && Boolean(hotel.settings?.spiceLevel);
+  const showPrepTime = Boolean(hotel.settings?.prepTime);
+  const showQuickExtras = isGoldOrDiamond && Boolean(hotel.settings?.quickExtras);
+  const quickExtraList = menu.filter((x) => !x.out_of_stock && Number(x.full_price) <= 80).slice(0, 6);
   const combos: any[] = hotel.settings?.comboOffer ? hotel.settings?.combos || [] : [];
   const coupons: any[] = isGoldOrDiamond && hotel.settings?.couponsEnabled ? hotel.settings?.coupons || [] : [];
   const dishTitle = (item: any) => (lang === "hi" && item.name_hi ? item.name_hi : lang === "en" && item.name_en ? item.name_en : item.name_mr || "");
@@ -220,7 +226,8 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       if (!m) return;
       const isHalf = size === "half" && m.half_price;
       const price = isHalf ? m.half_price : m.full_price;
-      const name = `${dishTitle(m)} (${isHalf ? "Half" : "Full"})${parcelItems[id] ? " [Parcel]" : ""}`;
+      const sp = showSpice && spiceItems[id] ? ` [${spiceItems[id]}]` : "";
+      const name = `${dishTitle(m)} (${isHalf ? "Half" : "Full"})${sp}${parcelItems[id] ? " [Parcel]" : ""}`;
       items.push({ id: key, name, price, qty });
     });
     const subtotal = items.reduce((s, i) => s + Number(i.price) * Number(i.qty), 0);
@@ -467,6 +474,24 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           </div>
         )}
 
+        {/* #4 1-Tap Quick Extra Strip (Gold / Diamond) */}
+        {showQuickExtras && quickExtraList.length > 0 && (
+          <div className="bg-emerald-50/95 border-2 border-emerald-400 rounded-2xl p-3 space-y-2 text-gray-900 shadow-lg">
+            <p className="text-xs font-extrabold text-emerald-950">⚡ झटपट Extra जोडा (१-टॅप):</p>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {quickExtraList.map((ex) => (
+                <button
+                  key={ex.id}
+                  onClick={() => addWater({ id: `${ex.id}_extra`, name: dishTitle(ex), price: ex.full_price })}
+                  className="shrink-0 bg-white border-2 border-emerald-300 rounded-xl px-3 py-2 text-xs font-extrabold text-gray-900 shadow-sm"
+                >
+                  + {dishTitle(ex)} <span className="text-emerald-700">₹{ex.full_price}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Combos & Thali Offers */}
         {combos.length > 0 && (
           <div className="bg-amber-50/95 border-2 border-amber-400 rounded-2xl p-3.5 space-y-2 text-gray-900 shadow-lg">
@@ -514,7 +539,12 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                     <span>{item.category === "veg" ? "🟢" : item.category === "nonveg" ? "🔴" : "🥤"}</span>
                     <h4 className="font-extrabold text-base truncate text-gray-900">{dishTitle(item)}</h4>
                   </div>
-                  {item.is_special && <span className="inline-block bg-amber-100 text-amber-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">⭐ Chef&apos;s Special</span>}
+                  <div className="flex flex-wrap gap-1.5">
+                    {item.is_special && <span className="inline-block bg-amber-100 text-amber-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">⭐ Chef&apos;s Special</span>}
+                    {showPrepTime && hotel.settings?.prepTimes?.[item.id] && (
+                      <span className="inline-block bg-sky-100 text-sky-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">⏱️ ~{hotel.settings.prepTimes[item.id]} मिनिटे</span>
+                    )}
+                  </div>
                   <p className="text-sm font-extrabold text-emerald-700">Full ₹{item.full_price} {item.half_price ? `| Half ₹${item.half_price}` : ""}</p>
                   {!item.out_of_stock ? (
                     <div className="flex flex-wrap gap-2 items-center">
@@ -539,6 +569,19 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                       <button onClick={() => setParcelItems({ ...parcelItems, [item.id]: !parcelItems[item.id] })} className={`px-3 py-2 rounded-xl text-xs font-extrabold border-2 ${parcelItems[item.id] ? "bg-amber-400 text-slate-950 border-amber-500" : "bg-gray-50 text-gray-800 border-gray-200"}`}>
                         📦 Parcel
                       </button>
+                      {showSpice && (
+                        <div className="flex gap-1 w-full pt-1">
+                          {["कमी तिखट", "मध्यम", "झणझणीत"].map((sp) => (
+                            <button
+                              key={sp}
+                              onClick={() => setSpiceItems({ ...spiceItems, [item.id]: spiceItems[item.id] === sp ? "" : sp })}
+                              className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold border ${spiceItems[item.id] === sp ? "bg-red-600 text-white border-red-600" : "bg-gray-50 text-gray-700 border-gray-200"}`}
+                            >
+                              🌶️ {sp}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <span className="inline-block bg-red-100 text-red-700 px-3 py-1 rounded-lg text-xs font-extrabold">❌ {t.outOfStock}</span>
