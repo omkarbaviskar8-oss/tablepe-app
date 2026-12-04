@@ -506,7 +506,7 @@ export default function HotelDashboardPage() {
           <div className={`rounded-3xl max-w-lg w-full max-h-[86vh] flex flex-col shadow-2xl border overflow-hidden ${cardCls}`}>
             <div className="bg-gradient-to-r from-indigo-900 via-purple-900 to-slate-900 text-white p-4 flex items-center justify-between">
               <div>
-                <h2 className="font-extrabold text-base">🤖 TablePe AI मदत गाईड</h2>
+                <h2 className="font-extrabold text-base">ℹ️ TablePe Information</h2>
                 <p className="text-xs text-purple-200">अ‍ॅपमधील प्रत्येक फीचर कसे वापरावे ते सोप्या भाषेत पहा</p>
               </div>
               <button onClick={() => setShowGuide(false)} className="bg-white/15 hover:bg-white/25 text-white font-black px-3 py-1 rounded-xl text-sm">✕</button>
@@ -628,7 +628,7 @@ export default function HotelDashboardPage() {
             onClick={() => setShowGuide(true)}
             className="shrink-0 px-4 py-2.5 rounded-2xl text-sm font-black bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-lg border-2 border-white/30"
           >
-            🤖 AI मदत
+            ℹ️ Information
           </button>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">

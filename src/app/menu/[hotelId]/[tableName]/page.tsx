@@ -262,6 +262,22 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     setTimeout(() => setServiceMsg(""), 2000);
   }
 
+  async function changeOrderItemQty(idx: number, delta: number) {
+    if (!order) return;
+    const nextItems = (order.items || [])
+      .map((it: any, i: number) => (i === idx ? { ...it, qty: Number(it.qty || 1) + delta } : it))
+      .filter((it: any) => Number(it.qty) > 0);
+    if (nextItems.length === 0) {
+      await cancelEntireOrder();
+      return;
+    }
+    const subtotal = nextItems.reduce((s: number, i: any) => s + Number(i.price) * Number(i.qty), 0);
+    const gst = hotel.settings?.gst ? Math.round(subtotal * 0.05) : 0;
+    const total = subtotal + gst;
+    const { data } = await supabase.from("orders").update({ items: nextItems, subtotal, gst, total }).eq("id", order.id).select().single();
+    if (data) setOrder(data);
+  }
+
   async function cancelEntireOrder() {
     if (!order) return;
     setOnlineTimer(null);
@@ -448,7 +464,11 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               {(order.items || []).map((it: any, idx: number) => (
                 <div key={idx} className="flex items-center justify-between gap-2 font-bold text-gray-800">
                   <span className="flex-1">{it.name} × {it.qty}</span>
-                  <span>₹{Number(it.price) * Number(it.qty)}</span>
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => changeOrderItemQty(idx, -1)} className="bg-red-500 text-white px-2.5 py-1 rounded-lg font-black text-xs">−</button>
+                    <button onClick={() => changeOrderItemQty(idx, 1)} className="bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-black text-xs">+</button>
+                  </div>
+                  <span className="w-12 text-right">₹{Number(it.price) * Number(it.qty)}</span>
                   <button onClick={() => removeOrderItem(idx)} className="bg-red-100 text-red-700 px-2 py-1 rounded-lg font-extrabold text-[11px]">✕</button>
                 </div>
               ))}
@@ -576,9 +596,39 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                 ⭐ Google वर Review द्या
               </a>
             )}
+
+            <div className="pt-2 space-y-2">
+              <button
+                onClick={() => {
+                  setOrder(null);
+                  setAppliedCoupon(null);
+                  setRatingSent(false);
+                  setRatingStars(0);
+                  setRatingComment("");
+                  setCart({});
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="w-full bg-gradient-to-r from-emerald-500 to-green-600 text-white font-black py-4 px-4 rounded-2xl text-base shadow-lg border-2 border-emerald-300"
+              >
+                {lang === "hi"
+                  ? "📦 क्या आपको कुछ पार्सल चाहिए?"
+                  : lang === "en"
+                  ? "📦 Do you want anything as Parcel?"
+                  : "📦 तुम्हाला काही पार्सल हवे आहे का?"}
+              </button>
+              <p className="text-xs font-bold text-emerald-800">
+                {lang === "hi"
+                  ? "घर ले जाने के लिए नया पार्सल ऑर्डर करने के लिए ऊपर हरे बटन पर टैप करें।"
+                  : lang === "en"
+                  ? "Tap the green button above to place a new takeaway / parcel order."
+                  : "घरी नेण्यासाठी नवीन पार्सल ऑर्डर करायची असल्यास वरील हिरव्या बटनावर टॅप करा."}
+              </p>
+            </div>
           </div>
         )}
 
+        {(!order || order.pay_status !== "paid") && (
+          <>
         {hotel.promo_ad?.enabled && hotel.promo_ad?.text && (
           <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 text-sm text-amber-950 font-bold shadow">
             ✨ ऑफर: {hotel.promo_ad.text}
@@ -695,7 +745,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                           + Full ({cart[fKey] || 0})
                         </button>
                         {(cart[fKey] || 0) > 0 && (
-                          <button onClick={() => decCart(fKey)} className="bg-red-100 border-2 border-red-300 px-2.5 py-2 rounded-xl text-xs font-black text-red-700">−</button>
+                          <button onClick={() => decCart(fKey)} className="bg-red-500 border-2 border-red-600 px-3 py-2 rounded-xl text-xs font-black text-white">−</button>
                         )}
                       </div>
                       {item.half_price && (
@@ -704,7 +754,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                             + Half ({cart[hKey] || 0})
                           </button>
                           {(cart[hKey] || 0) > 0 && (
-                            <button onClick={() => decCart(hKey)} className="bg-red-100 border-2 border-red-300 px-2.5 py-2 rounded-xl text-xs font-black text-red-700">−</button>
+                            <button onClick={() => decCart(hKey)} className="bg-red-500 border-2 border-red-600 px-3 py-2 rounded-xl text-xs font-black text-white">−</button>
                           )}
                         </div>
                       )}
@@ -733,6 +783,9 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
             );
           })}
         </div>
+
+          </>
+        )}
 
         {cartCount > 0 && (
           <div className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md bg-emerald-900 text-white rounded-2xl p-3.5 shadow-2xl border border-emerald-700 space-y-2 z-40">
