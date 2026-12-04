@@ -333,7 +333,7 @@ export default function HotelDashboardPage() {
                 {requests.map((r) => (
                   <div key={r.id} className="bg-white rounded-xl p-3 border flex items-center justify-between">
                     <span className="text-xs font-bold text-gray-900">{r.table_name}: {r.request_type}</span>
-                    <button onClick={() => supabase.from("service_requests").update({ resolved: true }).eq("id", r.id)} className="bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">पूर्ण ✅</button>
+                    <button onClick={async () => { setRequests((prev) => prev.filter((x) => x.id !== r.id)); await supabase.from("service_requests").update({ resolved: true }).eq("id", r.id); showToast("विनंती पूर्ण केली ✅"); }} className="bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">पूर्ण ✅</button>
                   </div>
                 ))}
               </div>
