@@ -42,6 +42,8 @@ export default function HotelDashboardPage() {
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
   const [darkMode, setDarkMode] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+  const [guideTab, setGuideTab] = useState<"admin" | "menu">("admin");
 
   // Menu form
   const [editId, setEditId] = useState<string | null>(null);
@@ -497,6 +499,79 @@ export default function HotelDashboardPage() {
         </div>
       )}
 
+      {/* AI Help Guide Modal (Admin + Menu Tabs) */}
+      {showGuide && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-3 sm:p-4">
+          <div className={`rounded-3xl max-w-lg w-full max-h-[86vh] flex flex-col shadow-2xl border overflow-hidden ${cardCls}`}>
+            <div className="bg-gradient-to-r from-indigo-900 via-purple-900 to-slate-900 text-white p-4 flex items-center justify-between">
+              <div>
+                <h2 className="font-extrabold text-base">🤖 TablePe AI मदत गाईड</h2>
+                <p className="text-[11px] text-purple-200">अ‍ॅपमधील प्रत्येक फीचर कसे वापरावे ते सोप्या भाषेत पहा</p>
+              </div>
+              <button onClick={() => setShowGuide(false)} className="bg-white/15 hover:bg-white/25 text-white font-black px-3 py-1 rounded-xl text-sm">✕</button>
+            </div>
+
+            <div className={`grid grid-cols-2 gap-2 p-3 border-b ${darkMode ? "border-slate-800 bg-slate-900" : "border-gray-200 bg-gray-50"}`}>
+              <button
+                onClick={() => setGuideTab("admin")}
+                className={`py-2.5 rounded-xl text-xs font-extrabold transition ${guideTab === "admin" ? "bg-emerald-600 text-white shadow" : darkMode ? "bg-slate-800 text-slate-300" : "bg-white text-gray-700 border"}`}
+              >
+                📊 अ‍ॅडमिन पेज गाईड
+              </button>
+              <button
+                onClick={() => setGuideTab("menu")}
+                className={`py-2.5 rounded-xl text-xs font-extrabold transition ${guideTab === "menu" ? "bg-purple-600 text-white shadow" : darkMode ? "bg-slate-800 text-slate-300" : "bg-white text-gray-700 border"}`}
+              >
+                🍽️ ऑर्डर मेनू गाईड
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto space-y-2.5 text-xs leading-relaxed">
+              {guideTab === "admin" ? (
+                <>
+                  {[
+                    ["1. PIN लॉगिन, लॉक व स्विचर", "तुमच्या ४ किंवा ६ अंकी PIN ने डॅशबोर्ड उघडतो आणि काम झाल्यावर 'लॉक' बटणाने सुरक्षित बंद करता येतो. Diamond प्लॅन असल्यास वरच्या '▾ स्विच' बटनावर टॅप करून तुमची इतर हॉटेल्स जोडून एका क्लिकवर बदलता येतात."],
+                    ["2. वरचे कंट्रोल (Dark/Light, चालू/बंद, अलर्ट)", "रात्री डोळ्यांना त्रास होऊ नये म्हणून '🌙 Dark' मोड वापरा. हॉटेल बंद असल्यास 'हॉटेल चालू/बंद' बटणाने ऑर्डर्स थांबवा आणि 'अलर्ट ON/OFF' ने रिंगटोन नियंत्रित करा. वरची प्रोग्रेस बार सध्या किती टेबल्स भरलेले आहेत ते दाखवते."],
+                    ["3. कमाई कार्ड्स व WhatsApp हिशोब", "वरती आजची एकूण कमाई, Cash vs Online रक्कम, आज सर्वात जास्त विकलेली डिश (Best-Seller) आणि किचन डिव्हाइस दिसतात. '📲 आजचा हिशोब WhatsApp वर पाठवा' दाबून दिवसाअखेरीस संपूर्ण हिशोब थेट WhatsApp वर पाठवता येतो."],
+                    ["4. दैनिक खर्च वही व निव्वळ नफा", "आज भाजी, दूध, गॅस किंवा किराण्यावर झालेला खर्च टाका (Diamond मध्ये वस्तूचे नाव, प्रमाण आणि किंमतीसह यादी जोडता येते) — लगेच तुमचा खरा निव्वळ नफा (कमाई − खर्च) आपोआप दिसतो."],
+                    ["5. बाकी बिले व सर्व्हिस/तक्रार अलर्ट", "ज्या टेबल्सचे पैसे अजून बाकी आहेत ते वरच्या पट्टीत दिसतात ('✅ Paid' दाबून बिल क्लिअर करा). ग्राहकांनी मागवलेले पाणी/चमचा/बिल किंवा ३ स्टारपेक्षा कमी तक्रार अलर्ट 'पूर्ण ✅' दाबून बंद करा."],
+                    ["6. कलर-कोडेड टेबल नकाशा व शिफ्ट", "हिरवा = टेबल मोकळा, पिवळा = ग्राहक बसलेले, लाल = ऑर्डर चालू. ग्राहक एका टेबलवरून दुसऱ्यावर बसल्यास '🔄 शिफ्ट' दाबून संपूर्ण ऑर्डर रिकाम्या टेबलवर ट्रान्सफर करा."],
+                    ["7. बोलणारा अलर्ट, १ महिना इतिहास व प्रिंट", "नवीन ऑर्डर आल्यावर मराठीत आवाज येतो (Gold/Diamond Optional). Diamond मध्ये '📅 १ महिना इतिहास' टॅबवर ३० दिवसांचा तारीख-वेळेनुसार डेटा, Google Sheet CSV आणि 58mm थर्मल प्रिंट मिळते."],
+                    ["8. मेनू व कॉम्बो बिल्डर", "'🍽️ मेनू व कॉम्बो' टॅबमधून फोटोसह नवीन डिश जोडा, Full/Half दर बदला, एका क्लिकवर 'In Stock / Out of Stock' करा, तयार होण्याची वेळ सेट करा आणि खास कॉम्बो/थाळी पॅक बनवा."],
+                    ["9. टेबल्स व QR कोड डाउनलोड", "'🪑 टेबल्स व QR' टॅबमध्ये नवीन टेबल नंबर जोडून प्रत्येक टेबलचा तयार QR कोड PNG मध्ये डाउनलोड करा आणि प्रिंट काढून टेबलवर लावा."],
+                    ["10. Optional फीचर्स कंट्रोल", "'🎛️ Optional फीचर्स' मधून कोणतेही फीचर एका क्लिकवर ON (हिरवा) किंवा OFF (लाल) करा — जे फीचर्स OFF असतील ते सेटिंग्जमधून आपोआप लपतील."],
+                    ["11. सेटिंग्ज, कूपन, वेटर व WhatsApp डेटा", "'⚙️ सेटिंग्ज व कूपन' मध्ये सकाळ/दुपार/रात्र मेनू टायमिंग, डिस्काउंट कूपन कोड, WiFi, UPI ID, Google Review लिंक, Google Sheet लिंक, वेटर हजेरी यादी नोंदवा आणि ग्राहकांच्या सेव्ह झालेल्या WhatsApp नंबरवर थेट ऑफर पाठवा."],
+                  ].map(([title, body]) => (
+                    <div key={title} className={`rounded-2xl p-3 border ${subCardCls}`}>
+                      <h3 className="font-extrabold text-sm mb-1">{title}</h3>
+                      <p className="opacity-90">{body}</p>
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <>
+                  {[
+                    ["1. QR स्कॅन व ३ भाषा निवड", "ग्राहक टेबलवरचा QR कोड स्कॅन करतो आणि कोणतेही ॲप डाउनलोड न करता थेट मोबाईलवर मराठी, हिंदी किंवा English भाषा निवडतो. चुकून Back दाबले तरी कार्ट सुरक्षित राहतो."],
+                    ["2. वरचा बॉक्स (WiFi, ऑफर, पाणी व सर्व्हिस)", "मेनूच्या वरच हॉटेलचा मोफत WiFi पासवर्ड आणि आजची खास ऑफर दिसते. इथूनच १-टॅपने पाण्याची बाटली ऑर्डर करता येते आणि वेटरला आवाज न देता पाणी, नॅपकिन, चमचा किंवा बिल मागवता येते."],
+                    ["3. १-टॅप Extra व कॉम्बो/थाळी ऑफर", "जेवताना पुन्हा रोटी, भात किंवा ताक हवे असल्यास वरच्या 'झटपट Extra' पट्टीतून १ क्लिकमध्ये जोडता येते. त्याखाली आजचे खास कॉम्बो आणि थाळी पॅक दिसतात."],
+                    ["4. सर्च, फिल्टर व डिश तपशील", "ग्राहक नाव सर्च करून किंवा Veg / Non-Veg / थंडा निवडून मेनू पाहतो. प्रत्येक डिशवर Full/Half किंमत, तयार होण्याची अंदाजे वेळ, तिखट लेव्हल (कमी/मध्यम/झणझणीत) आणि पार्सलचा पर्याय असतो; संपलेली डिश 'उपलब्ध नाही' दिसते."],
+                    ["5. कार्ट, कुकिंग नोट व ऑर्डर कॅन्सल", "खाली कार्टमध्ये एकूण आयटम व रक्कम दिसते. ग्राहक 'कमी तिखट' अशी कुकिंग नोट लिहून 'ऑर्डर बुक करा' दाबतो. नंतरही ऑर्डरमधून एखादी डिश काढता ('✕') येते किंवा पूर्ण ऑर्डर कॅन्सल ('❌') करता येते."],
+                    ["6. कूपन सूट व १ ते ८ बिल स्प्लिट", "बिल भरताना ग्राहक डिस्काउंट कूपन कोड लावून सूट मिळवू शकतो. मित्र किंवा कुटुंब एकत्र असल्यास १ ते ८ जणांमध्ये बिल वाटून प्रत्येकाचा वाटा लगेच स्क्रीनवर दिसतो."],
+                    ["7. Cash किंवा Online (UPI) पेमेंट", "ग्राहक Cash (रोख) किंवा Online निवडू शकतो. Online निवडल्यास ६० सेकंदांच्या टायमरमध्ये UPI QR स्कॅन, PhonePe/GPay थेट बटण किंवा QR डाउनलोड करून आपल्या वाट्याचे पेमेंट पूर्ण होते."],
+                    ["8. WhatsApp बिल, PDF व स्टार रेटिंग", "पेमेंट पूर्ण होताच ग्राहक आपला WhatsApp नंबर टाकतो आणि Bill PDF घेतो. त्यानंतर १ ते ५ स्टार रेटिंग देता येते — ३ स्टारपेक्षा कमी रेटिंग किंवा तक्रार दिल्यास थेट मालकाला अलर्ट जातो, आणि चांगल्या रेटिंगवर Google Review ची लिंक दिसते."],
+                  ].map(([title, body]) => (
+                    <div key={title} className={`rounded-2xl p-3 border ${subCardCls}`}>
+                      <h3 className="font-extrabold text-sm mb-1">{title}</h3>
+                      <p className="opacity-90">{body}</p>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Instagram-style Multi-Hotel Switcher Modal (Diamond) */}
       {showSwitcher && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
@@ -549,6 +624,9 @@ export default function HotelDashboardPage() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => setShowGuide(true)} className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow">
+              🤖 AI मदत
+            </button>
             <button onClick={toggleDarkMode} className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15">
               {darkMode ? "☀️ Light" : "🌙 Dark"}
             </button>
