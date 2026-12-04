@@ -386,6 +386,12 @@ export default function HotelDashboardPage() {
   const planMeta = PLAN_LIMITS[hotel.plan as keyof typeof PLAN_LIMITS] || PLAN_LIMITS.silver;
   const isDiamond = hotel.plan === "diamond";
   const isGoldOrDiamond = hotel.plan === "gold" || hotel.plan === "diamond";
+  const isTimeMenuOn = isGoldOrDiamond && Boolean(hotel.settings?.timeMenu);
+  const isCouponsOn = isGoldOrDiamond && Boolean(hotel.settings?.couponsEnabled);
+  const isComboOn = Boolean(hotel.settings?.comboOffer);
+  const isWifiOn = hotel.settings?.wifi !== false;
+  const isReviewOn = Boolean(hotel.settings?.review);
+  const isPromoOn = Boolean(hotel.promo_ad?.enabled);
   const sortedDates = Object.keys(monthHistory).sort((a, b) => b.localeCompare(a));
   const combos: any[] = hotel.settings?.combos || [];
   const coupons: any[] = hotel.settings?.coupons || [];
@@ -652,7 +658,7 @@ export default function HotelDashboardPage() {
                 <option value="nonveg">🔴 Non-Veg</option>
                 <option value="cold">🥤 थंडा (Cold Drinks)</option>
               </select>
-              {isGoldOrDiamond && (
+              {isTimeMenuOn && (
                 <select value={dSlot} onChange={(e) => setDSlot(e.target.value as any)} className="border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white">
                   <option value="all">⏰ पूर्ण दिवस (All Day)</option>
                   <option value="morning">🌅 सकाळ (Breakfast)</option>
@@ -672,6 +678,7 @@ export default function HotelDashboardPage() {
           </div>
 
           {/* Combo / Thali Pack Builder (Silver, Gold, Diamond) */}
+          {isComboOn && (
           <div className="bg-white rounded-2xl p-4 border space-y-3">
             <h2 className="font-extrabold text-sm text-gray-900">🍱 कॉम्बो / थाळी ऑफर जोडा</h2>
             <div className="grid sm:grid-cols-3 gap-2">
@@ -704,6 +711,7 @@ export default function HotelDashboardPage() {
               </div>
             )}
           </div>
+          )}
 
           <div className="grid sm:grid-cols-2 gap-2.5">
             {menu.map((m) => (
@@ -825,7 +833,7 @@ export default function HotelDashboardPage() {
 
       {tab === "settings" && (
         <div className="space-y-4">
-          {isGoldOrDiamond && (
+          {isTimeMenuOn && (
             <div className="bg-white rounded-2xl p-4 border space-y-3">
               <h2 className="font-extrabold text-sm text-gray-900">⏰ वेळेनुसार मेनू टायमिंग सेट करा (Gold / Diamond)</h2>
               <div className="grid sm:grid-cols-3 gap-3 text-xs">
@@ -858,7 +866,7 @@ export default function HotelDashboardPage() {
             </div>
           )}
 
-          {isGoldOrDiamond && (
+          {isCouponsOn && (
             <div className="bg-white rounded-2xl p-4 border space-y-3">
               <h2 className="font-extrabold text-sm text-gray-900">🎟️ डिस्काउंट कूपन कोड (Gold / Diamond)</h2>
               <div className="flex flex-wrap gap-2">
@@ -892,22 +900,28 @@ export default function HotelDashboardPage() {
           <div className="bg-white rounded-2xl p-4 border space-y-3">
             <h2 className="font-extrabold text-sm text-gray-900">⚙️ हॉटेल सेटिंग्ज व Google Sheet Sync</h2>
             <div className="grid sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-bold text-gray-700">मोफत WiFi पासवर्ड</label>
-                <input value={wifiPass} onChange={(e) => setWifiPass(e.target.value)} placeholder="उदा. Hotel123" className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white mt-1" />
-              </div>
+              {isWifiOn && (
+                <div>
+                  <label className="text-xs font-bold text-gray-700">मोफत WiFi पासवर्ड</label>
+                  <input value={wifiPass} onChange={(e) => setWifiPass(e.target.value)} placeholder="उदा. Hotel123" className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white mt-1" />
+                </div>
+              )}
               <div>
                 <label className="text-xs font-bold text-gray-700">UPI ID (ऑनलाइन पेमेंटसाठी)</label>
                 <input value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="उदा. 9876543210@ybl" className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white mt-1" />
               </div>
-              <div>
-                <label className="text-xs font-bold text-gray-700">Google Review लिंक</label>
-                <input value={reviewUrl} onChange={(e) => setReviewUrl(e.target.value)} placeholder="https://g.page/..." className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white mt-1" />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-gray-700">प्रोमो ऑफर टेक्स्ट</label>
-                <input value={promoText} onChange={(e) => setPromoText(e.target.value)} placeholder="उदा. आजच्या थाळीवर 10% सूट!" className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white mt-1" />
-              </div>
+              {isReviewOn && (
+                <div>
+                  <label className="text-xs font-bold text-gray-700">Google Review लिंक</label>
+                  <input value={reviewUrl} onChange={(e) => setReviewUrl(e.target.value)} placeholder="https://g.page/..." className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white mt-1" />
+                </div>
+              )}
+              {isPromoOn && (
+                <div>
+                  <label className="text-xs font-bold text-gray-700">प्रोमो ऑफर टेक्स्ट</label>
+                  <input value={promoText} onChange={(e) => setPromoText(e.target.value)} placeholder="उदा. आजच्या थाळीवर 10% सूट!" className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white mt-1" />
+                </div>
+              )}
               <div className="sm:col-span-2">
                 <label className="text-xs font-bold text-gray-700">📊 Google Sheet Auto-Sync URL (Apps Script Web App)</label>
                 <input value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="https://script.google.com/macros/s/..." className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white mt-1" />
