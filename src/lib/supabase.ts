@@ -1,7 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://nsfagprxhroqyrnndrxx.supabase.co";
-const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+const rawUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+const url = rawUrl.startsWith("http") ? rawUrl : "https://nsfagprxhroqyrnndrxx.supabase.co";
+const key = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim() || "placeholder-anon-key";
 
 export const supabase = createClient(url, key);
 
