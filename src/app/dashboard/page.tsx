@@ -7,18 +7,26 @@ import { supabase, PLAN_LIMITS } from "@/lib/supabase";
 type TabKey = "live" | "history" | "menu" | "tables" | "features" | "settings";
 
 const OPTIONAL_FEATURES = [
-  { key: "waterService", icon: "💧", title: "पाण्याची बाटली व सर्व्हिस बॉक्स", desc: "मेनूच्या वर पाण्याची बाटली (₹10/₹20/Free) आणि पाणी/नॅपकिन/चमचा/बिल बटणे दाखवा" },
-  { key: "serviceBtns", icon: "🔔", title: "क्विक सर्व्हिस बटणे", desc: "पाणी, नॅपकिन, चमचा आणि बिल मागण्याची झटपट बटणे" },
-  { key: "cookingNote", icon: "📝", title: "कुकिंग नोट बॉक्स", desc: "ग्राहकांना 'कमी तिखट' किंवा खास सूचना लिहिण्याची सोय" },
-  { key: "upiLink", icon: "📱", title: "थेट UPI App पेमेंट बटण", desc: "ऑनलाइन पेमेंटमध्ये PhonePe / GPay थेट उघडणारे बटण" },
-  { key: "gst", icon: "🧾", title: "5% GST बिलात जोडा", desc: "सर्व ऑर्डरच्या एकूण बिलावर आपोआप 5% GST आकारला जाईल" },
-  { key: "wifi", icon: "📶", title: "मोफत WiFi पासवर्ड दाखवा", desc: "ऑर्डर मेनूच्या वर हॉटेलचा WiFi पासवर्ड ग्राहकांना दिसेल" },
-  { key: "review", icon: "⭐", title: "Google Review लिंक", desc: "पेमेंट पूर्ण झाल्यावर ग्राहकांना Google वर रिव्ह्यू देण्याची विनंती" },
+  { key: "waterService", icon: "💧", title: "पाण्याची बाटली व सर्व्हिस बॉक्स", desc: "मेनूच्या वर पाण्याची बाटली (₹10/₹20/Free) आणि पाणी/नॅपकिन/चमचा/बिल बटणे दाखवा", plans: ["silver", "gold", "diamond"] },
+  { key: "serviceBtns", icon: "🔔", title: "क्विक सर्व्हिस बटणे", desc: "पाणी, नॅपकिन, चमचा आणि बिल मागण्याची झटपट बटणे", plans: ["silver", "gold", "diamond"] },
+  { key: "cookingNote", icon: "📝", title: "कुकिंग नोट बॉक्स", desc: "ग्राहकांना 'कमी तिखट' किंवा खास सूचना लिहिण्याची सोय", plans: ["silver", "gold", "diamond"] },
+  { key: "upiLink", icon: "📱", title: "थेट UPI App पेमेंट बटण", desc: "ऑनलाइन पेमेंटमध्ये PhonePe / GPay थेट उघडणारे बटण", plans: ["silver", "gold", "diamond"] },
+  { key: "gst", icon: "🧾", title: "5% GST बिलात जोडा", desc: "सर्व ऑर्डरच्या एकूण बिलावर आपोआप 5% GST आकारला जाईल", plans: ["silver", "gold", "diamond"] },
+  { key: "wifi", icon: "📶", title: "मोफत WiFi पासवर्ड दाखवा", desc: "ऑर्डर मेनूच्या वर हॉटेलचा WiFi पासवर्ड ग्राहकांना दिसेल", plans: ["silver", "gold", "diamond"] },
+  { key: "review", icon: "⭐", title: "Google Review लिंक", desc: "पेमेंट पूर्ण झाल्यावर ग्राहकांना Google वर रिव्ह्यू देण्याची विनंती", plans: ["silver", "gold", "diamond"] },
+  { key: "comboOffer", icon: "🍱", title: "कॉम्बो / थाळी ऑफर", desc: "मेनूवर खास कॉम्बो पॅक आणि थाळी ऑफर दाखवा", plans: ["silver", "gold", "diamond"] },
+  { key: "timeMenu", icon: "⏰", title: "वेळेनुसार मेनू (Gold / Diamond)", desc: "सकाळ, दुपार आणि रात्रीच्या वेळेनुसार वेगवेगळे पदार्थ दाखवा", plans: ["gold", "diamond"] },
+  { key: "couponsEnabled", icon: "🎟️", title: "डिस्काउंट कूपन कोड (Gold / Diamond)", desc: "ग्राहकांना कूपन कोड वापरून बिलात सूट मिळेल", plans: ["gold", "diamond"] },
+  { key: "thermalPrint", icon: "🖨️", title: "थर्मल बिल प्रिंटर (Diamond)", desc: "58mm Bluetooth थर्मल प्रिंटरवर पावती प्रिंट करा", plans: ["diamond"] },
 ];
 
 export default function HotelDashboardPage() {
   const [pin, setPin] = useState("");
   const [hotel, setHotel] = useState<any>(null);
+  const [linkedHotels, setLinkedHotels] = useState<{ id: string; name: string; pin: string }[]>([]);
+  const [showSwitcher, setShowSwitcher] = useState(false);
+  const [linkPin, setLinkPin] = useState("");
+
   const [tab, setTab] = useState<TabKey>("live");
   const [orders, setOrders] = useState<any[]>([]);
   const [tables, setTables] = useState<any[]>([]);
@@ -29,18 +37,37 @@ export default function HotelDashboardPage() {
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
 
+  // Menu form
   const [editId, setEditId] = useState<string | null>(null);
   const [dNameMr, setDNameMr] = useState("");
   const [dNameEn, setDNameEn] = useState("");
   const [dFull, setDFull] = useState("");
   const [dHalf, setDHalf] = useState("");
   const [dCat, setDCat] = useState<"veg" | "nonveg" | "cold">("veg");
+  const [dSlot, setDSlot] = useState<"all" | "morning" | "afternoon" | "night">("all");
   const [dSpecial, setDSpecial] = useState(false);
   const [dImg, setDImg] = useState("");
 
+  // Combo form
+  const [cName, setCName] = useState("");
+  const [cItems, setCItems] = useState("");
+  const [cPrice, setCPrice] = useState("");
+
+  // Coupon form
+  const [cpCode, setCpCode] = useState("");
+  const [cpPct, setCpPct] = useState("");
+
+  // Time slots
+  const [slotMorningStart, setSlotMorningStart] = useState("07:00");
+  const [slotMorningEnd, setSlotMorningEnd] = useState("11:30");
+  const [slotNoonStart, setSlotNoonStart] = useState("11:30");
+  const [slotNoonEnd, setSlotNoonEnd] = useState("16:30");
+  const [slotNightStart, setSlotNightStart] = useState("18:00");
+  const [slotNightEnd, setSlotNightEnd] = useState("23:30");
+
+  // Table & Settings
   const [newTable, setNewTable] = useState("");
   const [tableQrs, setTableQrs] = useState<Record<string, string>>({});
-
   const [wifiPass, setWifiPass] = useState("");
   const [upiId, setUpiId] = useState("");
   const [reviewUrl, setReviewUrl] = useState("");
@@ -53,11 +80,14 @@ export default function HotelDashboardPage() {
     setTimeout(() => setToast(""), 2500);
   }
 
-  async function loginWithPin() {
-    setErr("");
-    const { data } = await supabase.from("hotels").select("*").eq("pin", pin.trim()).maybeSingle();
-    if (!data) return setErr("चुकीचा PIN! कृपया तपासा.");
-    if (!data.active_by_admin) return setErr("तुमचे खाते तात्पुरते बंद आहे. कृपया TablePe सपोर्टशी संपर्क साधा.");
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("tablepe_linked_hotels");
+      if (saved) setLinkedHotels(JSON.parse(saved));
+    } catch {}
+  }, []);
+
+  function syncHotelFields(data: any) {
     setHotel(data);
     setWifiPass(data.wifi_pass || "");
     setUpiId(data.upi_id || "");
@@ -65,6 +95,42 @@ export default function HotelDashboardPage() {
     setPromoEnabled(Boolean(data.promo_ad?.enabled));
     setPromoText(data.promo_ad?.text || "");
     setSheetUrl(data.settings?.sheetWebhookUrl || "");
+    const ts = data.settings?.timeSlots;
+    if (ts) {
+      setSlotMorningStart(ts.morning?.start || "07:00");
+      setSlotMorningEnd(ts.morning?.end || "11:30");
+      setSlotNoonStart(ts.afternoon?.start || "11:30");
+      setSlotNoonEnd(ts.afternoon?.end || "16:30");
+      setSlotNightStart(ts.night?.start || "18:00");
+      setSlotNightEnd(ts.night?.end || "23:30");
+    }
+    setLinkedHotels((prev) => {
+      const exists = prev.some((x) => x.id === data.id);
+      const next = exists ? prev.map((x) => (x.id === data.id ? { id: data.id, name: data.name, pin: data.pin } : x)) : [...prev, { id: data.id, name: data.name, pin: data.pin }];
+      try {
+        localStorage.setItem("tablepe_linked_hotels", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }
+
+  async function loginWithPin(customPin?: string) {
+    setErr("");
+    const targetPin = (customPin || pin).trim();
+    const { data } = await supabase.from("hotels").select("*").eq("pin", targetPin).maybeSingle();
+    if (!data) return setErr("चुकीचा PIN! कृपया तपासा.");
+    if (!data.active_by_admin) return setErr("तुमचे खाते तात्पुरते बंद आहे. कृपया TablePe सपोर्टशी संपर्क साधा.");
+    syncHotelFields(data);
+  }
+
+  async function linkAnotherHotel() {
+    if (!linkPin.trim()) return;
+    const { data } = await supabase.from("hotels").select("*").eq("pin", linkPin.trim()).maybeSingle();
+    if (!data) return showToast("चुकीचा PIN! हॉटेल सापडले नाही ❌");
+    setLinkPin("");
+    setShowSwitcher(false);
+    syncHotelFields(data);
+    showToast(`${data.name} जोडले व उघडले ✅`);
   }
 
   async function refreshAll(hId: string) {
@@ -91,7 +157,7 @@ export default function HotelDashboardPage() {
       .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `hotel_id=eq.${hotel.id}` }, () => refreshAll(hotel.id))
       .on("postgres_changes", { event: "*", schema: "public", table: "hotel_tables", filter: `hotel_id=eq.${hotel.id}` }, () => refreshAll(hotel.id))
       .on("postgres_changes", { event: "*", schema: "public", table: "service_requests", filter: `hotel_id=eq.${hotel.id}` }, () => refreshAll(hotel.id))
-      .on("postgres_changes", { event: "*", schema: "public", table: "hotels", filter: `id=eq.${hotel.id}` }, (p) => setHotel(p.new))
+      .on("postgres_changes", { event: "*", schema: "public", table: "hotels", filter: `id=eq.${hotel.id}` }, (p) => { if (p.new && (p.new as any).id) setHotel(p.new); })
       .subscribe();
 
     return () => {
@@ -151,13 +217,19 @@ export default function HotelDashboardPage() {
     return byDate;
   }, [orders]);
 
-  async function toggleOptionalFeature(key: string) {
+  async function updateHotelSettings(partial: Record<string, any>, msg?: string) {
     if (!hotel) return;
-    const current = hotel.settings?.[key] !== undefined ? Boolean(hotel.settings[key]) : key === "waterService" || key === "serviceBtns" || key === "cookingNote" || key === "upiLink" || key === "wifi";
-    const nextSettings = { ...(hotel.settings || {}), [key]: !current };
+    const nextSettings = { ...(hotel.settings || {}), ...partial };
     setHotel({ ...hotel, settings: nextSettings });
     await supabase.from("hotels").update({ settings: nextSettings }).eq("id", hotel.id);
-    showToast(!current ? "फीचर ON केले ✅" : "फीचर OFF केले 🔴");
+    if (msg) showToast(msg);
+  }
+
+  async function toggleOptionalFeature(key: string) {
+    if (!hotel) return;
+    const defaultOn = ["waterService", "serviceBtns", "cookingNote", "upiLink", "wifi"].includes(key);
+    const current = hotel.settings?.[key] !== undefined ? Boolean(hotel.settings[key]) : defaultOn;
+    await updateHotelSettings({ [key]: !current }, !current ? "फीचर ON केले ✅" : "फीचर OFF केले 🔴");
   }
 
   async function togglePromoFeature() {
@@ -207,12 +279,18 @@ export default function HotelDashboardPage() {
       is_special: dSpecial,
       image_url: dImg || "/logo.jpg",
     };
+    let savedId = editId;
     if (editId) {
       await supabase.from("menu_items").update(payload).eq("id", editId);
       showToast("पदार्थ अपडेट झाला ✅");
     } else {
-      await supabase.from("menu_items").insert(payload);
+      const { data } = await supabase.from("menu_items").insert(payload).select().single();
+      savedId = data?.id || null;
       showToast("नवीन पदार्थ जोडला ✅");
+    }
+    if (savedId) {
+      const nextSlots = { ...(hotel.settings?.dishSlots || {}), [savedId]: dSlot };
+      await updateHotelSettings({ dishSlots: nextSlots });
     }
     setEditId(null);
     setDNameMr("");
@@ -220,8 +298,28 @@ export default function HotelDashboardPage() {
     setDFull("");
     setDHalf("");
     setDSpecial(false);
+    setDSlot("all");
     setDImg("");
     refreshAll(hotel.id);
+  }
+
+  function printThermalReceipt(o: any) {
+    const w = window.open("", "_blank", "width=320,height=600");
+    if (!w) return;
+    const rows = (o.items || []).map((i: any) => `<tr><td>${i.name} x${i.qty}</td><td style="text-align:right">₹${Number(i.price) * Number(i.qty)}</td></tr>`).join("");
+    w.document.write(`
+      <html><body style="font-family:monospace;width:58mm;margin:0 auto;padding:8px;font-size:12px;">
+        <h3 style="text-align:center;margin:0;">${hotel.name}</h3>
+        <p style="text-align:center;margin:2px 0;">${o.table_name} | ${new Date(o.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+        <hr style="border-top:1px dashed #000;" />
+        <table style="width:100%;font-size:12px;">${rows}</table>
+        <hr style="border-top:1px dashed #000;" />
+        <h4 style="display:flex;justify-content:space-between;margin:4px 0;"><span>TOTAL</span><span>₹${o.total}</span></h4>
+        <p style="text-align:center;font-size:10px;">धन्यवाद! • TablePe</p>
+        <script>window.print();</script>
+      </body></html>
+    `);
+    w.document.close();
   }
 
   async function addTable() {
@@ -234,7 +332,15 @@ export default function HotelDashboardPage() {
 
   async function saveSettings() {
     const nextPromo = { ...(hotel.promo_ad || { type: "text", url: "" }), enabled: promoEnabled, text: promoText };
-    const nextSettings = { ...(hotel.settings || {}), sheetWebhookUrl: sheetUrl.trim() };
+    const nextSettings = {
+      ...(hotel.settings || {}),
+      sheetWebhookUrl: sheetUrl.trim(),
+      timeSlots: {
+        morning: { start: slotMorningStart, end: slotMorningEnd },
+        afternoon: { start: slotNoonStart, end: slotNoonEnd },
+        night: { start: slotNightStart, end: slotNightEnd },
+      },
+    };
     const { data } = await supabase
       .from("hotels")
       .update({ wifi_pass: wifiPass, upi_id: upiId, google_review_url: reviewUrl, promo_ad: nextPromo, settings: nextSettings })
@@ -271,7 +377,7 @@ export default function HotelDashboardPage() {
           <p className="text-xs text-gray-600">तुमचा ४ किंवा ६ अंकी युनिक PIN टाका</p>
           <input type="password" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value)} placeholder="••••" className="w-full text-center tracking-[0.5em] text-2xl font-bold border-2 rounded-xl py-2.5 text-gray-900 bg-white" />
           {err && <p className="text-xs text-red-600 font-bold">{err}</p>}
-          <button onClick={loginWithPin} className="w-full bg-emerald-700 text-white font-bold py-3 rounded-xl">अनलॉक करा</button>
+          <button onClick={() => loginWithPin()} className="w-full bg-emerald-700 text-white font-bold py-3 rounded-xl">अनलॉक करा</button>
         </div>
       </div>
     );
@@ -279,7 +385,10 @@ export default function HotelDashboardPage() {
 
   const planMeta = PLAN_LIMITS[hotel.plan as keyof typeof PLAN_LIMITS] || PLAN_LIMITS.silver;
   const isDiamond = hotel.plan === "diamond";
+  const isGoldOrDiamond = hotel.plan === "gold" || hotel.plan === "diamond";
   const sortedDates = Object.keys(monthHistory).sort((a, b) => b.localeCompare(a));
+  const combos: any[] = hotel.settings?.combos || [];
+  const coupons: any[] = hotel.settings?.coupons || [];
 
   return (
     <div className="max-w-5xl mx-auto p-3 sm:p-5 space-y-4 pb-20">
@@ -289,11 +398,48 @@ export default function HotelDashboardPage() {
         </div>
       )}
 
+      {/* Instagram-style Multi-Hotel Switcher Modal (Diamond) */}
+      {showSwitcher && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-5 max-w-sm w-full space-y-3 text-gray-900 shadow-2xl">
+            <div className="flex justify-between items-center">
+              <h2 className="font-extrabold text-base">🏨 तुमची हॉटेल्स (स्विच करा)</h2>
+              <button onClick={() => setShowSwitcher(false)} className="text-gray-500 font-bold text-sm">✕</button>
+            </div>
+            <div className="space-y-2">
+              {linkedHotels.map((lh) => (
+                <button
+                  key={lh.id}
+                  onClick={() => {
+                    setShowSwitcher(false);
+                    loginWithPin(lh.pin);
+                  }}
+                  className={`w-full p-3 rounded-xl border text-left flex items-center justify-between ${lh.id === hotel.id ? "bg-emerald-50 border-emerald-500 font-extrabold" : "bg-gray-50 font-bold"}`}
+                >
+                  <span className="text-sm">{lh.name}</span>
+                  <span className="text-xs text-emerald-700">{lh.id === hotel.id ? "✅ चालू" : "स्विच करा →"}</span>
+                </button>
+              ))}
+            </div>
+            <div className="border-t pt-3 space-y-2">
+              <p className="text-xs font-bold text-gray-600">+ दुसरे हॉटेल जोडा (PIN टाका)</p>
+              <div className="flex gap-2">
+                <input value={linkPin} onChange={(e) => setLinkPin(e.target.value)} placeholder="दुसऱ्या हॉटेलचा PIN" className="flex-1 border rounded-xl px-3 py-2 text-xs bg-white text-gray-900" />
+                <button onClick={linkAnotherHotel} className="bg-emerald-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs">जोडा</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Header with Instagram-style switcher trigger */}
       <div className="bg-white rounded-2xl p-4 border shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <img src={hotel.logo_url || "/logo.jpg"} alt={hotel.name} className="w-11 h-11 rounded-xl object-cover border" />
           <div>
-            <h1 className="text-lg font-extrabold text-gray-900">{hotel.name}</h1>
+            <button onClick={() => isDiamond && setShowSwitcher(true)} className="text-lg font-extrabold text-gray-900 flex items-center gap-1">
+              {hotel.name} {isDiamond && <span className="text-xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full">▾ स्विच</span>}
+            </button>
             <p className="text-xs text-gray-500">Plan: {planMeta.label} • PIN: {hotel.pin}</p>
           </div>
         </div>
@@ -326,10 +472,10 @@ export default function HotelDashboardPage() {
         {([
           ["live", "📊 आजच्या ऑर्डर्स"],
           ["history", "📅 १ महिना इतिहास (Diamond)"],
-          ["menu", "🍽️ मेनू"],
+          ["menu", "🍽️ मेनू व कॉम्बो"],
           ["tables", "🪑 टेबल्स व QR"],
           ["features", "🎛️ Optional फीचर्स"],
-          ["settings", "⚙️ सेटिंग्ज व शीट"],
+          ["settings", "⚙️ सेटिंग्ज व कूपन"],
         ] as [TabKey, string][]).map(([k, lbl]) => (
           <button key={k} onClick={() => setTab(k)} className={`px-4 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap border ${tab === k ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-gray-800"}`}>
             {lbl}
@@ -360,14 +506,17 @@ export default function HotelDashboardPage() {
 
           {requests.length > 0 && (
             <div className="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 space-y-2">
-              <h2 className="font-extrabold text-sm text-amber-900">🔔 ग्राहकांच्या सर्व्हिस विनंत्या ({requests.length})</h2>
+              <h2 className="font-extrabold text-sm text-amber-900">🔔 ग्राहकांच्या सर्व्हिस विनंत्या व रेटिंग अलर्ट ({requests.length})</h2>
               <div className="grid sm:grid-cols-2 gap-2">
-                {requests.map((r) => (
-                  <div key={r.id} className="bg-white rounded-xl p-3 border flex items-center justify-between">
-                    <span className="text-xs font-bold text-gray-900">{r.table_name}: {r.request_type}</span>
-                    <button onClick={async () => { setRequests((prev) => prev.filter((x) => x.id !== r.id)); await supabase.from("service_requests").update({ resolved: true }).eq("id", r.id); showToast("विनंती पूर्ण केली ✅"); }} className="bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">पूर्ण ✅</button>
-                  </div>
-                ))}
+                {requests.map((r) => {
+                  const isLowRating = String(r.request_type || "").includes("तक्रार") || String(r.request_type || "").includes("1/5") || String(r.request_type || "").includes("2/5") || String(r.request_type || "").includes("3/5");
+                  return (
+                    <div key={r.id} className={`rounded-xl p-3 border flex items-center justify-between gap-2 ${isLowRating ? "bg-red-50 border-red-400" : "bg-white"}`}>
+                      <span className={`text-xs font-bold ${isLowRating ? "text-red-800" : "text-gray-900"}`}>{r.table_name}: {r.request_type}</span>
+                      <button onClick={async () => { setRequests((prev) => prev.filter((x) => x.id !== r.id)); await supabase.from("service_requests").update({ resolved: true }).eq("id", r.id); showToast("विनंती पूर्ण केली ✅"); }} className="bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg shrink-0">पूर्ण ✅</button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -400,16 +549,23 @@ export default function HotelDashboardPage() {
                     <span className="text-gray-500">{new Date(o.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                   </div>
                   <p className="text-gray-700">{(o.items || []).map((i: any) => `${i.name} × ${i.qty}`).join(", ")}</p>
-                  {o.whatsapp_number && (
-                    <a
-                      href={`https://wa.me/91${o.whatsapp_number.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(`${hotel.name} बिल: ₹${o.total}. धन्यवाद!`)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-block bg-emerald-600 text-white font-bold px-3 py-1 rounded-lg text-[11px]"
-                    >
-                      📲 WhatsApp बिल पाठवा ({o.whatsapp_number})
-                    </a>
-                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {o.whatsapp_number && (
+                      <a
+                        href={`https://wa.me/91${o.whatsapp_number.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(`${hotel.name} बिल: ₹${o.total}. धन्यवाद!`)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-block bg-emerald-600 text-white font-bold px-3 py-1 rounded-lg text-[11px]"
+                      >
+                        📲 WhatsApp बिल पाठवा ({o.whatsapp_number})
+                      </a>
+                    )}
+                    {isDiamond && hotel.settings?.thermalPrint && (
+                      <button onClick={() => printThermalReceipt(o)} className="bg-slate-900 text-white font-bold px-3 py-1 rounded-lg text-[11px]">
+                        🖨️ Thermal Print (58mm)
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -496,6 +652,14 @@ export default function HotelDashboardPage() {
                 <option value="nonveg">🔴 Non-Veg</option>
                 <option value="cold">🥤 थंडा (Cold Drinks)</option>
               </select>
+              {isGoldOrDiamond && (
+                <select value={dSlot} onChange={(e) => setDSlot(e.target.value as any)} className="border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white">
+                  <option value="all">⏰ पूर्ण दिवस (All Day)</option>
+                  <option value="morning">🌅 सकाळ (Breakfast)</option>
+                  <option value="afternoon">☀️ दुपार (Lunch)</option>
+                  <option value="night">🌙 रात्र (Dinner)</option>
+                </select>
+              )}
               <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0])} className="border rounded-xl px-3 py-1.5 text-xs text-gray-900 bg-white" />
             </div>
             <label className="flex items-center gap-2 text-xs font-bold text-gray-800">
@@ -507,6 +671,40 @@ export default function HotelDashboardPage() {
             </div>
           </div>
 
+          {/* Combo / Thali Pack Builder (Silver, Gold, Diamond) */}
+          <div className="bg-white rounded-2xl p-4 border space-y-3">
+            <h2 className="font-extrabold text-sm text-gray-900">🍱 कॉम्बो / थाळी ऑफर जोडा</h2>
+            <div className="grid sm:grid-cols-3 gap-2">
+              <input value={cName} onChange={(e) => setCName(e.target.value)} placeholder="उदा. स्पेशल चिकन थाळी" className="border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white" />
+              <input value={cItems} onChange={(e) => setCItems(e.target.value)} placeholder="पदार्थ (उदा. २ रोटी, रस्सा, भात)" className="border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white" />
+              <input type="number" value={cPrice} onChange={(e) => setCPrice(e.target.value)} placeholder="किंमत (₹)" className="border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white" />
+            </div>
+            <button
+              onClick={async () => {
+                if (!cName.trim() || !cPrice) return;
+                const nextCombos = [...combos, { id: Date.now().toString(), name: cName.trim(), items: cItems.trim(), price: Number(cPrice) }];
+                await updateHotelSettings({ combos: nextCombos }, "कॉम्बो पॅक जोडला ✅");
+                setCName(""); setCItems(""); setCPrice("");
+              }}
+              className="bg-amber-500 text-white font-bold px-4 py-2 rounded-xl text-xs"
+            >
+              + कॉम्बो जोडा
+            </button>
+            {combos.length > 0 && (
+              <div className="grid sm:grid-cols-2 gap-2 pt-1">
+                {combos.map((c: any) => (
+                  <div key={c.id} className="border rounded-xl p-2.5 flex items-center justify-between text-xs bg-amber-50">
+                    <div>
+                      <div className="font-extrabold text-gray-900">{c.name} — ₹{c.price}</div>
+                      <div className="text-gray-600">{c.items}</div>
+                    </div>
+                    <button onClick={() => updateHotelSettings({ combos: combos.filter((x: any) => x.id !== c.id) }, "कॉम्बो काढला ❌")} className="bg-red-100 text-red-700 font-bold px-2 py-1 rounded-lg">Delete</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="grid sm:grid-cols-2 gap-2.5">
             {menu.map((m) => (
               <div key={m.id} className="bg-white rounded-2xl p-3 border flex items-center gap-3">
@@ -514,9 +712,14 @@ export default function HotelDashboardPage() {
                 <div className="flex-1 min-w-0">
                   <h4 className="font-bold text-sm text-gray-900 truncate">{m.name_mr}</h4>
                   <p className="text-xs font-bold text-emerald-700">Full ₹{m.full_price} {m.half_price ? `| Half ₹${m.half_price}` : ""}</p>
-                  <div className="flex gap-1.5 mt-1.5">
-                    <button onClick={() => { setEditId(m.id); setDNameMr(m.name_mr); setDNameEn(m.name_en || ""); setDFull(String(m.full_price)); setDHalf(m.half_price ? String(m.half_price) : ""); setDCat(m.category); setDSpecial(m.is_special); setDImg(m.image_url || ""); }} className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded text-[11px] font-bold">Edit</button>
-                    <button onClick={() => supabase.from("menu_items").update({ out_of_stock: !m.out_of_stock }).eq("id", m.id).then(() => refreshAll(hotel.id))} className="bg-gray-100 text-gray-800 px-2 py-0.5 rounded text-[11px] font-bold">{m.out_of_stock ? "In Stock करा" : "Out of Stock"}</button>
+                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                    <button onClick={() => { setEditId(m.id); setDNameMr(m.name_mr); setDNameEn(m.name_en || ""); setDFull(String(m.full_price)); setDHalf(m.half_price ? String(m.half_price) : ""); setDCat(m.category); setDSpecial(m.is_special); setDSlot(hotel.settings?.dishSlots?.[m.id] || "all"); setDImg(m.image_url || ""); }} className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded text-[11px] font-bold">Edit</button>
+                    <button
+                      onClick={() => supabase.from("menu_items").update({ out_of_stock: !m.out_of_stock }).eq("id", m.id).then(() => refreshAll(hotel.id))}
+                      className={`px-2.5 py-0.5 rounded text-[11px] font-bold ${m.out_of_stock ? "bg-red-600 text-white" : "bg-emerald-100 text-emerald-800"}`}
+                    >
+                      {m.out_of_stock ? "❌ Out of Stock" : "✅ In Stock"}
+                    </button>
                     <button onClick={() => supabase.from("menu_items").delete().eq("id", m.id).then(() => refreshAll(hotel.id))} className="bg-red-100 text-red-700 px-2 py-0.5 rounded text-[11px] font-bold">Delete</button>
                   </div>
                 </div>
@@ -556,11 +759,9 @@ export default function HotelDashboardPage() {
           </div>
 
           <div className="space-y-3">
-            {OPTIONAL_FEATURES.map((f) => {
-              const isOn =
-                hotel.settings?.[f.key] !== undefined
-                  ? Boolean(hotel.settings[f.key])
-                  : f.key === "waterService" || f.key === "serviceBtns" || f.key === "cookingNote" || f.key === "upiLink" || f.key === "wifi";
+            {OPTIONAL_FEATURES.filter((f) => f.plans.includes(hotel.plan || "silver")).map((f) => {
+              const defaultOn = ["waterService", "serviceBtns", "cookingNote", "upiLink", "wifi"].includes(f.key);
+              const isOn = hotel.settings?.[f.key] !== undefined ? Boolean(hotel.settings[f.key]) : defaultOn;
 
               return (
                 <div key={f.key} className="border rounded-2xl p-3.5 flex items-center justify-between gap-3 bg-gray-50/70">
@@ -624,6 +825,70 @@ export default function HotelDashboardPage() {
 
       {tab === "settings" && (
         <div className="space-y-4">
+          {isGoldOrDiamond && (
+            <div className="bg-white rounded-2xl p-4 border space-y-3">
+              <h2 className="font-extrabold text-sm text-gray-900">⏰ वेळेनुसार मेनू टायमिंग सेट करा (Gold / Diamond)</h2>
+              <div className="grid sm:grid-cols-3 gap-3 text-xs">
+                <div className="border rounded-xl p-2.5 space-y-1 bg-gray-50">
+                  <div className="font-bold">🌅 सकाळ (Breakfast)</div>
+                  <div className="flex gap-1 items-center">
+                    <input type="time" value={slotMorningStart} onChange={(e) => setSlotMorningStart(e.target.value)} className="border rounded px-1.5 py-1 bg-white text-gray-900" />
+                    <span>ते</span>
+                    <input type="time" value={slotMorningEnd} onChange={(e) => setSlotMorningEnd(e.target.value)} className="border rounded px-1.5 py-1 bg-white text-gray-900" />
+                  </div>
+                </div>
+                <div className="border rounded-xl p-2.5 space-y-1 bg-gray-50">
+                  <div className="font-bold">☀️ दुपार (Lunch)</div>
+                  <div className="flex gap-1 items-center">
+                    <input type="time" value={slotNoonStart} onChange={(e) => setSlotNoonStart(e.target.value)} className="border rounded px-1.5 py-1 bg-white text-gray-900" />
+                    <span>ते</span>
+                    <input type="time" value={slotNoonEnd} onChange={(e) => setSlotNoonEnd(e.target.value)} className="border rounded px-1.5 py-1 bg-white text-gray-900" />
+                  </div>
+                </div>
+                <div className="border rounded-xl p-2.5 space-y-1 bg-gray-50">
+                  <div className="font-bold">🌙 रात्र (Dinner)</div>
+                  <div className="flex gap-1 items-center">
+                    <input type="time" value={slotNightStart} onChange={(e) => setSlotNightStart(e.target.value)} className="border rounded px-1.5 py-1 bg-white text-gray-900" />
+                    <span>ते</span>
+                    <input type="time" value={slotNightEnd} onChange={(e) => setSlotNightEnd(e.target.value)} className="border rounded px-1.5 py-1 bg-white text-gray-900" />
+                  </div>
+                </div>
+              </div>
+              <button onClick={saveSettings} className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs">टायमिंग सेव्ह करा ✅</button>
+            </div>
+          )}
+
+          {isGoldOrDiamond && (
+            <div className="bg-white rounded-2xl p-4 border space-y-3">
+              <h2 className="font-extrabold text-sm text-gray-900">🎟️ डिस्काउंट कूपन कोड (Gold / Diamond)</h2>
+              <div className="flex flex-wrap gap-2">
+                <input value={cpCode} onChange={(e) => setCpCode(e.target.value.toUpperCase())} placeholder="कोड (उदा. SAVE10)" className="flex-1 border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white" />
+                <input type="number" value={cpPct} onChange={(e) => setCpPct(e.target.value)} placeholder="सूट % (उदा. 10)" className="w-28 border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white" />
+                <button
+                  onClick={async () => {
+                    if (!cpCode.trim() || !cpPct) return;
+                    const nextCoupons = [...coupons, { code: cpCode.trim().toUpperCase(), percent: Number(cpPct) }];
+                    await updateHotelSettings({ coupons: nextCoupons }, "कूपन कोड जोडला ✅");
+                    setCpCode(""); setCpPct("");
+                  }}
+                  className="bg-purple-700 text-white font-bold px-4 py-2 rounded-xl text-xs"
+                >
+                  + कूपन जोडा
+                </button>
+              </div>
+              {coupons.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {coupons.map((cp: any) => (
+                    <div key={cp.code} className="bg-purple-50 border border-purple-200 rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-2">
+                      <span>{cp.code} ({cp.percent}% OFF)</span>
+                      <button onClick={() => updateHotelSettings({ coupons: coupons.filter((x: any) => x.code !== cp.code) }, "कूपन काढला ❌")} className="text-red-600 font-black">✕</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="bg-white rounded-2xl p-4 border space-y-3">
             <h2 className="font-extrabold text-sm text-gray-900">⚙️ हॉटेल सेटिंग्ज व Google Sheet Sync</h2>
             <div className="grid sm:grid-cols-2 gap-3">

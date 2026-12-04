@@ -28,6 +28,13 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const [serviceMsg, setServiceMsg] = useState("");
   const [hydrated, setHydrated] = useState(false);
 
+  // Coupon & Rating states
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; percent: number } | null>(null);
+  const [ratingStars, setRatingStars] = useState(0);
+  const [ratingComment, setRatingComment] = useState("");
+  const [ratingSent, setRatingSent] = useState(false);
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(storageKey);
@@ -99,6 +106,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           .eq("hotel_id", hotelId)
           .eq("table_name", tableName)
           .neq("pay_status", "paid")
+          .neq("status", "cancelled")
           .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle();
@@ -109,7 +117,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
 
     const ch = supabase
       .channel(`menu_${hotelId}_${tableName}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "hotels", filter: `id=eq.${hotelId}` }, (p) => setHotel(p.new))
+      .on("postgres_changes", { event: "*", schema: "public", table: "hotels", filter: `id=eq.${hotelId}` }, (p) => { if (p.new && (p.new as any).id) setHotel(p.new); })
       .on("postgres_changes", { event: "*", schema: "public", table: "menu_items", filter: `hotel_id=eq.${hotelId}` }, () => {
         supabase.from("menu_items").select("*").eq("hotel_id", hotelId).then(({ data }) => data && setMenu(data));
       })
@@ -130,7 +138,9 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     return () => clearTimeout(id);
   }, [onlineTimer]);
 
-  const orderTotal = Number(order?.total || 0);
+  const rawTotal = Number(order?.total || 0);
+  const discountAmt = appliedCoupon ? Math.round((rawTotal * appliedCoupon.percent) / 100) : 0;
+  const orderTotal = Math.max(0, rawTotal - discountAmt);
   const perPerson = Math.ceil(orderTotal / splitCount);
 
   useEffect(() => {
@@ -153,15 +163,34 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     );
   }
 
-  const t = I18N[lang];
+  const t = I18N[lang] || I18N.mr;
   const isDark = hotel.theme === "slate";
+  const isGoldOrDiamond = hotel.plan === "gold" || hotel.plan === "diamond";
   const showWaterService = hotel.settings?.waterService !== false;
   const showServiceBtns = hotel.settings?.serviceBtns !== false;
-  const dishTitle = (item: any) => (lang === "hi" && item.name_hi ? item.name_hi : lang === "en" && item.name_en ? item.name_en : item.name_mr);
+  const combos: any[] = hotel.settings?.comboOffer ? hotel.settings?.combos || [] : [];
+  const coupons: any[] = isGoldOrDiamond && hotel.settings?.couponsEnabled ? hotel.settings?.coupons || [] : [];
+  const dishTitle = (item: any) => (lang === "hi" && item.name_hi ? item.name_hi : lang === "en" && item.name_en ? item.name_en : item.name_mr || "");
+
+  // Time-based slot check (Gold / Diamond)
+  const nowHHMM = new Date().toTimeString().slice(0, 5);
+  function isDishVisibleNow(itemId: string) {
+    if (!isGoldOrDiamond || !hotel.settings?.timeMenu) return true;
+    const slot = hotel.settings?.dishSlots?.[itemId] || "all";
+    if (slot === "all") return true;
+    const ts = hotel.settings?.timeSlots?.[slot];
+    if (!ts?.start || !ts?.end) return true;
+    return nowHHMM >= ts.start && nowHHMM <= ts.end;
+  }
 
   const cartEntries = Object.entries(cart).filter(([, q]) => q > 0);
   const cartCount = cartEntries.reduce((s, [, q]) => s + q, 0);
   const cartTotal = cartEntries.reduce((s, [key, q]) => {
+    if (key.startsWith("combo_")) {
+      const cid = key.replace("combo_", "");
+      const c = combos.find((x) => x.id === cid);
+      return c ? s + Number(c.price) * q : s;
+    }
     const [id, size] = key.split("_");
     const m = menu.find((x) => x.id === id);
     if (!m) return s;
@@ -169,10 +198,23 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     return s + Number(price) * q;
   }, 0);
 
+  function decCart(key: string) {
+    const next = Math.max(0, (cart[key] || 0) - 1);
+    const updated = { ...cart, [key]: next };
+    if (next === 0) delete updated[key];
+    setCart(updated);
+  }
+
   async function placeOrder() {
     const items: any[] = order?.items ? [...order.items] : [];
     Object.entries(cart).forEach(([key, qty]) => {
       if (qty <= 0) return;
+      if (key.startsWith("combo_")) {
+        const cid = key.replace("combo_", "");
+        const c = combos.find((x) => x.id === cid);
+        if (c) items.push({ id: key, name: `🍱 ${c.name}`, price: c.price, qty });
+        return;
+      }
       const [id, size] = key.split("_");
       const m = menu.find((x) => x.id === id);
       if (!m) return;
@@ -195,6 +237,33 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     await supabase.from("hotel_tables").update({ status: "ordered" }).eq("hotel_id", hotelId).eq("table_name", tableName);
     setCart({});
     setGreenMsg(t.orderOk);
+  }
+
+  async function removeOrderItem(idx: number) {
+    if (!order) return;
+    const nextItems = (order.items || []).filter((_: any, i: number) => i !== idx);
+    if (nextItems.length === 0) {
+      await cancelEntireOrder();
+      return;
+    }
+    const subtotal = nextItems.reduce((s: number, i: any) => s + Number(i.price) * Number(i.qty), 0);
+    const gst = hotel.settings?.gst ? Math.round(subtotal * 0.05) : 0;
+    const total = subtotal + gst;
+    const { data } = await supabase.from("orders").update({ items: nextItems, subtotal, gst, total }).eq("id", order.id).select().single();
+    if (data) setOrder(data);
+    setServiceMsg("आयटम काढून टाकला ✅");
+    setTimeout(() => setServiceMsg(""), 2000);
+  }
+
+  async function cancelEntireOrder() {
+    if (!order) return;
+    setOnlineTimer(null);
+    await supabase.from("orders").update({ status: "cancelled" }).eq("id", order.id);
+    await supabase.from("hotel_tables").update({ status: "free" }).eq("hotel_id", hotelId).eq("table_name", tableName);
+    setOrder(null);
+    setAppliedCoupon(null);
+    setServiceMsg("ऑर्डर कॅन्सल केली ❌");
+    setTimeout(() => setServiceMsg(""), 2500);
   }
 
   async function addWater(w: any) {
@@ -222,16 +291,54 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     setTimeout(() => setServiceMsg(""), 2000);
   }
 
+  function applyCoupon() {
+    const match = coupons.find((c: any) => c.code.toUpperCase() === couponInput.trim().toUpperCase());
+    if (!match) {
+      setServiceMsg("चुकीचा कूपन कोड ❌");
+      setTimeout(() => setServiceMsg(""), 2000);
+      return;
+    }
+    setAppliedCoupon(match);
+    setCouponInput("");
+  }
+
+  async function submitRating() {
+    if (ratingStars <= 0) return;
+    const label = ratingStars <= 3 ? `🚨 तक्रार (${ratingStars}/5 स्टार) — ${ratingComment || "काही सूचना नाही"}` : `⭐ रेटिंग: ${ratingStars}/5 स्टार ${ratingComment ? `— ${ratingComment}` : ""}`;
+    await supabase.from("service_requests").insert({ hotel_id: hotelId, table_name: tableName, request_type: label });
+    setRatingSent(true);
+  }
+
   async function completePay(mode: "cash" | "online") {
     if (!order) return;
     setOnlineTimer(null);
-    const { data } = await supabase.from("orders").update({ pay_mode: mode, pay_status: "paid", split_count: splitCount, status: "completed" }).eq("id", order.id).select().single();
+    const finalTotal = orderTotal;
+    const { data } = await supabase.from("orders").update({ total: finalTotal, pay_mode: mode, pay_status: "paid", split_count: splitCount, status: "completed" }).eq("id", order.id).select().single();
     await supabase.from("hotel_tables").update({ status: "free" }).eq("hotel_id", hotelId).eq("table_name", tableName);
-    if (data) setOrder(data);
+    if (data) {
+      setOrder(data);
+      if (hotel.settings?.sheetWebhookUrl) {
+        try {
+          const now = new Date();
+          fetch(hotel.settings.sheetWebhookUrl, {
+            method: "POST",
+            mode: "no-cors",
+            body: JSON.stringify({
+              date: now.toLocaleDateString("en-CA"),
+              time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+              table: tableName,
+              items: (data.items || []).map((i: any) => `${i.name} x${i.qty}`).join(", "),
+              total: data.total,
+              pay_mode: mode,
+            }),
+          });
+        } catch {}
+      }
+    }
     setGreenMsg(t.payOk);
   }
 
-  const filtered = menu.filter((m) => (cat === "all" || m.category === cat) && dishTitle(m).toLowerCase().includes(search.toLowerCase()));
+  const filtered = menu.filter((m) => isDishVisibleNow(m.id) && (cat === "all" || m.category === cat) && (dishTitle(m) || "").toLowerCase().includes(search.toLowerCase()));
   const upiDeepLink = `upi://pay?pa=${encodeURIComponent(hotel.upi_id || "tablepe@upi")}&pn=${encodeURIComponent(hotel.name)}&am=${perPerson}&cu=INR`;
 
   return (
@@ -276,7 +383,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         </>
       )}
 
-      <div className="relative z-10 max-w-md mx-auto p-3 space-y-4 pb-36">
+      <div className="relative z-10 max-w-md mx-auto p-3 space-y-4 pb-44">
         {!langChosen && (
           <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl p-6 max-w-sm w-full text-center space-y-3 text-gray-900">
@@ -360,6 +467,32 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           </div>
         )}
 
+        {/* Combos & Thali Offers */}
+        {combos.length > 0 && (
+          <div className="bg-amber-50/95 border-2 border-amber-400 rounded-2xl p-3.5 space-y-2 text-gray-900 shadow-lg">
+            <h3 className="font-extrabold text-sm text-amber-950">🍱 आजचे खास कॉम्बो / थाळी</h3>
+            {combos.map((c: any) => {
+              const cKey = `combo_${c.id}`;
+              return (
+                <div key={c.id} className="bg-white rounded-xl p-3 border flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-extrabold text-sm">{c.name} — <span className="text-emerald-700">₹{c.price}</span></div>
+                    <div className="text-xs text-gray-600">{c.items}</div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button onClick={() => setCart({ ...cart, [cKey]: (cart[cKey] || 0) + 1 })} className="bg-amber-400 text-slate-950 font-extrabold px-3 py-2 rounded-xl text-xs">
+                      + Add ({cart[cKey] || 0})
+                    </button>
+                    {(cart[cKey] || 0) > 0 && (
+                      <button onClick={() => decCart(cKey)} className="bg-red-100 text-red-700 font-black px-2.5 py-2 rounded-xl text-xs">−</button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-3 border space-y-2.5 text-gray-900 shadow-lg">
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPh} className="w-full border rounded-xl px-3.5 py-2.5 text-sm bg-gray-50 text-gray-900" />
           <div className="flex gap-2 overflow-x-auto pb-0.5">
@@ -370,36 +503,50 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         </div>
 
         <div className="space-y-3">
-          {filtered.map((item) => (
-            <div key={item.id} className="bg-white/95 backdrop-blur-sm rounded-2xl p-3.5 border flex items-start gap-3 text-gray-900 shadow-lg">
-              <img src={item.image_url || "/logo.jpg"} alt={dishTitle(item)} className="w-20 h-20 rounded-xl object-cover shrink-0" />
-              <div className="flex-1 min-w-0 space-y-2">
-                <div className="flex items-center gap-1.5">
-                  <span>{item.category === "veg" ? "🟢" : item.category === "nonveg" ? "🔴" : "🥤"}</span>
-                  <h4 className="font-extrabold text-base truncate text-gray-900">{dishTitle(item)}</h4>
-                </div>
-                {item.is_special && <span className="inline-block bg-amber-100 text-amber-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">⭐ Chef&apos;s Special</span>}
-                <p className="text-sm font-extrabold text-emerald-700">Full ₹{item.full_price} {item.half_price ? `| Half ₹${item.half_price}` : ""}</p>
-                {!item.out_of_stock ? (
-                  <div className="flex flex-wrap gap-2">
-                    <button onClick={() => setCart({ ...cart, [`${item.id}_full`]: (cart[`${item.id}_full`] || 0) + 1 })} className="bg-emerald-50 border-2 border-emerald-400 px-3.5 py-2 rounded-xl text-xs font-extrabold text-emerald-950">
-                      + Full ({cart[`${item.id}_full`] || 0})
-                    </button>
-                    {item.half_price && (
-                      <button onClick={() => setCart({ ...cart, [`${item.id}_half`]: (cart[`${item.id}_half`] || 0) + 1 })} className="bg-amber-50 border-2 border-amber-400 px-3.5 py-2 rounded-xl text-xs font-extrabold text-amber-950">
-                        + Half ({cart[`${item.id}_half`] || 0})
-                      </button>
-                    )}
-                    <button onClick={() => setParcelItems({ ...parcelItems, [item.id]: !parcelItems[item.id] })} className={`px-3 py-2 rounded-xl text-xs font-extrabold border-2 ${parcelItems[item.id] ? "bg-amber-400 text-slate-950 border-amber-500" : "bg-gray-50 text-gray-800 border-gray-200"}`}>
-                      📦 Parcel
-                    </button>
+          {filtered.map((item) => {
+            const fKey = `${item.id}_full`;
+            const hKey = `${item.id}_half`;
+            return (
+              <div key={item.id} className="bg-white/95 backdrop-blur-sm rounded-2xl p-3.5 border flex items-start gap-3 text-gray-900 shadow-lg">
+                <img src={item.image_url || "/logo.jpg"} alt={dishTitle(item)} className="w-20 h-20 rounded-xl object-cover shrink-0" />
+                <div className="flex-1 min-w-0 space-y-2">
+                  <div className="flex items-center gap-1.5">
+                    <span>{item.category === "veg" ? "🟢" : item.category === "nonveg" ? "🔴" : "🥤"}</span>
+                    <h4 className="font-extrabold text-base truncate text-gray-900">{dishTitle(item)}</h4>
                   </div>
-                ) : (
-                  <span className="text-xs text-red-600 font-bold">{t.outOfStock}</span>
-                )}
+                  {item.is_special && <span className="inline-block bg-amber-100 text-amber-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">⭐ Chef&apos;s Special</span>}
+                  <p className="text-sm font-extrabold text-emerald-700">Full ₹{item.full_price} {item.half_price ? `| Half ₹${item.half_price}` : ""}</p>
+                  {!item.out_of_stock ? (
+                    <div className="flex flex-wrap gap-2 items-center">
+                      <div className="flex items-center gap-1">
+                        <button onClick={() => setCart({ ...cart, [fKey]: (cart[fKey] || 0) + 1 })} className="bg-emerald-50 border-2 border-emerald-400 px-3.5 py-2 rounded-xl text-xs font-extrabold text-emerald-950">
+                          + Full ({cart[fKey] || 0})
+                        </button>
+                        {(cart[fKey] || 0) > 0 && (
+                          <button onClick={() => decCart(fKey)} className="bg-red-100 border-2 border-red-300 px-2.5 py-2 rounded-xl text-xs font-black text-red-700">−</button>
+                        )}
+                      </div>
+                      {item.half_price && (
+                        <div className="flex items-center gap-1">
+                          <button onClick={() => setCart({ ...cart, [hKey]: (cart[hKey] || 0) + 1 })} className="bg-amber-50 border-2 border-amber-400 px-3.5 py-2 rounded-xl text-xs font-extrabold text-amber-950">
+                            + Half ({cart[hKey] || 0})
+                          </button>
+                          {(cart[hKey] || 0) > 0 && (
+                            <button onClick={() => decCart(hKey)} className="bg-red-100 border-2 border-red-300 px-2.5 py-2 rounded-xl text-xs font-black text-red-700">−</button>
+                          )}
+                        </div>
+                      )}
+                      <button onClick={() => setParcelItems({ ...parcelItems, [item.id]: !parcelItems[item.id] })} className={`px-3 py-2 rounded-xl text-xs font-extrabold border-2 ${parcelItems[item.id] ? "bg-amber-400 text-slate-950 border-amber-500" : "bg-gray-50 text-gray-800 border-gray-200"}`}>
+                        📦 Parcel
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="inline-block bg-red-100 text-red-700 px-3 py-1 rounded-lg text-xs font-extrabold">❌ {t.outOfStock}</span>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {order && order.pay_status !== "paid" && (
@@ -409,11 +556,12 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               <span className="bg-emerald-100 text-emerald-900 font-extrabold text-sm px-3.5 py-1.5 rounded-xl">एकूण: ₹{orderTotal}</span>
             </div>
 
-            <div className="bg-gray-50 border rounded-xl p-3 space-y-1.5 text-xs">
+            <div className="bg-gray-50 border rounded-xl p-3 space-y-2 text-xs">
               {(order.items || []).map((it: any, idx: number) => (
-                <div key={idx} className="flex justify-between font-bold text-gray-800">
-                  <span>{it.name} × {it.qty}</span>
+                <div key={idx} className="flex items-center justify-between gap-2 font-bold text-gray-800">
+                  <span className="flex-1">{it.name} × {it.qty}</span>
                   <span>₹{Number(it.price) * Number(it.qty)}</span>
+                  <button onClick={() => removeOrderItem(idx)} className="bg-red-100 text-red-700 px-2 py-1 rounded-lg font-extrabold text-[11px]">✕</button>
                 </div>
               ))}
               {order.gst > 0 && (
@@ -422,7 +570,20 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                   <span>₹{order.gst}</span>
                 </div>
               )}
+              {appliedCoupon && (
+                <div className="flex justify-between text-emerald-700 font-extrabold border-t pt-1">
+                  <span>🎟️ कूपन ({appliedCoupon.code} - {appliedCoupon.percent}%)</span>
+                  <span>− ₹{discountAmt}</span>
+                </div>
+              )}
             </div>
+
+            {coupons.length > 0 && !appliedCoupon && (
+              <div className="flex gap-2">
+                <input value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} placeholder="🎟️ कूपन कोड टाका (उदा. SAVE10)" className="flex-1 border rounded-xl px-3 py-2 text-xs bg-white text-gray-900" />
+                <button onClick={applyCoupon} className="bg-purple-700 text-white font-bold px-4 py-2 rounded-xl text-xs">लागू करा</button>
+              </div>
+            )}
 
             <div className="bg-gray-50 border rounded-xl p-3">
               <p className="text-xs font-extrabold mb-2 text-gray-900">{t.splitQ}</p>
@@ -451,6 +612,10 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               <button onClick={() => completePay("cash")} className="bg-amber-500 text-white font-extrabold py-3.5 rounded-2xl text-sm">💵 Cash (रोख)</button>
               <button onClick={() => setOnlineTimer(60)} className="bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-sm">📱 Online (UPI / QR)</button>
             </div>
+
+            <button onClick={cancelEntireOrder} className="w-full bg-red-50 border-2 border-red-300 text-red-700 font-extrabold py-2.5 rounded-xl text-xs">
+              ❌ संपूर्ण ऑर्डर कॅन्सल करा
+            </button>
 
             {onlineTimer !== null && (
               <div className="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 text-center space-y-3">
@@ -497,6 +662,27 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               <button onClick={() => supabase.from("orders").update({ whatsapp_number: waNumber }).eq("id", order.id)} className="bg-emerald-700 text-white font-extrabold px-5 py-2.5 rounded-xl text-sm">पाठवा</button>
             </div>
             <button onClick={() => window.print()} className="w-full bg-slate-900 text-white font-extrabold py-3.5 rounded-2xl text-sm">📄 Bill PDF</button>
+
+            {/* Customer Rating & Complaint Box (Silver, Gold, Diamond) */}
+            {!ratingSent ? (
+              <div className="bg-gray-50 border rounded-xl p-3 space-y-2 text-left">
+                <p className="text-xs font-extrabold text-gray-900">⭐ जेवण व सेवा कशी वाटली?</p>
+                <div className="flex gap-2 justify-center">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <button key={s} onClick={() => setRatingStars(s)} className={`text-2xl ${ratingStars >= s ? "opacity-100" : "opacity-30"}`}>⭐</button>
+                  ))}
+                </div>
+                {ratingStars > 0 && (
+                  <>
+                    <input value={ratingComment} onChange={(e) => setRatingComment(e.target.value)} placeholder="काही सूचना किंवा तक्रार असल्यास लिहा..." className="w-full border rounded-xl px-3 py-2 text-xs bg-white text-gray-900" />
+                    <button onClick={submitRating} className="w-full bg-emerald-700 text-white font-bold py-2 rounded-xl text-xs">रेटिंग पाठवा</button>
+                  </>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs font-extrabold text-emerald-700">🙏 तुमच्या अभिप्रायाबद्दल धन्यवाद!</p>
+            )}
+
             {hotel.settings?.review && hotel.google_review_url && (
               <a href={hotel.google_review_url} target="_blank" rel="noreferrer" className="block w-full bg-amber-400 text-slate-950 font-extrabold py-3.5 rounded-2xl text-sm">
                 ⭐ Google वर Review द्या
@@ -509,7 +695,10 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           <div className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md bg-emerald-900 text-white rounded-2xl p-3.5 shadow-2xl border border-emerald-700 space-y-2 z-40">
             <div className="flex items-center justify-between px-1">
               <span className="text-sm font-extrabold text-amber-300">🛒 {cartCount} आयटम निवडले</span>
-              <span className="text-xl font-black text-white">एकूण: ₹{cartTotal}</span>
+              <div className="flex items-center gap-2">
+                <span className="text-xl font-black text-white">एकूण: ₹{cartTotal}</span>
+                <button onClick={() => setCart({})} className="bg-red-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">🗑️ Clear</button>
+              </div>
             </div>
             {hotel.settings?.cookingNote !== false && (
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="📝 कुकिंग नोट (उदा. कमी तिखट)..." className="w-full bg-emerald-950 text-white text-sm px-3 py-2 rounded-xl placeholder:text-white/60" />
