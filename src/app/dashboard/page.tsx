@@ -44,6 +44,7 @@ export default function HotelDashboardPage() {
   const [darkMode, setDarkMode] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [guideTab, setGuideTab] = useState<"admin" | "menu">("admin");
+  const [waLoading, setWaLoading] = useState(false);
 
   // Menu form
   const [editId, setEditId] = useState<string | null>(null);
@@ -500,6 +501,14 @@ export default function HotelDashboardPage() {
         </div>
       )}
 
+      {waLoading && (
+        <div className="fixed inset-0 z-50 bg-emerald-950/95 text-white flex flex-col items-center justify-center p-6 text-center space-y-3">
+          <div className="w-12 h-12 border-4 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+          <p className="text-lg font-extrabold">📲 WhatsApp उघडत आहे...</p>
+          <p className="text-xs text-emerald-200">कृपया १ सेकंद थांबा</p>
+        </div>
+      )}
+
       {/* AI Help Guide Modal (Admin + Menu Tabs) */}
       {showGuide && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-3 sm:p-4">
@@ -711,14 +720,16 @@ export default function HotelDashboardPage() {
           <div className={`rounded-2xl p-4 border space-y-2.5 ${cardCls}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-extrabold">📊 पेमेंट प्रमाण: 💵 Cash {cashPct}% | 📱 Online {onlinePct}%</span>
-              <a
-                href={`https://wa.me/?text=${waSummaryText}`}
-                target="_blank"
-                rel="noreferrer"
+              <button
+                onClick={() => {
+                  setWaLoading(true);
+                  window.location.href = `whatsapp://send?text=${waSummaryText}`;
+                  setTimeout(() => setWaLoading(false), 1800);
+                }}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold px-4 py-2 rounded-xl shadow"
               >
                 📲 आजचा हिशोब WhatsApp वर पाठवा
-              </a>
+              </button>
             </div>
             <div className="w-full h-3 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden flex">
               <div className="h-full bg-emerald-500 transition-all duration-500" style={{ width: `${cashPct}%` }} />
