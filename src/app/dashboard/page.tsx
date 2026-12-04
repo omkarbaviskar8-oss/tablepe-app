@@ -609,26 +609,31 @@ export default function HotelDashboardPage() {
 
       {/* #1 Premium Dark Neon Header + #3 Dark Toggle + #15 VIP Badge & Limit Bar */}
       <div className="bg-gradient-to-br from-slate-900 via-purple-950 to-indigo-950 text-white rounded-3xl p-4 sm:p-5 border border-purple-500/30 shadow-xl space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <img src={hotel.logo_url || "/logo.jpg"} alt={hotel.name} className="w-12 h-12 rounded-2xl object-cover border-2 border-white/25 shadow" />
+            <img src={hotel.logo_url || "/logo.jpg"} alt={hotel.name} className="w-14 h-14 rounded-2xl object-cover border-2 border-white/25 shadow" />
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <button onClick={() => isDiamond && setShowSwitcher(true)} className="text-lg font-extrabold text-white flex items-center gap-1.5">
-                  {hotel.name} {isDiamond && <span className="text-[11px] bg-white/15 text-purple-200 px-2 py-0.5 rounded-full border border-white/20">▾ स्विच</span>}
+                <button onClick={() => isDiamond && setShowSwitcher(true)} className="text-xl font-black text-white flex items-center gap-1.5">
+                  {hotel.name} {isDiamond && <span className="text-xs bg-white/15 text-purple-200 px-2.5 py-0.5 rounded-full border border-white/20">▾ स्विच</span>}
                 </button>
-                <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full shadow ${planBadgeCls}`}>
+                <span className={`text-xs font-black uppercase px-2.5 py-0.5 rounded-full shadow ${planBadgeCls}`}>
                   {hotel.plan === "diamond" ? "💎" : hotel.plan === "gold" ? "🥇" : "🥈"} {planMeta.label}
                 </span>
               </div>
-              <p className="text-xs text-purple-200/80 mt-0.5">PIN: {hotel.pin} • TablePe Admin</p>
+              <p className="text-sm text-purple-200/85 mt-0.5">PIN: {hotel.pin} • TablePe Admin</p>
             </div>
           </div>
+          <button
+            onClick={() => setShowGuide(true)}
+            className="shrink-0 px-4 py-2.5 rounded-2xl text-sm font-black bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-lg border-2 border-white/30"
+          >
+            🤖 AI मदत
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={() => setShowGuide(true)} className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow">
-              🤖 AI मदत
-            </button>
-            <button onClick={toggleDarkMode} className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15">
+            <button onClick={toggleDarkMode} className="px-3.5 py-2 rounded-xl text-sm font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15">
               {darkMode ? "☀️ Light" : "🌙 Dark"}
             </button>
             <button
@@ -637,7 +642,7 @@ export default function HotelDashboardPage() {
                 setHotel({ ...hotel, is_open: next });
                 await supabase.from("hotels").update({ is_open: next }).eq("id", hotel.id);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold ${hotel.is_open ? "bg-emerald-500/25 text-emerald-200 border border-emerald-400/40" : "bg-red-500/25 text-red-200 border border-red-400/40"}`}
+              className={`px-3.5 py-2 rounded-xl text-sm font-bold ${hotel.is_open ? "bg-emerald-500/25 text-emerald-200 border border-emerald-400/40" : "bg-red-500/25 text-red-200 border border-red-400/40"}`}
             >
               {hotel.is_open ? "🟢 हॉटेल चालू" : "🔴 हॉटेल बंद"}
             </button>
@@ -647,15 +652,15 @@ export default function HotelDashboardPage() {
                 setHotel({ ...hotel, ringtone_on: next });
                 await supabase.from("hotels").update({ ringtone_on: next }).eq("id", hotel.id);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold ${hotel.ringtone_on ? "bg-amber-400/25 text-amber-200 border border-amber-400/40" : "bg-white/10 text-gray-300"}`}
+              className={`px-3.5 py-2 rounded-xl text-sm font-bold ${hotel.ringtone_on ? "bg-amber-400/25 text-amber-200 border border-amber-400/40" : "bg-white/10 text-gray-300"}`}
             >
               {hotel.ringtone_on ? "🔔 अलर्ट ON" : "🔕 अलर्ट OFF"}
             </button>
-            <button onClick={() => setHotel(null)} className="bg-red-500/20 text-red-200 border border-red-400/30 font-bold px-3 py-1.5 rounded-xl text-xs">लॉक</button>
+            <button onClick={() => setHotel(null)} className="bg-red-500/20 text-red-200 border border-red-400/30 font-bold px-3.5 py-2 rounded-xl text-sm">लॉक</button>
           </div>
         </div>
         <div className="bg-black/25 rounded-2xl px-3.5 py-2 border border-white/10 space-y-1.5">
-          <div className="flex justify-between text-[11px] font-bold text-purple-100">
+          <div className="flex justify-between text-xs font-bold text-purple-100">
             <span>🪑 सक्रिय टेबल्स: {activeTablesCount} / {tables.length}</span>
             <span>{tablePct}% Occupied</span>
           </div>
@@ -674,7 +679,7 @@ export default function HotelDashboardPage() {
           ["features", "🎛️ Optional फीचर्स"],
           ["settings", "⚙️ सेटिंग्ज व कूपन"],
         ] as [TabKey, string][]).map(([k, lbl]) => (
-          <button key={k} onClick={() => setTab(k)} className={`px-4 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap border ${tab === k ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-500 shadow" : darkMode ? "bg-slate-900 text-slate-200 border-slate-800" : "bg-white text-gray-800 border-gray-200"}`}>
+          <button key={k} onClick={() => setTab(k)} className={`px-4 py-2.5 rounded-xl text-sm font-extrabold whitespace-nowrap border ${tab === k ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-500 shadow" : darkMode ? "bg-slate-900 text-slate-200 border-slate-800" : "bg-white text-gray-800 border-gray-200"}`}>
             {lbl}
           </button>
         ))}
@@ -685,19 +690,19 @@ export default function HotelDashboardPage() {
           {/* #2 Colorful Gradient KPI Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="bg-gradient-to-br from-emerald-500 to-teal-700 text-white rounded-2xl p-4 shadow-md">
-              <p className="text-xs text-emerald-100 font-bold">💰 आजची एकूण कमाई</p>
-              <p className="text-2xl font-black mt-1">₹{totalRev}</p>
+              <p className="text-sm text-emerald-100 font-extrabold">💰 आजची एकूण कमाई</p>
+              <p className="text-3xl font-black mt-1">₹{totalRev}</p>
             </div>
             <div className="bg-gradient-to-br from-sky-500 to-indigo-700 text-white rounded-2xl p-4 shadow-md">
-              <p className="text-xs text-sky-100 font-bold">💵 Cash / 📱 Online</p>
-              <p className="text-sm font-black mt-2">₹{cashTotal} | ₹{onlineTotal}</p>
+              <p className="text-sm text-sky-100 font-extrabold">💵 Cash / 📱 Online</p>
+              <p className="text-lg font-black mt-1.5">₹{cashTotal} | ₹{onlineTotal}</p>
             </div>
             <div className="bg-gradient-to-br from-amber-500 to-orange-600 text-white rounded-2xl p-4 shadow-md">
-              <p className="text-xs text-amber-100 font-bold">🏆 आजचा Best-Seller</p>
-              <p className="text-sm font-black mt-2 truncate">{bestSeller}</p>
+              <p className="text-sm text-amber-100 font-extrabold">🏆 आजचा Best-Seller</p>
+              <p className="text-base font-black mt-1.5 truncate">{bestSeller}</p>
             </div>
             <div className="bg-gradient-to-br from-purple-600 to-fuchsia-700 text-white rounded-2xl p-4 shadow-md">
-              <p className="text-xs text-purple-100 font-bold">📱 किचन डिव्हाइस</p>
+              <p className="text-sm text-purple-100 font-extrabold">📱 किचन डिव्हाइस</p>
               <p className="text-2xl font-black mt-1">{devices.length}</p>
             </div>
           </div>
@@ -705,12 +710,12 @@ export default function HotelDashboardPage() {
           {/* #7 Cash vs Online Split Progress Bar + #14 1-Click WhatsApp Summary */}
           <div className={`rounded-2xl p-4 border space-y-2.5 ${cardCls}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-extrabold">📊 पेमेंट प्रमाण: 💵 Cash {cashPct}% | 📱 Online {onlinePct}%</span>
+              <span className="text-sm font-extrabold">📊 पेमेंट प्रमाण: 💵 Cash {cashPct}% | 📱 Online {onlinePct}%</span>
               <a
                 href={`https://wa.me/?text=${waSummaryText}`}
                 target="_blank"
                 rel="noreferrer"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold px-3.5 py-1.5 rounded-xl shadow"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold px-4 py-2 rounded-xl shadow"
               >
                 📲 आजचा हिशोब WhatsApp वर पाठवा
               </a>
@@ -724,8 +729,8 @@ export default function HotelDashboardPage() {
           {/* #7 Daily Expense & Net Profit (All Plans; Itemized in Diamond) */}
           <div className={`rounded-2xl p-4 border space-y-3 ${cardCls}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-extrabold text-sm">💸 आजचा खर्च व निव्वळ नफा</h2>
-              <span className={`text-sm font-black px-3 py-1 rounded-xl ${netProfit >= 0 ? "bg-emerald-500/20 text-emerald-600" : "bg-red-500/20 text-red-600"}`}>
+              <h2 className="font-extrabold text-base">💸 आजचा खर्च व निव्वळ नफा</h2>
+              <span className={`text-base font-black px-3.5 py-1.5 rounded-xl ${netProfit >= 0 ? "bg-emerald-500/20 text-emerald-600" : "bg-red-500/20 text-red-600"}`}>
                 नफा: ₹{netProfit} (कमाई ₹{totalRev} − खर्च ₹{todayExpenseTotal})
               </span>
             </div>
@@ -814,13 +819,13 @@ export default function HotelDashboardPage() {
 
           {requests.length > 0 && (
             <div className="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 space-y-2">
-              <h2 className="font-extrabold text-sm text-amber-900">🔔 ग्राहकांच्या सर्व्हिस विनंत्या व रेटिंग अलर्ट ({requests.length})</h2>
+              <h2 className="font-extrabold text-base text-amber-900">🔔 ग्राहकांच्या सर्व्हिस विनंत्या व रेटिंग अलर्ट ({requests.length})</h2>
               <div className="grid sm:grid-cols-2 gap-2">
                 {requests.map((r) => {
                   const isLowRating = String(r.request_type || "").includes("तक्रार") || String(r.request_type || "").includes("1/5") || String(r.request_type || "").includes("2/5") || String(r.request_type || "").includes("3/5");
                   return (
                     <div key={r.id} className={`rounded-xl p-3 border flex items-center justify-between gap-2 ${isLowRating ? "bg-red-50 border-red-400" : "bg-white"}`}>
-                      <span className={`text-xs font-bold ${isLowRating ? "text-red-800" : "text-gray-900"}`}>{r.table_name}: {r.request_type}</span>
+                      <span className={`text-sm font-bold ${isLowRating ? "text-red-800" : "text-gray-900"}`}>{r.table_name}: {r.request_type}</span>
                       <button onClick={async () => { setRequests((prev) => prev.filter((x) => x.id !== r.id)); await supabase.from("service_requests").update({ resolved: true }).eq("id", r.id); showToast("विनंती पूर्ण केली ✅"); }} className="bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg shrink-0">पूर्ण ✅</button>
                     </div>
                   );
@@ -832,7 +837,7 @@ export default function HotelDashboardPage() {
           {/* #4 Visual Color-Coded Live Table Map */}
           <div className={`rounded-2xl p-4 border space-y-3 ${cardCls}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-extrabold text-sm">🪑 लाइव्ह टेबल नकाशा ({activeTablesCount}/{tables.length} Active)</h2>
+              <h2 className="font-extrabold text-base">🪑 लाइव्ह टेबल नकाशा ({activeTablesCount}/{tables.length} Active)</h2>
               <div className="flex gap-2 text-[10px] font-bold">
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700">🟢 मोकळा</span>
                 <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700">🟡 बसलेले</span>
@@ -851,7 +856,7 @@ export default function HotelDashboardPage() {
                 return (
                   <div key={t.id} className={`p-3 rounded-2xl border-2 text-xs font-bold flex flex-col gap-2 shadow-sm ${tStyle}`}>
                     <div className="flex justify-between items-center">
-                      <span className="text-sm font-black">🪑 {t.table_name}</span>
+                      <span className="text-base font-black">🪑 {t.table_name}</span>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/10">{tBadge}</span>
                     </div>
                     {t.status !== "free" && (
@@ -880,11 +885,11 @@ export default function HotelDashboardPage() {
           </div>
 
           <div className={`rounded-2xl p-4 border space-y-2 ${cardCls}`}>
-            <h2 className="font-bold text-sm">आजच्या ऑर्डर्स ({todayOrders.length})</h2>
+            <h2 className="font-extrabold text-base">आजच्या ऑर्डर्स ({todayOrders.length})</h2>
             {todayOrders.length === 0 && <p className="text-xs text-gray-500">आज अजून ऑर्डर आलेली नाही.</p>}
             <div className="space-y-2">
               {todayOrders.map((o) => (
-                <div key={o.id} className={`border rounded-xl p-3 text-xs space-y-1.5 ${subCardCls}`}>
+                <div key={o.id} className={`border rounded-xl p-3.5 text-sm space-y-2 ${subCardCls}`}>
                   <div className="flex justify-between font-extrabold">
                     <span>{o.table_name} • ₹{o.total} ({o.pay_status === "paid" ? `Paid - ${o.pay_mode}` : "Pending"})</span>
                     <span className="text-gray-500">{new Date(o.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
