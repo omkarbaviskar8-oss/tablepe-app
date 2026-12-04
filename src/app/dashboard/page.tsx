@@ -252,6 +252,18 @@ export default function HotelDashboardPage() {
     return byDate;
   }, [orders]);
 
+  const crmCustomers = useMemo(() => {
+    const map: Record<string, { phone: string; visits: number; spent: number; lastDate: string }> = {};
+    orders.forEach((o) => {
+      const ph = String(o.whatsapp_number || "").replace(/\D/g, "").slice(-10);
+      if (ph.length < 10) return;
+      if (!map[ph]) map[ph] = { phone: ph, visits: 0, spent: 0, lastDate: new Date(o.created_at).toLocaleDateString("en-CA") };
+      map[ph].visits += 1;
+      map[ph].spent += Number(o.total || 0);
+    });
+    return Object.values(map);
+  }, [orders]);
+
   async function updateHotelSettings(partial: Record<string, any>, msg?: string) {
     if (!hotel) return;
     const nextSettings = { ...(hotel.settings || {}), ...partial };
@@ -451,17 +463,6 @@ export default function HotelDashboardPage() {
     : Number(todayExpData.total || 0);
   const netProfit = (cashTotal + onlineTotal) - todayExpenseTotal;
   const waiters: any[] = Array.isArray(hotel.settings?.waiters) ? hotel.settings.waiters : [];
-  const crmCustomers = useMemo(() => {
-    const map: Record<string, { phone: string; visits: number; spent: number; lastDate: string }> = {};
-    orders.forEach((o) => {
-      const ph = String(o.whatsapp_number || "").replace(/\D/g, "").slice(-10);
-      if (ph.length < 10) return;
-      if (!map[ph]) map[ph] = { phone: ph, visits: 0, spent: 0, lastDate: new Date(o.created_at).toLocaleDateString("en-CA") };
-      map[ph].visits += 1;
-      map[ph].spent += Number(o.total || 0);
-    });
-    return Object.values(map);
-  }, [orders]);
   const sortedDates = Object.keys(monthHistory).sort((a, b) => b.localeCompare(a));
   const combos: any[] = hotel.settings?.combos || [];
   const coupons: any[] = hotel.settings?.coupons || [];
