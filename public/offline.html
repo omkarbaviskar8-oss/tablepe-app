@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>You're Offline — TablePe</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #1e1b4b 0%, #0f172a 55%, #090d1a 100%);
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 390px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 28px;
+      padding: 26px 22px 24px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      color: #e2e8f0;
+      margin-bottom: 18px;
+    }
+    .brand img {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      object-fit: cover;
+    }
+    .hero-wrap {
+      width: 230px;
+      height: 230px;
+      margin: 0 auto 18px;
+      border-radius: 24px;
+      overflow: hidden;
+      border: 2px solid rgba(248, 113, 113, 0.35);
+      box-shadow: 0 12px 32px rgba(239, 68, 68, 0.22);
+      background: #0f172a;
+    }
+    .hero-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    h1 {
+      font-size: 26px;
+      font-weight: 900;
+      color: #ffffff;
+      margin-bottom: 8px;
+      letter-spacing: -0.3px;
+    }
+    .subtitle {
+      font-size: 15px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .hint {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 22px;
+    }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      background: linear-gradient(135deg, #6366f1 0%, #a855f7 55%, #ec4899 100%);
+      box-shadow: 0 10px 24px rgba(168, 85, 247, 0.35);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .status {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #fca5a5;
+      min-height: 18px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">
+      <img src="/logo.jpg" alt="TablePe" />
+      <span>TablePe</span>
+    </div>
+    <div class="hero-wrap">
+      <img src="/offline-table.jpg" alt="You are offline" />
+    </div>
+    <h1>You're Offline</h1>
+    <p class="subtitle">इंटरनेट कनेक्शन बंद आहे!</p>
+    <p class="hint">कृपया तुमचे WiFi किंवा Mobile Data सुरू करा आणि पुन्हा प्रयत्न करा.</p>
+    <button class="btn" onclick="retryNow()">🔄 पुन्हा प्रयत्न करा</button>
+    <div id="status" class="status"></div>
+  </div>
+  <script>
+    function retryNow() {
+      var st = document.getElementById("status");
+      if (navigator.onLine) {
+        st.style.color = "#86efac";
+        st.textContent = "कनेक्शन मिळाले! पेज उघडत आहे...";
+        window.location.reload();
+      } else {
+        st.style.color = "#fca5a5";
+        st.textContent = "अजूनही इंटरनेट बंद आहे. कृपया डेटा सुरू करा.";
+      }
+    }
+    window.addEventListener("online", function () {
+      window.location.reload();
+    });
+  </script>
+</body>
+</html>

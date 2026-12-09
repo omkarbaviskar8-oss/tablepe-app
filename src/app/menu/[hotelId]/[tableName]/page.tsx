@@ -28,6 +28,10 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const [waNumber, setWaNumber] = useState("");
   const [serviceMsg, setServiceMsg] = useState("");
   const [hydrated, setHydrated] = useState(false);
+  const [hotelNotFound, setHotelNotFound] = useState(false);
+  const [galleryImgs, setGalleryImgs] = useState<string[] | null>(null);
+  const [tableCodeInput, setTableCodeInput] = useState("");
+  const [showCodeModal, setShowCodeModal] = useState(false);
 
   // Coupon & Rating states
   const [couponInput, setCouponInput] = useState("");
@@ -82,12 +86,21 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  async function fetchMenuData() {
+    const { data: h, error: hErr } = await supabase.from("hotels").select("*").eq("id", hotelId).maybeSingle();
+    if (h) {
+      setHotel(h);
+      setHotelNotFound(false);
+    } else if (!hErr) {
+      setHotelNotFound(true);
+    }
+    const { data: m } = await supabase.from("menu_items").select("*").eq("hotel_id", hotelId);
+    if (m) setMenu(m);
+  }
+
   useEffect(() => {
     async function load() {
-      const { data: h } = await supabase.from("hotels").select("*").eq("id", hotelId).single();
-      if (h) setHotel(h);
-      const { data: m } = await supabase.from("menu_items").select("*").eq("hotel_id", hotelId);
-      if (m) setMenu(m);
+      await fetchMenuData();
 
       const { data: tbl } = await supabase
         .from("hotel_tables")
@@ -124,7 +137,13 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       })
       .subscribe();
 
+    const onVisible = () => {
+      if (document.visibilityState === "visible") fetchMenuData();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
     return () => {
+      document.removeEventListener("visibilitychange", onVisible);
       supabase.removeChannel(ch);
     };
   }, [hotelId, tableName]);
@@ -151,14 +170,34 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     QRCode.toDataURL(upiUri, { width: 260, margin: 1 }).then(setUpiQr);
   }, [onlineTimer, perPerson, hotel, order]);
 
-  if (!hotel) return <div className="p-8 text-center text-sm text-gray-500">Loading Order Menu...</div>;
-  if (!hotel.active_by_admin || !hotel.is_open) {
+  if (hotelNotFound) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="bg-white rounded-2xl p-8 text-center shadow border max-w-sm w-full text-gray-900">
-          <div className="text-4xl mb-2">🔒</div>
+        <div className="bg-white rounded-2xl p-8 text-center shadow border max-w-sm w-full text-gray-900 space-y-3">
+          <div className="text-4xl">🏨</div>
+          <h2 className="font-bold text-lg">हॉटेल सापडले नाही</h2>
+          <p className="text-xs text-gray-500">कृपया योग्य QR कोड स्कॅन करा किंवा नवीन लिंक वापरा.</p>
+        </div>
+      </div>
+    );
+  }
+  if (!hotel) return <div className="p-8 text-center text-sm text-gray-500">Loading Order Menu...</div>;
+  if (hotel.active_by_admin === false || hotel.is_open === false) {
+    const reason = hotel.active_by_admin === false
+      ? "हे हॉटेल खाते तात्पुरते TablePe अ‍ॅडमिनकडून बंद केले आहे."
+      : "हॉटेल मालकाने सध्या ऑर्डर्स बंद ठेवल्या आहेत.";
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="bg-white rounded-2xl p-8 text-center shadow border max-w-sm w-full text-gray-900 space-y-3">
+          <div className="text-4xl">🔒</div>
           <h2 className="font-bold text-lg">सेवा तात्पुरती बंद आहे</h2>
-          <p className="text-xs text-gray-500 mt-1">कृपया हॉटेल काउंटरशी संपर्क साधा.</p>
+          <p className="text-xs text-gray-600">{reason}</p>
+          <button
+            onClick={() => fetchMenuData()}
+            className="w-full bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm shadow"
+          >
+            🔄 पुन्हा तपासा
+          </button>
         </div>
       </div>
     );
@@ -211,7 +250,12 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     setCart(updated);
   }
 
-  async function placeOrder() {
+  async function placeOrder(bypassCode = false) {
+    const needCode = Boolean(hotel?.settings?.premiumUnlocked?.tablePasscode && hotel?.settings?.premiumActive?.tablePasscode && hotel?.settings?.tablePasscode);
+    if (needCode && !bypassCode && tableCodeInput.trim() !== String(hotel.settings.tablePasscode)) {
+      setShowCodeModal(true);
+      return;
+    }
     const items: any[] = order?.items ? [...order.items] : [];
     Object.entries(cart).forEach(([key, qty]) => {
       if (qty <= 0) return;
@@ -429,13 +473,56 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           </div>
         )}
 
+        {galleryImgs && (
+          <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onClick={() => setGalleryImgs(null)}>
+            <div className="bg-white rounded-2xl p-4 max-w-sm w-full space-y-3 text-gray-900" onClick={(e) => e.stopPropagation()}>
+              <div className="flex justify-between items-center">
+                <h3 className="font-extrabold text-sm">📸 डिश फोटो गॅलरी</h3>
+                <button onClick={() => setGalleryImgs(null)} className="bg-gray-200 px-2.5 py-1 rounded-lg text-xs font-bold">✕</button>
+              </div>
+              <div className="space-y-2 max-h-80 overflow-y-auto">
+                {galleryImgs.map((u, idx) => (
+                  <img key={idx} src={u} alt="Dish" className="w-full h-48 object-cover rounded-xl border" />
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showCodeModal && (
+          <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl p-5 max-w-xs w-full space-y-3 text-center text-gray-900">
+              <h3 className="font-extrabold text-base">🔐 टेबल पासकोड टाका</h3>
+              <p className="text-xs text-gray-500">ऑर्डर कन्फर्म करण्यासाठी टेबलावरील ४-अंकी कोड टाका.</p>
+              <input value={tableCodeInput} onChange={(e) => setTableCodeInput(e.target.value)} maxLength={6} placeholder="••••" className="w-full text-center tracking-widest text-xl font-bold border-2 rounded-xl py-2" />
+              <div className="flex gap-2">
+                <button onClick={() => setShowCodeModal(false)} className="flex-1 bg-gray-200 py-2.5 rounded-xl font-bold text-xs">रद्द करा</button>
+                <button
+                  onClick={() => {
+                    if (tableCodeInput.trim() === String(hotel.settings?.tablePasscode)) {
+                      setShowCodeModal(false);
+                      placeOrder(true);
+                    } else {
+                      setServiceMsg("चुकीचा टेबल कोड ❌");
+                      setTimeout(() => setServiceMsg(""), 2000);
+                    }
+                  }}
+                  className="flex-1 bg-emerald-700 text-white py-2.5 rounded-xl font-bold text-xs"
+                >
+                  कन्फर्म करा ✅
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {hotel.festival_theme === "christmas" && (
           <div className="bg-gradient-to-r from-red-700 to-emerald-800 text-white text-xs font-bold text-center py-2 px-3 rounded-xl shadow">
             🎄 Merry Christmas! आजचे खास सणाचे कॉम्बो पहा ✨
           </div>
         )}
 
-        <div className={`bg-gradient-to-br ${THEME_GRADIENTS[hotel.theme] || THEME_GRADIENTS.emerald} text-white rounded-2xl p-4 shadow-lg border border-white/20 backdrop-blur-sm`}>
+        <div style={hotel.settings?.premiumUnlocked?.customBranding && hotel.settings?.premiumActive?.customBranding && hotel.settings?.brandColor ? { background: hotel.settings.brandColor } : undefined} className={`bg-gradient-to-br ${THEME_GRADIENTS[hotel.theme] || THEME_GRADIENTS.emerald} text-white rounded-2xl p-4 shadow-lg border border-white/20 backdrop-blur-sm`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <img src={hotel.logo_url || "/logo.jpg"} alt={hotel.name} className="w-11 h-11 rounded-xl object-cover" />
@@ -725,7 +812,23 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
             const hKey = `${item.id}_half`;
             return (
               <div key={item.id} className="bg-white/95 backdrop-blur-sm rounded-2xl p-3.5 border flex items-start gap-3 text-gray-900 shadow-lg">
-                <img src={item.image_url || "/logo.jpg"} alt={dishTitle(item)} className="w-20 h-20 rounded-xl object-cover shrink-0" />
+                <div className="relative shrink-0">
+                  <img
+                    src={item.image_url || "/logo.jpg"}
+                    alt={dishTitle(item)}
+                    onClick={() => {
+                      if (hotel.settings?.premiumUnlocked?.photoGallery && hotel.settings?.premiumActive?.photoGallery) {
+                        const extras: string[] = hotel.settings?.dishGalleries?.[item.id] || [];
+                        const allImgs = [item.image_url || "/logo.jpg", ...extras].filter(Boolean);
+                        if (allImgs.length > 0) setGalleryImgs(allImgs);
+                      }
+                    }}
+                    className="w-20 h-20 rounded-xl object-cover cursor-pointer"
+                  />
+                  {hotel.settings?.premiumUnlocked?.photoGallery && hotel.settings?.premiumActive?.photoGallery && (hotel.settings?.dishGalleries?.[item.id]?.length || 0) > 0 && (
+                    <span className="absolute -bottom-1 right-0 bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded-full shadow">📸 +{hotel.settings.dishGalleries[item.id].length}</span>
+                  )}
+                </div>
                 <div className="flex-1 min-w-0 space-y-2">
                   <div className="flex items-center gap-1.5">
                     <span>{item.category === "veg" ? "🟢" : item.category === "nonveg" ? "🔴" : "🥤"}</span>

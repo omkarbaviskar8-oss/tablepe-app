@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import OfflineGuard from "@/components/OfflineGuard";
 
 export const metadata: Metadata = {
   title: "TablePe — QR Table Ordering & Hotel Dashboard",
@@ -14,7 +15,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="mr">
-      <body className="min-h-screen">{children}</body>
+      <body className="min-h-screen">
+        <OfflineGuard />
+        {children}
+      </body>
     </html>
   );
 }

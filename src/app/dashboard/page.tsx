@@ -4,7 +4,17 @@ import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { supabase, PLAN_LIMITS } from "@/lib/supabase";
 
-type TabKey = "live" | "history" | "menu" | "tables" | "features" | "settings";
+type TabKey = "live" | "history" | "menu" | "tables" | "features" | "settings" | "premium";
+
+const PREMIUM_CATALOG = [
+  { key: "photoGallery", icon: "📸", title: "डिश फोटो गॅलरी", desc: "एका पदार्थाचे २-३ वेगवेगळे फोटो दाखवा (फक्त फोटोंसाठी)" },
+  { key: "auditLog", icon: "🛡️", title: "स्टाफ अँटी-चोरी लॉग (Audit Log)", desc: "कोणी बिल पेड केले, टेबल मोकळे केले किंवा ऑर्डर बदलली त्याची वेळेसह नोंद" },
+  { key: "managerPin", icon: "🔑", title: "मॅनेजर / कॅशियर सब-PIN", desc: "मॅनेजर फक्त लाईव्ह ऑर्डर्स व टेबल्स बघू शकेल — नफा व सेटिंग्ज लपलेले राहतील" },
+  { key: "waitingList", icon: "⏳", title: "टेबल वेटिंग लिस्ट व टोकन", desc: "गर्दीत बाहेर थांबलेल्या ग्राहकांना टोकन द्या आणि एका क्लिकवर WhatsApp वर बोलवा" },
+  { key: "customBranding", icon: "🎨", title: "कस्टम लोगो व हॉटेल ब्रँड कलर", desc: "हॉटेलचा स्वतःचा लोगो व कस्टम थीम कलर मेनूवर लावा" },
+  { key: "waiterTimer", icon: "⏱️", title: "वेटर कॉल रेड टायमर", desc: "ग्राहकाने पाणी/बिल मागवून ३ मिनिटांत न मिळाल्यास लाल अलर्ट टायमर दिसेल" },
+  { key: "tablePasscode", icon: "🔐", title: "फेक ऑर्डर सुरक्षा (Table PIN)", desc: "बाहेरून खोट्या ऑर्डर्स रोखण्यासाठी ४-अंकी टेबल पासकोड" },
+];
 
 const OPTIONAL_FEATURES = [
   { key: "waterService", icon: "💧", title: "पाण्याची बाटली व सर्व्हिस बॉक्स", desc: "मेनूच्या वर पाण्याची बाटली (₹10/₹20/Free) आणि पाणी/नॅपकिन/चमचा/बिल बटणे दाखवा", plans: ["silver", "gold", "diamond"] },
@@ -45,6 +55,18 @@ export default function HotelDashboardPage() {
   const [showGuide, setShowGuide] = useState(false);
   const [guideTab, setGuideTab] = useState<"admin" | "menu">("admin");
   const [waLoading, setWaLoading] = useState(false);
+  const [isManagerMode, setIsManagerMode] = useState(false);
+  const [sweepKey, setSweepKey] = useState(0);
+  const [mgrPinInput, setMgrPinInput] = useState("");
+  const [tblPassInput, setTblPassInput] = useState("");
+  const [brandLogoInput, setBrandLogoInput] = useState("");
+  const [brandColorInput, setBrandColorInput] = useState("#7c2d12");
+  const [waitName, setWaitName] = useState("");
+  const [waitGuests, setWaitGuests] = useState("2");
+  const [waitPhone, setWaitPhone] = useState("");
+  const [galDishId, setGalDishId] = useState("");
+  const [galUrl1, setGalUrl1] = useState("");
+  const [galUrl2, setGalUrl2] = useState("");
 
   // Menu form
   const [editId, setEditId] = useState<string | null>(null);
@@ -120,6 +142,10 @@ export default function HotelDashboardPage() {
     setPromoEnabled(Boolean(data.promo_ad?.enabled));
     setPromoText(data.promo_ad?.text || "");
     setSheetUrl(data.settings?.sheetWebhookUrl || "");
+    setMgrPinInput(data.settings?.managerPin || "");
+    setTblPassInput(data.settings?.tablePasscode || "");
+    setBrandLogoInput(data.logo_url || "");
+    setBrandColorInput(data.settings?.brandColor || "#7c2d12");
     const ts = data.settings?.timeSlots;
     if (ts) {
       setSlotMorningStart(ts.morning?.start || "07:00");
@@ -143,9 +169,24 @@ export default function HotelDashboardPage() {
     setErr("");
     const targetPin = (customPin || pin).trim();
     const { data } = await supabase.from("hotels").select("*").eq("pin", targetPin).maybeSingle();
-    if (!data) return setErr("चुकीचा PIN! कृपया तपासा.");
-    if (!data.active_by_admin) return setErr("तुमचे खाते तात्पुरते बंद आहे. कृपया TablePe सपोर्टशी संपर्क साधा.");
-    syncHotelFields(data);
+    if (data) {
+      if (!data.active_by_admin) return setErr("तुमचे खाते तात्पुरते बंद आहे. कृपया TablePe सपोर्टशी संपर्क साधा.");
+      setIsManagerMode(false);
+      syncHotelFields(data);
+      return;
+    }
+    const { data: allHotels } = await supabase.from("hotels").select("*");
+    const mgrHotel = (allHotels || []).find(
+      (h: any) => h.settings?.premiumUnlocked?.managerPin && h.settings?.premiumActive?.managerPin && String(h.settings?.managerPin || "") === targetPin
+    );
+    if (mgrHotel) {
+      if (!mgrHotel.active_by_admin) return setErr("तुमचे खाते तात्पुरते बंद आहे.");
+      setIsManagerMode(true);
+      setTab("live");
+      syncHotelFields(mgrHotel);
+      return;
+    }
+    return setErr("चुकीचा PIN! कृपया तपासा.");
   }
 
   async function linkAnotherHotel() {
@@ -159,13 +200,15 @@ export default function HotelDashboardPage() {
   }
 
   async function refreshAll(hId: string) {
-    const [{ data: o }, { data: t }, { data: m }, { data: d }, { data: r }] = await Promise.all([
+    const [{ data: h }, { data: o }, { data: t }, { data: m }, { data: d }, { data: r }] = await Promise.all([
+      supabase.from("hotels").select("*").eq("id", hId).maybeSingle(),
       supabase.from("orders").select("*").eq("hotel_id", hId).order("created_at", { ascending: false }),
       supabase.from("hotel_tables").select("*").eq("hotel_id", hId).order("table_name"),
       supabase.from("menu_items").select("*").eq("hotel_id", hId).order("created_at", { ascending: false }),
       supabase.from("kitchen_devices").select("*").eq("hotel_id", hId),
       supabase.from("service_requests").select("*").eq("hotel_id", hId).eq("resolved", false).order("created_at", { ascending: false }),
     ]);
+    if (h) setHotel(h);
     if (o) setOrders(o);
     if (t) setTables(t);
     if (m) setMenu(m);
@@ -292,6 +335,10 @@ export default function HotelDashboardPage() {
   async function freeTable(tableName: string) {
     await supabase.from("orders").update({ status: "completed", pay_status: "paid", pay_mode: "cash" }).eq("hotel_id", hotel.id).eq("table_name", tableName).neq("pay_status", "paid");
     await supabase.from("hotel_tables").update({ status: "free" }).eq("hotel_id", hotel.id).eq("table_name", tableName);
+    if (hotel.settings?.premiumUnlocked?.auditLog && hotel.settings?.premiumActive?.auditLog) {
+      const logs = [{ time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), date: todayStr, actor: isManagerMode ? "Manager" : "Owner", action: `${tableName} मोकळा / Paid (Cash)` }, ...(hotel.settings?.auditLogs || [])].slice(0, 50);
+      await updateHotelSettings({ auditLogs: logs });
+    }
     refreshAll(hotel.id);
     showToast(`${tableName} मोकळा केला ✅`);
   }
@@ -492,9 +539,13 @@ export default function HotelDashboardPage() {
     try { localStorage.setItem("tablepe_dash_dark", next ? "1" : "0"); } catch {}
   }
 
+  const isPremiumTab = tab === "premium";
+  const isPremReady = (k: string) => Boolean(hotel.settings?.premiumUnlocked?.[k] && hotel.settings?.premiumActive?.[k]);
+
   return (
-    <div className={`min-h-screen transition-colors duration-300 ${darkMode ? "bg-slate-950 text-white" : "bg-slate-100 text-gray-900"}`}>
-    <div className="max-w-5xl mx-auto p-3 sm:p-5 space-y-4 pb-20">
+    <div className={`min-h-screen transition-colors duration-500 ${isPremiumTab ? "bg-gradient-to-br from-amber-950 via-yellow-900 to-amber-950 text-amber-50" : darkMode ? "bg-slate-950 text-white" : "bg-slate-100 text-gray-900"}`}>
+    {isPremiumTab && <div key={sweepKey} className="tp-golden-sweep" />}
+    <div className="relative z-10 max-w-5xl mx-auto p-3 sm:p-5 space-y-4 pb-20">
       {toast && (
         <div className="fixed top-4 right-4 z-50 bg-slate-900 text-white text-sm font-bold px-4 py-2.5 rounded-xl shadow-lg">
           {toast}
@@ -648,8 +699,13 @@ export default function HotelDashboardPage() {
             <button
               onClick={async () => {
                 const next = !hotel.is_open;
-                setHotel({ ...hotel, is_open: next });
-                await supabase.from("hotels").update({ is_open: next }).eq("id", hotel.id);
+                const { error } = await supabase.from("hotels").update({ is_open: next }).eq("id", hotel.id);
+                if (error) {
+                  showToast("स्टेटस अपडेट झाले नाही ❌");
+                } else {
+                  setHotel({ ...hotel, is_open: next });
+                  showToast(next ? "हॉटेल ऑर्डर्स चालू केल्या 🟢" : "हॉटेल ऑर्डर्स बंद केल्या 🔴");
+                }
               }}
               className={`px-3.5 py-2 rounded-xl text-sm font-bold ${hotel.is_open ? "bg-emerald-500/25 text-emerald-200 border border-emerald-400/40" : "bg-red-500/25 text-red-200 border border-red-400/40"}`}
             >
@@ -680,15 +736,33 @@ export default function HotelDashboardPage() {
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {([
-          ["live", "📊 आजच्या ऑर्डर्स"],
-          ["history", "📅 १ महिना इतिहास (Diamond)"],
-          ["menu", "🍽️ मेनू व कॉम्बो"],
-          ["tables", "🪑 टेबल्स व QR"],
-          ["features", "🎛️ Optional फीचर्स"],
-          ["settings", "⚙️ सेटिंग्ज व कूपन"],
-        ] as [TabKey, string][]).map(([k, lbl]) => (
-          <button key={k} onClick={() => setTab(k)} className={`px-4 py-2.5 rounded-xl text-sm font-extrabold whitespace-nowrap border ${tab === k ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-500 shadow" : darkMode ? "bg-slate-900 text-slate-200 border-slate-800" : "bg-white text-gray-800 border-gray-200"}`}>
+        {(isManagerMode
+          ? ([["live", "📊 आजच्या ऑर्डर्स"], ["tables", "🪑 टेबल्स व QR"]] as [TabKey, string][])
+          : ([
+              ["live", "📊 आजच्या ऑर्डर्स"],
+              ["history", "📅 १ महिना इतिहास (Diamond)"],
+              ["menu", "🍽️ मेनू व कॉम्बो"],
+              ["tables", "🪑 टेबल्स व QR"],
+              ["features", "🎛️ Optional फीचर्स"],
+              ["settings", "⚙️ सेटिंग्ज व कूपन"],
+              ["premium", "👑 Premium"],
+            ] as [TabKey, string][])
+        ).map(([k, lbl]) => (
+          <button
+            key={k}
+            onClick={() => { setTab(k); if (k === "premium") setSweepKey((n) => n + 1); }}
+            className={`px-4 py-2.5 rounded-xl text-sm font-extrabold whitespace-nowrap border transition-all ${
+              k === "premium"
+                ? tab === "premium"
+                  ? "bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-slate-950 border-yellow-200 shadow-lg shadow-amber-500/30"
+                  : "bg-gradient-to-r from-amber-500/25 to-yellow-500/25 text-amber-300 border-amber-400/60"
+                : tab === k
+                ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-500 shadow"
+                : darkMode
+                ? "bg-slate-900 text-slate-200 border-slate-800"
+                : "bg-white text-gray-800 border-gray-200"
+            }`}
+          >
             {lbl}
           </button>
         ))}
@@ -696,7 +770,13 @@ export default function HotelDashboardPage() {
 
       {tab === "live" && (
         <div className="space-y-4">
+          {isManagerMode && (
+            <div className="bg-amber-100 border border-amber-400 text-amber-950 rounded-2xl px-4 py-2.5 text-xs font-extrabold">
+              🔑 मॅनेजर मोड सुरू आहे — तुम्ही फक्त लाईव्ह ऑर्डर्स व टेबल्स सांभाळू शकता.
+            </div>
+          )}
           {/* #2 Colorful Gradient KPI Cards */}
+          {!isManagerMode && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="bg-gradient-to-br from-emerald-500 to-teal-700 text-white rounded-2xl p-4 shadow-md">
               <p className="text-sm text-emerald-100 font-extrabold">💰 आजची एकूण कमाई</p>
@@ -715,6 +795,7 @@ export default function HotelDashboardPage() {
               <p className="text-2xl font-black mt-1">{devices.length}</p>
             </div>
           </div>
+          )}
 
           {/* #7 Cash vs Online Split Progress Bar + #14 1-Click WhatsApp Summary */}
           <div className={`rounded-2xl p-4 border space-y-2.5 ${cardCls}`}>
@@ -834,9 +915,13 @@ export default function HotelDashboardPage() {
               <div className="grid sm:grid-cols-2 gap-2">
                 {requests.map((r) => {
                   const isLowRating = String(r.request_type || "").includes("तक्रार") || String(r.request_type || "").includes("1/5") || String(r.request_type || "").includes("2/5") || String(r.request_type || "").includes("3/5");
+                  const ageMin = Math.floor((Date.now() - new Date(r.created_at).getTime()) / 60000);
+                  const isTimerOver = isPremReady("waiterTimer") && ageMin >= 3;
                   return (
-                    <div key={r.id} className={`rounded-xl p-3 border flex items-center justify-between gap-2 ${isLowRating ? "bg-red-50 border-red-400" : "bg-white"}`}>
-                      <span className={`text-sm font-bold ${isLowRating ? "text-red-800" : "text-gray-900"}`}>{r.table_name}: {r.request_type}</span>
+                    <div key={r.id} className={`rounded-xl p-3 border flex items-center justify-between gap-2 ${isLowRating || isTimerOver ? "bg-red-100 border-red-500 animate-pulse" : "bg-white"}`}>
+                      <span className={`text-sm font-bold ${isLowRating || isTimerOver ? "text-red-900" : "text-gray-900"}`}>
+                        {r.table_name}: {r.request_type} {isTimerOver && <span className="ml-1 bg-red-600 text-white text-[10px] px-2 py-0.5 rounded-full">⏱️ {ageMin}m उशीर!</span>}
+                      </span>
                       <button onClick={async () => { setRequests((prev) => prev.filter((x) => x.id !== r.id)); await supabase.from("service_requests").update({ resolved: true }).eq("id", r.id); showToast("विनंती पूर्ण केली ✅"); }} className="bg-emerald-700 text-white text-xs font-bold px-2.5 py-1 rounded-lg shrink-0">पूर्ण ✅</button>
                     </div>
                   );
@@ -1370,6 +1455,188 @@ export default function HotelDashboardPage() {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {tab === "premium" && !isManagerMode && (
+        <div className="space-y-4">
+          <div className="rounded-3xl p-5 bg-gradient-to-r from-amber-500/25 via-yellow-400/20 to-amber-500/25 border-2 border-amber-300/60 shadow-2xl space-y-1.5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h2 className="text-xl sm:text-2xl font-black text-amber-200">👑 TablePe Premium Add-ons</h2>
+              <span className="text-xs font-black px-3 py-1 rounded-full bg-amber-300 text-slate-950">VIP Golden Control</span>
+            </div>
+            <p className="text-sm text-amber-100/90">
+              तुमच्या सध्याच्या प्लॅनवर अतिरिक्त सुविधा! जी फीचर्स अ‍ॅडमिनकडून अनलॉक आहेत ती तुम्ही तुमच्या गरजेनुसार कधीही ON किंवा OFF करू शकता.
+            </p>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            {PREMIUM_CATALOG.map((pf) => {
+              const unlocked = Boolean(hotel.settings?.premiumUnlocked?.[pf.key]);
+              const active = Boolean(hotel.settings?.premiumActive?.[pf.key]);
+              return (
+                <div key={pf.key} className={`rounded-2xl p-4 border-2 flex items-start justify-between gap-3 transition-all ${unlocked ? "bg-amber-950/70 border-amber-400/70 shadow-lg" : "bg-black/35 border-amber-500/25 opacity-85"}`}>
+                  <div className="space-y-1">
+                    <h3 className="font-extrabold text-base text-amber-100">{pf.icon} {pf.title}</h3>
+                    <p className="text-xs text-amber-200/80">{pf.desc}</p>
+                    {!unlocked && (
+                      <span className="inline-block mt-1 text-[11px] font-extrabold bg-red-500/25 text-red-200 border border-red-400/40 px-2.5 py-0.5 rounded-full">
+                        🔒 Locked — HQ अ‍ॅडमिनकडून अनलॉक करा
+                      </span>
+                    )}
+                  </div>
+                  {unlocked ? (
+                    <button
+                      onClick={() => {
+                        const nextActive = { ...(hotel.settings?.premiumActive || {}), [pf.key]: !active };
+                        updateHotelSettings({ premiumActive: nextActive }, !active ? `${pf.title} चालू केले ✅` : `${pf.title} बंद केले`);
+                      }}
+                      className={`shrink-0 px-4 py-2 rounded-xl text-xs font-black ${active ? "bg-amber-300 text-slate-950 shadow" : "bg-white/15 text-amber-100 border border-amber-300/40"}`}
+                    >
+                      {active ? "ON ✅" : "OFF"}
+                    </button>
+                  ) : (
+                    <span className="shrink-0 px-3 py-2 rounded-xl text-xs font-black bg-black/40 text-amber-300/60 border border-amber-400/20">🔒</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {isPremReady("managerPin") && (
+            <div className="rounded-2xl p-4 bg-amber-950/75 border border-amber-400/50 space-y-2.5">
+              <h3 className="font-extrabold text-base text-amber-200">🔑 मॅनेजर / कॅशियर सब-PIN सेट करा</h3>
+              <p className="text-xs text-amber-100/80">हा ४-अंकी PIN टाकल्यास मॅनेजर फक्त आजच्या ऑर्डर्स व टेबल्स बघू शकेल (नफा किंवा सेटिंग्ज दिसणार नाहीत).</p>
+              <div className="flex gap-2">
+                <input value={mgrPinInput} onChange={(e) => setMgrPinInput(e.target.value)} maxLength={6} placeholder="उदा. 4455" className="flex-1 rounded-xl px-3 py-2 text-sm bg-black/40 border border-amber-400/40 text-white" />
+                <button onClick={() => updateHotelSettings({ managerPin: mgrPinInput.trim() }, "मॅनेजर PIN सेव्ह झाला ✅")} className="bg-amber-300 text-slate-950 font-black px-4 py-2 rounded-xl text-xs">सेव्ह करा</button>
+              </div>
+            </div>
+          )}
+
+          {isPremReady("tablePasscode") && (
+            <div className="rounded-2xl p-4 bg-amber-950/75 border border-amber-400/50 space-y-2.5">
+              <h3 className="font-extrabold text-base text-amber-200">🔐 फेक ऑर्डर सुरक्षा (Table PIN)</h3>
+              <p className="text-xs text-amber-100/80">हा ४-अंकी कोड टेबलावर लिहून ठेवा; ऑर्डर कन्फर्म करण्यापूर्वी ग्राहक हा कोड टाकेल.</p>
+              <div className="flex gap-2">
+                <input value={tblPassInput} onChange={(e) => setTblPassInput(e.target.value)} maxLength={6} placeholder="उदा. 1122" className="flex-1 rounded-xl px-3 py-2 text-sm bg-black/40 border border-amber-400/40 text-white" />
+                <button onClick={() => updateHotelSettings({ tablePasscode: tblPassInput.trim() }, "टेबल पासकोड सेव्ह झाला ✅")} className="bg-amber-300 text-slate-950 font-black px-4 py-2 rounded-xl text-xs">सेव्ह करा</button>
+              </div>
+            </div>
+          )}
+
+          {isPremReady("customBranding") && (
+            <div className="rounded-2xl p-4 bg-amber-950/75 border border-amber-400/50 space-y-2.5">
+              <h3 className="font-extrabold text-base text-amber-200">🎨 कस्टम लोगो व हॉटेल ब्रँड कलर</h3>
+              <div className="grid sm:grid-cols-2 gap-2">
+                <input value={brandLogoInput} onChange={(e) => setBrandLogoInput(e.target.value)} placeholder="हॉटेल लोगो Image URL" className="rounded-xl px-3 py-2 text-sm bg-black/40 border border-amber-400/40 text-white" />
+                <div className="flex items-center gap-2">
+                  <input type="color" value={brandColorInput} onChange={(e) => setBrandColorInput(e.target.value)} className="w-12 h-10 rounded-lg border-0 bg-transparent cursor-pointer" />
+                  <span className="text-xs text-amber-100">ब्रँड कलर ({brandColorInput})</span>
+                </div>
+              </div>
+              <button
+                onClick={async () => {
+                  await supabase.from("hotels").update({ logo_url: brandLogoInput.trim() || "/logo.jpg" }).eq("id", hotel.id);
+                  await updateHotelSettings({ brandColor: brandColorInput }, "कस्टम ब्रँडिंग सेव्ह झाले ✅");
+                }}
+                className="bg-amber-300 text-slate-950 font-black px-4 py-2 rounded-xl text-xs"
+              >
+                लोगो व कलर सेव्ह करा
+              </button>
+            </div>
+          )}
+
+          {isPremReady("photoGallery") && (
+            <div className="rounded-2xl p-4 bg-amber-950/75 border border-amber-400/50 space-y-2.5">
+              <h3 className="font-extrabold text-base text-amber-200">📸 डिश फोटो गॅलरी (अतिरिक्त फोटो जोडा)</h3>
+              <select value={galDishId} onChange={(e) => setGalDishId(e.target.value)} className="w-full rounded-xl px-3 py-2 text-sm bg-black/40 border border-amber-400/40 text-white">
+                <option value="">डिश निवडा...</option>
+                {menu.map((m) => <option key={m.id} value={m.id}>{m.name_mr}</option>)}
+              </select>
+              <div className="grid sm:grid-cols-2 gap-2">
+                <input value={galUrl1} onChange={(e) => setGalUrl1(e.target.value)} placeholder="फोटो २ ची लिंक (URL)" className="rounded-xl px-3 py-2 text-sm bg-black/40 border border-amber-400/40 text-white" />
+                <input value={galUrl2} onChange={(e) => setGalUrl2(e.target.value)} placeholder="फोटो ३ ची लिंक (URL)" className="rounded-xl px-3 py-2 text-sm bg-black/40 border border-amber-400/40 text-white" />
+              </div>
+              <button
+                onClick={() => {
+                  if (!galDishId) return;
+                  const imgs = [galUrl1.trim(), galUrl2.trim()].filter(Boolean);
+                  const nextGal = { ...(hotel.settings?.dishGalleries || {}), [galDishId]: imgs };
+                  updateHotelSettings({ dishGalleries: nextGal }, "डिश गॅलरी सेव्ह झाली 📸");
+                  setGalUrl1(""); setGalUrl2("");
+                }}
+                className="bg-amber-300 text-slate-950 font-black px-4 py-2 rounded-xl text-xs"
+              >
+                गॅलरी फोटो सेव्ह करा
+              </button>
+            </div>
+          )}
+
+          {isPremReady("waitingList") && (
+            <div className="rounded-2xl p-4 bg-amber-950/75 border border-amber-400/50 space-y-2.5">
+              <h3 className="font-extrabold text-base text-amber-200">⏳ टेबल वेटिंग लिस्ट व टोकन</h3>
+              <div className="grid sm:grid-cols-4 gap-2">
+                <input value={waitName} onChange={(e) => setWaitName(e.target.value)} placeholder="ग्राहकाचे नाव" className="rounded-xl px-3 py-2 text-sm bg-black/40 border border-amber-400/40 text-white" />
+                <input value={waitGuests} onChange={(e) => setWaitGuests(e.target.value)} type="number" placeholder="लोक (उदा. 4)" className="rounded-xl px-3 py-2 text-sm bg-black/40 border border-amber-400/40 text-white" />
+                <input value={waitPhone} onChange={(e) => setWaitPhone(e.target.value)} placeholder="WhatsApp नंबर" className="rounded-xl px-3 py-2 text-sm bg-black/40 border border-amber-400/40 text-white" />
+                <button
+                  onClick={() => {
+                    if (!waitName.trim()) return;
+                    const list = hotel.settings?.waitingList || [];
+                    const tokenNo = (list.reduce((mx: number, x: any) => Math.max(mx, Number(x.token || 0)), 0)) + 1;
+                    const nextList = [...list, { id: String(Date.now()), token: tokenNo, name: waitName.trim(), guests: waitGuests || "2", phone: waitPhone.trim() }];
+                    updateHotelSettings({ waitingList: nextList }, `टोकन #${tokenNo} जोडले ✅`);
+                    setWaitName(""); setWaitPhone("");
+                  }}
+                  className="bg-amber-300 text-slate-950 font-black px-4 py-2 rounded-xl text-xs"
+                >
+                  + टोकन द्या
+                </button>
+              </div>
+              <div className="space-y-1.5">
+                {(hotel.settings?.waitingList || []).map((w: any) => (
+                  <div key={w.id} className="flex items-center justify-between gap-2 bg-black/35 border border-amber-400/30 rounded-xl px-3 py-2 text-xs">
+                    <span className="font-bold text-amber-100">🎟️ #{w.token} — {w.name} ({w.guests} जण)</span>
+                    <div className="flex gap-1.5">
+                      {w.phone && (
+                        <a href={`https://wa.me/91${w.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(`नमस्कार ${w.name}, तुमचे टोकन #${w.token} तयार आहे! ${hotel.name} मध्ये तुमचे टेबल रिकामे झाले आहे.`)}`} target="_blank" rel="noreferrer" className="bg-emerald-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-lg">
+                          📲 बोलवा
+                        </a>
+                      )}
+                      <button
+                        onClick={() => {
+                          const nextList = (hotel.settings?.waitingList || []).filter((x: any) => x.id !== w.id);
+                          updateHotelSettings({ waitingList: nextList }, "ग्राहक बसले ✅");
+                        }}
+                        className="bg-amber-300 text-slate-950 font-extrabold px-2.5 py-1 rounded-lg"
+                      >
+                        ✅ Seated
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {isPremReady("auditLog") && (
+            <div className="rounded-2xl p-4 bg-amber-950/75 border border-amber-400/50 space-y-2">
+              <h3 className="font-extrabold text-base text-amber-200">🛡️ स्टाफ अँटी-चोरी लॉग (Audit Log)</h3>
+              {(hotel.settings?.auditLogs || []).length === 0 ? (
+                <p className="text-xs text-amber-100/70">अजून कोणतीही नोंद नाही.</p>
+              ) : (
+                <div className="space-y-1 max-h-48 overflow-y-auto">
+                  {(hotel.settings?.auditLogs || []).map((l: any, idx: number) => (
+                    <div key={idx} className="bg-black/35 border border-amber-400/20 rounded-lg px-3 py-1.5 text-xs flex justify-between text-amber-100">
+                      <span><b>[{l.actor}]</b> {l.action}</span>
+                      <span className="opacity-75">{l.date} • {l.time}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
