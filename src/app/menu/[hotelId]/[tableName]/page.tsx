@@ -549,8 +549,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
             </div>
             <span className="bg-amber-400 text-slate-950 font-extrabold px-3.5 py-1.5 rounded-xl text-sm">{tableName}</span>
           </div>
-          {hotel.settings?.wifi !== false && hotel.wifi_pass && (
-            {vipActive && <p className="text-xs font-extrabold text-amber-200 mt-1">🥂 VIP / AC केबिन मेनू {vipPct > 0 ? `(+${vipPct}% AC दर)` : ""}</p>}
+          {vipActive && <p className="text-xs font-extrabold text-amber-200 mt-1">🥂 VIP / AC केबिन मेनू {vipPct > 0 ? `(+${vipPct}% AC दर)` : ""}</p>}
           {isPreOrderMode && (
             <div className="mt-2 bg-black/30 rounded-xl p-2.5 space-y-2 text-xs">
               <div className="flex gap-2">
@@ -560,7 +559,8 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               <input value={preBookTime} onChange={(e) => setPreBookTime(e.target.value)} placeholder="येण्याची वेळ (उदा. 8:30 PM)" className="w-full rounded-lg px-2.5 py-1.5 text-xs text-gray-900 bg-white" />
             </div>
           )}
-          <p className="text-xs text-white/95 mt-2 bg-black/25 rounded-lg px-3 py-1.5 inline-block">
+          {hotel.settings?.wifi !== false && hotel.wifi_pass && (
+            <p className="text-xs text-white/95 mt-2 bg-black/25 rounded-lg px-3 py-1.5 inline-block">
               📶 {t.wifi} <span className="font-bold">{hotel.wifi_pass}</span>
             </p>
           )}
