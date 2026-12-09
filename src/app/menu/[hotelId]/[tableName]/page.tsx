@@ -902,7 +902,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
             {hotel.settings?.cookingNote !== false && (
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="📝 कुकिंग नोट (उदा. कमी तिखट)..." className="w-full bg-emerald-950 text-white text-sm px-3 py-2 rounded-xl placeholder:text-white/60" />
             )}
-            <button onClick={placeOrder} className="w-full bg-amber-400 text-slate-950 font-extrabold py-3.5 rounded-xl text-base">
+            <button onClick={() => placeOrder(false)} className="w-full bg-amber-400 text-slate-950 font-extrabold py-3.5 rounded-xl text-base">
               {t.bookOrder} (₹{cartTotal})
             </button>
           </div>
