@@ -14,6 +14,8 @@ const PREMIUM_CATALOG = [
   { key: "customBranding", icon: "🎨", title: "कस्टम लोगो व हॉटेल ब्रँड कलर", desc: "हॉटेलचा स्वतःचा लोगो व कस्टम थीम कलर मेनूवर लावा" },
   { key: "waiterTimer", icon: "⏱️", title: "वेटर कॉल रेड टायमर", desc: "ग्राहकाने पाणी/बिल मागवून ३ मिनिटांत न मिळाल्यास लाल अलर्ट टायमर दिसेल" },
   { key: "tablePasscode", icon: "🔐", title: "फेक ऑर्डर सुरक्षा (Table PIN)", desc: "बाहेरून खोट्या ऑर्डर्स रोखण्यासाठी ४-अंकी टेबल पासकोड" },
+  { key: "vipCabin", icon: "🥂", title: "खास VIP टेबल व AC केबिन मोड", desc: "फॅमिली केबिन / AC रूमसाठी वेगळा दर व वेगळा गोल्डन QR कोड" },
+  { key: "preOrder", icon: "📦", title: "प्री-बुकिंग व पार्सल टेक-अवे लिंक", desc: "घरूनच पार्सल ऑर्डर किंवा टेबल प्री-बुकिंगसाठी वेगळी लिंक व QR कार्ड" },
 ];
 
 const OPTIONAL_FEATURES = [
@@ -67,6 +69,10 @@ export default function HotelDashboardPage() {
   const [galDishId, setGalDishId] = useState("");
   const [galUrl1, setGalUrl1] = useState("");
   const [galUrl2, setGalUrl2] = useState("");
+  const [vipCabinName, setVipCabinName] = useState("VIP Cabin 1");
+  const [vipExtraPct, setVipExtraPct] = useState("15");
+  const [vipQrUrl, setVipQrUrl] = useState("");
+  const [preOrderQrUrl, setPreOrderQrUrl] = useState("");
 
   // Menu form
   const [editId, setEditId] = useState<string | null>(null);
@@ -146,6 +152,8 @@ export default function HotelDashboardPage() {
     setTblPassInput(data.settings?.tablePasscode || "");
     setBrandLogoInput(data.logo_url || "");
     setBrandColorInput(data.settings?.brandColor || "#7c2d12");
+    setVipCabinName(data.settings?.vipCabinName || "VIP Cabin 1");
+    setVipExtraPct(String(data.settings?.vipExtraPct ?? "15"));
     const ts = data.settings?.timeSlots;
     if (ts) {
       setSlotMorningStart(ts.morning?.start || "07:00");
@@ -244,15 +252,86 @@ export default function HotelDashboardPage() {
     };
   }, [hotel?.id]);
 
-  useEffect(() => {
-    if (!hotel || tables.length === 0 || typeof window === "undefined") return;
-    const origin = window.location.origin;
-    tables.forEach(async (t) => {
-      const url = `${origin}/menu/${encodeURIComponent(hotel.id)}/${encodeURIComponent(t.table_name)}`;
-      const qr = await QRCode.toDataURL(url, { width: 220, margin: 1 });
-      setTableQrs((prev) => ({ ...prev, [t.id]: qr }));
+  async function buildQrCard(url: string, opts: { topLabel?: string; bottomText: string; golden?: boolean }) {
+    const qrData = await QRCode.toDataURL(url, {
+      width: 320,
+      margin: 1,
+      color: { dark: opts.golden ? "#92400e" : "#0f172a", light: "#ffffff" },
     });
-  }, [tables, hotel?.id]);
+    const canvas = document.createElement("canvas");
+    canvas.width = 460;
+    canvas.height = 560;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return qrData;
+
+    ctx.fillStyle = opts.golden ? "#09090b" : "#ffffff";
+    ctx.fillRect(0, 0, 460, 560);
+
+    ctx.strokeStyle = opts.golden ? "#f59e0b" : "#0f172a";
+    ctx.lineWidth = opts.golden ? 10 : 6;
+    ctx.strokeRect(12, 12, 436, 536);
+
+    ctx.fillStyle = opts.golden ? "#fde68a" : "#0f172a";
+    ctx.font = "bold 24px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(hotel?.name || "TablePe", 230, 52);
+
+    if (opts.topLabel) {
+      ctx.fillStyle = opts.golden ? "#fbbf24" : "#047857";
+      ctx.font = "bold 28px sans-serif";
+      ctx.fillText(opts.topLabel, 230, 92);
+    }
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(70, 110, 320, 320);
+
+    await new Promise<void>((res) => {
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 70, 110, 320, 320);
+        res();
+      };
+      img.src = qrData;
+    });
+
+    ctx.fillStyle = opts.golden ? "#fef3c7" : "#1e293b";
+    ctx.font = "bold 14px sans-serif";
+    const parts = opts.bottomText.split(" • ");
+    let yPos = 465;
+    parts.forEach((line) => {
+      ctx.fillText(line, 230, yPos);
+      yPos += 24;
+    });
+
+    return canvas.toDataURL("image/png");
+  }
+
+  useEffect(() => {
+    if (!hotel || typeof window === "undefined") return;
+    const origin = window.location.origin;
+    tables.forEach((t) => {
+      const url = `${origin}/menu/${encodeURIComponent(hotel.id)}/${encodeURIComponent(t.table_name)}`;
+      buildQrCard(url, {
+        topLabel: t.table_name,
+        bottomText: "तुमचं जेवण ऑर्डर करा • अपना खाना ऑर्डर करें • Order Your Food",
+      }).then((dataUrl) => {
+        setTableQrs((prev) => ({ ...prev, [t.id]: dataUrl }));
+      });
+    });
+
+    const vipUrl = `${origin}/menu/${encodeURIComponent(hotel.id)}/${encodeURIComponent(vipCabinName || "VIP Cabin 1")}?vip=1`;
+    buildQrCard(vipUrl, {
+      topLabel: `👑 ${vipCabinName || "VIP Cabin"}`,
+      bottomText: "तुमचं जेवण ऑर्डर करा • अपना खाना ऑर्डर करें • Order Your Food",
+      golden: true,
+    }).then(setVipQrUrl);
+
+    const preUrl = `${origin}/menu/${encodeURIComponent(hotel.id)}/TakeAway-PreOrder?preorder=1`;
+    buildQrCard(preUrl, {
+      bottomText: "पार्सल व टेबल प्री-बुकिंग करा • पार्सल व टेबल प्री-बुक करें • Pre-Book Table & Parcel",
+      golden: true,
+    }).then(setPreOrderQrUrl);
+  }, [tables, hotel?.id, vipCabinName]);
 
   const todayStr = new Date().toLocaleDateString("en-CA");
   const todayOrders = useMemo(
@@ -564,7 +643,7 @@ export default function HotelDashboardPage() {
   const isPremReady = (k: string) => Boolean(hotel.settings?.premiumUnlocked?.[k] && hotel.settings?.premiumActive?.[k]);
 
   return (
-    <div className={`min-h-screen transition-colors duration-500 ${isPremiumTab ? "bg-gradient-to-br from-amber-950 via-yellow-900 to-amber-950 text-amber-50" : darkMode ? "bg-slate-950 text-white" : "bg-slate-100 text-gray-900"}`}>
+    <div className={`min-h-screen transition-colors duration-500 ${isPremiumTab ? "bg-[radial-gradient(ellipse_at_top,_rgba(251,191,36,0.22),_transparent_55%),linear-gradient(135deg,#09090b_0%,#1c1507_50%,#09090b_100%)] text-amber-50" : darkMode ? "bg-slate-950 text-white" : "bg-slate-100 text-gray-900"}`}>
     {isPremiumTab && <div key={sweepKey} className="tp-golden-sweep" />}
     <div className="relative z-10 max-w-5xl mx-auto p-3 sm:p-5 space-y-4 pb-20">
       {toast && (
@@ -1679,6 +1758,60 @@ export default function HotelDashboardPage() {
                     <p className="pt-2 border-t border-amber-400/30 text-[11px] text-emerald-200 font-bold">
                       ✅ सक्रिय — ३ मिनिटांपेक्षा जास्त उशीर झाल्यास लाईव्ह ऑर्डर्सवर लाल टायमर अलर्ट दिसेल.
                     </p>
+                  )}
+
+                  {isOpenNow && pf.key === "vipCabin" && (
+                    <div className="pt-2.5 border-t border-amber-400/30 space-y-2.5">
+                      <div className="grid grid-cols-2 gap-2">
+                        <input value={vipCabinName} onChange={(e) => setVipCabinName(e.target.value)} placeholder="केबिन नाव (उदा. AC Cabin 1)" className="rounded-lg px-2.5 py-1.5 text-xs bg-black/60 border border-amber-400/40 text-white" />
+                        <input value={vipExtraPct} onChange={(e) => setVipExtraPct(e.target.value)} type="number" placeholder="जादा % दर (उदा. 15)" className="rounded-lg px-2.5 py-1.5 text-xs bg-black/60 border border-amber-400/40 text-white" />
+                      </div>
+                      <button
+                        onClick={() => updateHotelSettings({ vipCabinName: vipCabinName.trim() || "VIP Cabin 1", vipExtraPct: Number(vipExtraPct || 0) }, "VIP केबिन दर सेव्ह झाला ✅")}
+                        className="w-full bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-300 text-slate-950 font-black py-1.5 rounded-xl text-xs"
+                      >
+                        केबिन व दर (+{vipExtraPct || 0}%) सेव्ह करा
+                      </button>
+                      {vipQrUrl && (
+                        <div className="flex items-center gap-3 bg-black/50 p-2.5 rounded-xl border border-amber-400/40">
+                          <img src={vipQrUrl} alt="VIP QR" className="w-20 h-24 rounded-lg object-cover border border-amber-300" />
+                          <div className="flex-1 space-y-1.5">
+                            <p className="text-[11px] font-bold text-amber-200">👑 गोल्डन VIP QR कार्ड तयार आहे</p>
+                            <a href={vipQrUrl} download={`${hotel.name}_VIP_${vipCabinName}_QR.png`} className="inline-block bg-amber-300 text-slate-950 font-black px-3 py-1.5 rounded-lg text-[11px]">
+                              ⬇️ गोल्डन QR डाऊनलोड
+                            </a>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {isOpenNow && pf.key === "preOrder" && (
+                    <div className="pt-2.5 border-t border-amber-400/30 space-y-2.5">
+                      {preOrderQrUrl && (
+                        <div className="flex items-center gap-3 bg-black/50 p-2.5 rounded-xl border border-amber-400/40">
+                          <img src={preOrderQrUrl} alt="PreOrder QR" className="w-20 h-24 rounded-lg object-cover border border-amber-300" />
+                          <div className="flex-1 space-y-1.5">
+                            <p className="text-[11px] font-bold text-amber-200">📦 प्री-बुकिंग व पार्सल QR (टेबल नंबरशिवाय)</p>
+                            <div className="flex flex-wrap gap-1.5">
+                              <a href={preOrderQrUrl} download={`${hotel.name}_PreOrder_QR.png`} className="bg-amber-300 text-slate-950 font-black px-2.5 py-1 rounded-lg text-[11px]">
+                                ⬇️ QR डाऊनलोड
+                              </a>
+                              <button
+                                onClick={() => {
+                                  const link = `${window.location.origin}/menu/${encodeURIComponent(hotel.id)}/TakeAway-PreOrder?preorder=1`;
+                                  navigator.clipboard.writeText(link);
+                                  showToast("प्री-बुकिंग लिंक कॉपी झाली ✅");
+                                }}
+                                className="bg-white/15 text-amber-100 font-bold px-2.5 py-1 rounded-lg text-[11px] border border-amber-300/40"
+                              >
+                                🔗 लिंक कॉपी
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               );

@@ -11,6 +11,8 @@ const PREMIUM_LIST = [
   { key: "customBranding", label: "🎨 कस्टम लोगो/कलर" },
   { key: "waiterTimer", label: "⏱️ वेटर कॉल टायमर" },
   { key: "tablePasscode", label: "🔐 टेबल पासकोड" },
+  { key: "vipCabin", label: "🥂 VIP / AC केबिन" },
+  { key: "preOrder", label: "📦 प्री-बुकिंग व पार्सल" },
 ];
 
 export default function HQControlPage() {

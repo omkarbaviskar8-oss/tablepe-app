@@ -9,6 +9,10 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const hotelId = decodeURIComponent(params.hotelId);
   const tableName = decodeURIComponent(params.tableName);
   const storageKey = `tablepe_state_${hotelId}_${tableName}`;
+  const [isVipMode, setIsVipMode] = useState(false);
+  const [isPreOrderMode, setIsPreOrderMode] = useState(false);
+  const [preBookType, setPreBookType] = useState<"parcel" | "table">("parcel");
+  const [preBookTime, setPreBookTime] = useState("");
 
   const [hotel, setHotel] = useState<any>(null);
   const [menu, setMenu] = useState<any[]>([]);
@@ -97,6 +101,14 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     const { data: m } = await supabase.from("menu_items").select("*").eq("hotel_id", hotelId);
     if (m) setMenu(m);
   }
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("vip") === "1") setIsVipMode(true);
+      if (sp.get("preorder") === "1") setIsPreOrderMode(true);
+    }
+  }, []);
 
   useEffect(() => {
     async function load() {
@@ -216,6 +228,9 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const combos: any[] = hotel.settings?.comboOffer ? hotel.settings?.combos || [] : [];
   const coupons: any[] = isGoldOrDiamond && hotel.settings?.couponsEnabled ? hotel.settings?.coupons || [] : [];
   const dishTitle = (item: any) => (lang === "hi" && item.name_hi ? item.name_hi : lang === "en" && item.name_en ? item.name_en : item.name_mr || "");
+  const vipActive = isVipMode && Boolean(hotel.settings?.premiumUnlocked?.vipCabin && hotel.settings?.premiumActive?.vipCabin);
+  const vipPct = vipActive ? Number(hotel.settings?.vipExtraPct || 0) : 0;
+  const getPrice = (base: number) => (vipPct > 0 ? Math.round(base + (base * vipPct) / 100) : base);
 
   // Time-based slot check (Gold / Diamond)
   const nowHHMM = new Date().toTimeString().slice(0, 5);
@@ -269,7 +284,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       const m = menu.find((x) => x.id === id);
       if (!m) return;
       const isHalf = size === "half" && m.half_price;
-      const price = isHalf ? m.half_price : m.full_price;
+      const price = getPrice(Number(isHalf ? m.half_price : m.full_price));
       const sp = showSpice && spiceItems[id] ? ` [${spiceItems[id]}]` : "";
       const name = `${dishTitle(m)} (${isHalf ? "Half" : "Full"})${sp}${parcelItems[id] ? " [Parcel]" : ""}`;
       items.push({ id: key, name, price, qty });
@@ -282,7 +297,8 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       const { data } = await supabase.from("orders").update({ items, subtotal, gst, total, cooking_note: note }).eq("id", order.id).select().single();
       if (data) setOrder(data);
     } else {
-      const { data } = await supabase.from("orders").insert({ hotel_id: hotelId, table_name: tableName, items, subtotal, gst, total, cooking_note: note }).select().single();
+      const finalNote = isPreOrderMode ? `[${preBookType === "parcel" ? "📦 पार्सल टेक-अवे" : "🪑 टेबल प्री-बुकिंग"} ${preBookTime ? `वेळ: ${preBookTime}` : ""}] ${note}`.trim() : note;
+      const { data } = await supabase.from("orders").insert({ hotel_id: hotelId, table_name: isPreOrderMode ? (preBookType === "parcel" ? "Pre-Order Parcel" : "Table Pre-Book") : tableName, items, subtotal, gst, total, cooking_note: finalNote, is_parcel: isPreOrderMode && preBookType === "parcel" }).select().single();
       if (data) setOrder(data);
     }
     await supabase.from("hotel_tables").update({ status: "ordered" }).eq("hotel_id", hotelId).eq("table_name", tableName);
@@ -534,7 +550,17 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
             <span className="bg-amber-400 text-slate-950 font-extrabold px-3.5 py-1.5 rounded-xl text-sm">{tableName}</span>
           </div>
           {hotel.settings?.wifi !== false && hotel.wifi_pass && (
-            <p className="text-xs text-white/95 mt-2 bg-black/25 rounded-lg px-3 py-1.5 inline-block">
+            {vipActive && <p className="text-xs font-extrabold text-amber-200 mt-1">🥂 VIP / AC केबिन मेनू {vipPct > 0 ? `(+${vipPct}% AC दर)` : ""}</p>}
+          {isPreOrderMode && (
+            <div className="mt-2 bg-black/30 rounded-xl p-2.5 space-y-2 text-xs">
+              <div className="flex gap-2">
+                <button onClick={() => setPreBookType("parcel")} className={`flex-1 py-1.5 rounded-lg font-extrabold ${preBookType === "parcel" ? "bg-amber-400 text-slate-950" : "bg-white/15 text-white"}`}>📦 पार्सल टेक-अवे</button>
+                <button onClick={() => setPreBookType("table")} className={`flex-1 py-1.5 rounded-lg font-extrabold ${preBookType === "table" ? "bg-amber-400 text-slate-950" : "bg-white/15 text-white"}`}>🪑 टेबल प्री-बुकिंग</button>
+              </div>
+              <input value={preBookTime} onChange={(e) => setPreBookTime(e.target.value)} placeholder="येण्याची वेळ (उदा. 8:30 PM)" className="w-full rounded-lg px-2.5 py-1.5 text-xs text-gray-900 bg-white" />
+            </div>
+          )}
+          <p className="text-xs text-white/95 mt-2 bg-black/25 rounded-lg px-3 py-1.5 inline-block">
               📶 {t.wifi} <span className="font-bold">{hotel.wifi_pass}</span>
             </p>
           )}
@@ -840,7 +866,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                       <span className="inline-block bg-sky-100 text-sky-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">⏱️ ~{hotel.settings.prepTimes[item.id]} मिनिटे</span>
                     )}
                   </div>
-                  <p className="text-sm font-extrabold text-emerald-700">Full ₹{item.full_price} {item.half_price ? `| Half ₹${item.half_price}` : ""}</p>
+                  <p className="text-sm font-extrabold text-emerald-700">Full ₹{getPrice(Number(item.full_price))} {item.half_price ? `| Half ₹${item.half_price}` : ""}</p>
                   {!item.out_of_stock ? (
                     <div className="flex flex-wrap gap-2 items-center">
                       <div className="flex items-center gap-1">
