@@ -197,4 +197,3 @@ export default function HQControlPage() {
     </div>
   );
 }
-EOF
