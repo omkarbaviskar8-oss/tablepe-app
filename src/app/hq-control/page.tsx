@@ -41,23 +41,14 @@ export default function HQControlPage() {
     setTimeout(() => setToast(""), 2000);
   }
 
-  async function togglePremiumUnlock(h: any, key: string) {
-    const prevUnlocked = h.settings?.premiumUnlocked || {};
-    const nextUnlocked = { ...prevUnlocked, [key]: !prevUnlocked[key] };
-    const nextSettings = { ...(h.settings || {}), premiumUnlocked: nextUnlocked };
+  async function togglePremiumMaster(h: any) {
+    const nextEnabled = !Boolean(h.settings?.premiumEnabled);
+    const nextUnlocked: Record<string, boolean> = {};
+    PREMIUM_LIST.forEach((p) => { nextUnlocked[p.key] = nextEnabled; });
+    const nextSettings = { ...(h.settings || {}), premiumEnabled: nextEnabled, premiumUnlocked: nextUnlocked };
     const { error } = await supabase.from("hotels").update({ settings: nextSettings }).eq("id", h.id);
     if (error) setToast("Premium अपडेट एरर ❌");
-    else setToast(nextUnlocked[key] ? "👑 Premium अनलॉक केले ✅" : "🔒 Premium लॉक केले");
-    setTimeout(() => setToast(""), 2000);
-    loadHotels();
-  }
-
-  async function toggleAllPremium(h: any, enable: boolean) {
-    const nextUnlocked: Record<string, boolean> = {};
-    PREMIUM_LIST.forEach((p) => { nextUnlocked[p.key] = enable; });
-    const nextSettings = { ...(h.settings || {}), premiumUnlocked: nextUnlocked };
-    await supabase.from("hotels").update({ settings: nextSettings }).eq("id", h.id);
-    setToast(enable ? "👑 सर्व Premium अनलॉक केले ✅" : "🔒 सर्व Premium बंद केले");
+    else setToast(nextEnabled ? "👑 Premium पॅक चालू केले ✅" : "🔒 Premium पॅक बंद केले");
     setTimeout(() => setToast(""), 2000);
     loadHotels();
   }
@@ -170,29 +161,16 @@ export default function HQControlPage() {
                 🎄 {h.festival_theme === "christmas" ? "Normal" : "Christmas"}
               </button>
             </div>
-            <div className="bg-amber-50 border border-amber-300 rounded-xl p-2.5 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-extrabold text-amber-950 text-[11px]">👑 Premium Add-ons (HQ चावी)</span>
-                <div className="flex gap-1">
-                  <button onClick={() => toggleAllPremium(h, true)} className="bg-amber-500 text-slate-950 font-extrabold px-2 py-0.5 rounded text-[10px]">All ON</button>
-                  <button onClick={() => toggleAllPremium(h, false)} className="bg-gray-200 text-gray-800 font-bold px-2 py-0.5 rounded text-[10px]">All OFF</button>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {PREMIUM_LIST.map((p) => {
-                  const unlocked = Boolean(h.settings?.premiumUnlocked?.[p.key]);
-                  return (
-                    <button
-                      key={p.key}
-                      onClick={() => togglePremiumUnlock(h, p.key)}
-                      className={`px-2 py-1 rounded-lg text-[10px] font-bold border ${unlocked ? "bg-amber-400 text-slate-950 border-amber-500 shadow-sm" : "bg-white text-gray-600 border-gray-300"}`}
-                    >
-                      {unlocked ? "🔓" : "🔒"} {p.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <button
+              onClick={() => togglePremiumMaster(h)}
+              className={`w-full py-2.5 rounded-xl font-black text-xs border transition-all ${
+                h.settings?.premiumEnabled
+                  ? "bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-300 text-slate-950 border-amber-500 shadow"
+                  : "bg-slate-900 text-amber-200 border-slate-700"
+              }`}
+            >
+              {h.settings?.premiumEnabled ? "👑 Premium पॅक: चालू (ON) — बंद करण्यासाठी दाबा" : "🔒 Premium पॅक: बंद (OFF) — चालू करण्यासाठी दाबा"}
+            </button>
           </div>
         ))}
       </div>

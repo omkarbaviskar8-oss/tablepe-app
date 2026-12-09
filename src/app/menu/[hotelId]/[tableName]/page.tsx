@@ -228,7 +228,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const combos: any[] = hotel.settings?.comboOffer ? hotel.settings?.combos || [] : [];
   const coupons: any[] = isGoldOrDiamond && hotel.settings?.couponsEnabled ? hotel.settings?.coupons || [] : [];
   const dishTitle = (item: any) => (lang === "hi" && item.name_hi ? item.name_hi : lang === "en" && item.name_en ? item.name_en : item.name_mr || "");
-  const vipActive = isVipMode && Boolean(hotel.settings?.premiumUnlocked?.vipCabin && hotel.settings?.premiumActive?.vipCabin);
+  const vipActive = isVipMode && Boolean((hotel.settings?.premiumEnabled || hotel.settings?.premiumUnlocked?.vipCabin) && hotel.settings?.premiumActive?.vipCabin);
   const vipPct = vipActive ? Number(hotel.settings?.vipExtraPct || 0) : 0;
   const getPrice = (base: number) => (vipPct > 0 ? Math.round(base + (base * vipPct) / 100) : base);
 
@@ -266,7 +266,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   }
 
   async function placeOrder(bypassCode = false) {
-    const needCode = Boolean(hotel?.settings?.premiumUnlocked?.tablePasscode && hotel?.settings?.premiumActive?.tablePasscode && hotel?.settings?.tablePasscode);
+    const needCode = Boolean((hotel?.settings?.premiumEnabled || hotel?.settings?.premiumUnlocked?.tablePasscode) && hotel?.settings?.premiumActive?.tablePasscode && hotel?.settings?.tablePasscode);
     if (needCode && !bypassCode && tableCodeInput.trim() !== String(hotel.settings.tablePasscode)) {
       setShowCodeModal(true);
       return;
@@ -538,7 +538,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           </div>
         )}
 
-        <div style={hotel.settings?.premiumUnlocked?.customBranding && hotel.settings?.premiumActive?.customBranding && hotel.settings?.brandColor ? { background: hotel.settings.brandColor } : undefined} className={`bg-gradient-to-br ${THEME_GRADIENTS[hotel.theme] || THEME_GRADIENTS.emerald} text-white rounded-2xl p-4 shadow-lg border border-white/20 backdrop-blur-sm`}>
+        <div style={(hotel.settings?.premiumEnabled || hotel.settings?.premiumUnlocked?.customBranding) && hotel.settings?.premiumActive?.customBranding && hotel.settings?.brandColor ? { background: hotel.settings.brandColor } : undefined} className={`bg-gradient-to-br ${THEME_GRADIENTS[hotel.theme] || THEME_GRADIENTS.emerald} text-white rounded-2xl p-4 shadow-lg border border-white/20 backdrop-blur-sm`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <img src={hotel.logo_url || "/logo.jpg"} alt={hotel.name} className="w-11 h-11 rounded-xl object-cover" />
@@ -843,7 +843,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                     src={item.image_url || "/logo.jpg"}
                     alt={dishTitle(item)}
                     onClick={() => {
-                      if (hotel.settings?.premiumUnlocked?.photoGallery && hotel.settings?.premiumActive?.photoGallery) {
+                      if ((hotel.settings?.premiumEnabled || hotel.settings?.premiumUnlocked?.photoGallery) && hotel.settings?.premiumActive?.photoGallery) {
                         const extras: string[] = hotel.settings?.dishGalleries?.[item.id] || [];
                         const allImgs = [item.image_url || "/logo.jpg", ...extras].filter(Boolean);
                         if (allImgs.length > 0) setGalleryImgs(allImgs);
@@ -851,7 +851,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                     }}
                     className="w-20 h-20 rounded-xl object-cover cursor-pointer"
                   />
-                  {hotel.settings?.premiumUnlocked?.photoGallery && hotel.settings?.premiumActive?.photoGallery && (hotel.settings?.dishGalleries?.[item.id]?.length || 0) > 0 && (
+                  {(hotel.settings?.premiumEnabled || hotel.settings?.premiumUnlocked?.photoGallery) && hotel.settings?.premiumActive?.photoGallery && (hotel.settings?.dishGalleries?.[item.id]?.length || 0) > 0 && (
                     <span className="absolute -bottom-1 right-0 bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded-full shadow">📸 +{hotel.settings.dishGalleries[item.id].length}</span>
                   )}
                 </div>

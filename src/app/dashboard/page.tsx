@@ -185,7 +185,7 @@ export default function HotelDashboardPage() {
     }
     const { data: allHotels } = await supabase.from("hotels").select("*");
     const mgrHotel = (allHotels || []).find(
-      (h: any) => h.settings?.premiumUnlocked?.managerPin && h.settings?.premiumActive?.managerPin && String(h.settings?.managerPin || "") === targetPin
+      (h: any) => (h.settings?.premiumEnabled || h.settings?.premiumUnlocked?.managerPin) && h.settings?.premiumActive?.managerPin && String(h.settings?.managerPin || "") === targetPin
     );
     if (mgrHotel) {
       if (!mgrHotel.active_by_admin) return setErr("तुमचे खाते तात्पुरते बंद आहे.");
@@ -414,7 +414,7 @@ export default function HotelDashboardPage() {
   async function freeTable(tableName: string) {
     await supabase.from("orders").update({ status: "completed", pay_status: "paid", pay_mode: "cash" }).eq("hotel_id", hotel.id).eq("table_name", tableName).neq("pay_status", "paid");
     await supabase.from("hotel_tables").update({ status: "free" }).eq("hotel_id", hotel.id).eq("table_name", tableName);
-    if (hotel.settings?.premiumUnlocked?.auditLog && hotel.settings?.premiumActive?.auditLog) {
+    if ((hotel.settings?.premiumEnabled || hotel.settings?.premiumUnlocked?.auditLog) && hotel.settings?.premiumActive?.auditLog) {
       const logs = [{ time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), date: todayStr, actor: isManagerMode ? "Manager" : "Owner", action: `${tableName} मोकळा / Paid (Cash)` }, ...(hotel.settings?.auditLogs || [])].slice(0, 50);
       await updateHotelSettings({ auditLogs: logs });
     }
@@ -640,7 +640,8 @@ export default function HotelDashboardPage() {
   }
 
   const isPremiumTab = tab === "premium";
-  const isPremReady = (k: string) => Boolean(hotel.settings?.premiumUnlocked?.[k] && hotel.settings?.premiumActive?.[k]);
+  const isPremUnlocked = (k: string) => Boolean(hotel.settings?.premiumEnabled || hotel.settings?.premiumUnlocked?.[k]);
+  const isPremReady = (k: string) => Boolean(isPremUnlocked(k) && hotel.settings?.premiumActive?.[k]);
 
   return (
     <div className={`min-h-screen transition-colors duration-500 ${isPremiumTab ? "bg-[radial-gradient(ellipse_at_top,_rgba(251,191,36,0.22),_transparent_55%),linear-gradient(135deg,#09090b_0%,#1c1507_50%,#09090b_100%)] text-amber-50" : darkMode ? "bg-slate-950 text-white" : "bg-slate-100 text-gray-900"}`}>
@@ -1572,7 +1573,7 @@ export default function HotelDashboardPage() {
 
           <div className="grid sm:grid-cols-2 gap-3.5 items-start">
             {PREMIUM_CATALOG.map((pf) => {
-              const unlocked = Boolean(hotel.settings?.premiumUnlocked?.[pf.key]);
+              const unlocked = isPremUnlocked(pf.key);
               const active = Boolean(hotel.settings?.premiumActive?.[pf.key]);
               const isOpenNow = unlocked && active;
               return (
