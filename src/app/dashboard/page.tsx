@@ -185,7 +185,7 @@ export default function HotelDashboardPage() {
     }
     const { data: allHotels } = await supabase.from("hotels").select("*");
     const mgrHotel = (allHotels || []).find(
-      (h: any) => (h.settings?.premiumEnabled || h.settings?.premiumUnlocked?.managerPin) && h.settings?.premiumActive?.managerPin && String(h.settings?.managerPin || "") === targetPin
+      (h: any) => (typeof h.settings?.premiumEnabled === "boolean" ? h.settings.premiumEnabled : Boolean(h.settings?.premiumUnlocked?.managerPin)) && h.settings?.premiumActive?.managerPin && String(h.settings?.managerPin || "") === targetPin
     );
     if (mgrHotel) {
       if (!mgrHotel.active_by_admin) return setErr("तुमचे खाते तात्पुरते बंद आहे.");
@@ -414,7 +414,7 @@ export default function HotelDashboardPage() {
   async function freeTable(tableName: string) {
     await supabase.from("orders").update({ status: "completed", pay_status: "paid", pay_mode: "cash" }).eq("hotel_id", hotel.id).eq("table_name", tableName).neq("pay_status", "paid");
     await supabase.from("hotel_tables").update({ status: "free" }).eq("hotel_id", hotel.id).eq("table_name", tableName);
-    if ((hotel.settings?.premiumEnabled || hotel.settings?.premiumUnlocked?.auditLog) && hotel.settings?.premiumActive?.auditLog) {
+    if ((typeof hotel.settings?.premiumEnabled === "boolean" ? hotel.settings.premiumEnabled : Boolean(hotel.settings?.premiumUnlocked?.auditLog)) && hotel.settings?.premiumActive?.auditLog) {
       const logs = [{ time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), date: todayStr, actor: isManagerMode ? "Manager" : "Owner", action: `${tableName} मोकळा / Paid (Cash)` }, ...(hotel.settings?.auditLogs || [])].slice(0, 50);
       await updateHotelSettings({ auditLogs: logs });
     }
@@ -640,7 +640,7 @@ export default function HotelDashboardPage() {
   }
 
   const isPremiumTab = tab === "premium";
-  const isPremUnlocked = (k: string) => Boolean(hotel.settings?.premiumEnabled || hotel.settings?.premiumUnlocked?.[k]);
+  const isPremUnlocked = (k: string) => typeof hotel.settings?.premiumEnabled === "boolean" ? hotel.settings.premiumEnabled : Boolean(hotel.settings?.premiumUnlocked?.[k]);
   const isPremReady = (k: string) => Boolean(isPremUnlocked(k) && hotel.settings?.premiumActive?.[k]);
 
   return (
@@ -1583,8 +1583,8 @@ export default function HotelDashboardPage() {
                       <h3 className="font-extrabold text-base text-amber-100">{pf.icon} {pf.title}</h3>
                       <p className="text-xs text-amber-200/80">{pf.desc}</p>
                       {!unlocked && (
-                        <span className="inline-block mt-1 text-[11px] font-extrabold bg-red-500/25 text-red-200 border border-red-400/40 px-2.5 py-0.5 rounded-full">
-                          🔒 Locked — HQ अ‍ॅडमिनकडून अनलॉक करा
+                        <span className="inline-block mt-1 text-[11px] font-extrabold bg-amber-500/15 text-amber-200 border border-amber-400/35 px-2.5 py-0.5 rounded-full">
+                          👑 Premium पॅक फीचर — अ‍ॅक्टिव्हेट करण्यासाठी TablePe सपोर्टशी संपर्क साधा
                         </span>
                       )}
                     </div>

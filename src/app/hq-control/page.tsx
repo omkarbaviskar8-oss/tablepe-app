@@ -163,13 +163,16 @@ export default function HQControlPage() {
             </div>
             <button
               onClick={() => togglePremiumMaster(h)}
-              className={`w-full py-2.5 rounded-xl font-black text-xs border transition-all ${
+              className={`w-full py-2.5 px-3.5 rounded-xl font-black text-xs border transition-all flex items-center justify-between ${
                 h.settings?.premiumEnabled
                   ? "bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-300 text-slate-950 border-amber-500 shadow"
                   : "bg-slate-900 text-amber-200 border-slate-700"
               }`}
             >
-              {h.settings?.premiumEnabled ? "👑 Premium पॅक: चालू (ON) — बंद करण्यासाठी दाबा" : "🔒 Premium पॅक: बंद (OFF) — चालू करण्यासाठी दाबा"}
+              <span>👑 Premium Add-ons (सर्व फीचर्स)</span>
+              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black ${h.settings?.premiumEnabled ? "bg-slate-950 text-amber-300" : "bg-amber-400/20 text-amber-200"}`}>
+                {h.settings?.premiumEnabled ? "ON ✅" : "OFF 🔒"}
+              </span>
             </button>
           </div>
         ))}
