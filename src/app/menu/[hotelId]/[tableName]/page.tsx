@@ -27,6 +27,17 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const [note, setNote] = useState("");
   const [splitCount, setSplitCount] = useState(1);
   const [greenMsg, setGreenMsg] = useState<string | null>(null);
+  const [greenClosing, setGreenClosing] = useState(false);
+
+  function closeGreenOverlay() {
+    if (greenClosing) return;
+    setGreenClosing(true);
+    setTimeout(() => {
+      setGreenMsg(null);
+      setGreenClosing(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }, 360);
+  }
   const [onlineTimer, setOnlineTimer] = useState<number | null>(null);
   const [cashTimer, setCashTimer] = useState<number | null>(null);
   const [upiQr, setUpiQr] = useState<string>("");
@@ -494,10 +505,26 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         )}
 
         {greenMsg && (
-          <div className="fixed inset-0 z-50 bg-emerald-600 text-white flex flex-col items-center justify-center p-6 text-center">
-            <div className="text-6xl mb-3">✅</div>
-            <h2 className="text-2xl font-extrabold">{greenMsg}</h2>
-            <button onClick={() => { setGreenMsg(null); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="mt-6 bg-white text-emerald-800 font-extrabold px-8 py-3.5 rounded-2xl text-base">पुढे जा</button>
+          <div className={`fixed inset-0 z-50 bg-gradient-to-br from-emerald-500 via-emerald-700 to-teal-900 text-white flex flex-col items-center justify-center p-6 text-center overflow-hidden ${greenClosing ? "tp-green-backdrop-out" : "tp-green-backdrop-in"}`}>
+            <div className="absolute w-80 h-80 rounded-full bg-emerald-300/20 blur-3xl pointer-events-none" />
+            <div className={`relative flex flex-col items-center max-w-xs w-full ${greenClosing ? "tp-green-card-out" : "tp-green-card-in"}`}>
+              <div className="relative w-32 h-32 flex items-center justify-center mb-6">
+                <div className="absolute inset-0 rounded-full border-2 border-white/45 tp-tick-ring-1" />
+                <div className="absolute inset-0 rounded-full border-2 border-emerald-200/35 tp-tick-ring-2" />
+                <div className="w-28 h-28 rounded-full bg-white/15 backdrop-blur-md border border-white/30 shadow-2xl flex items-center justify-center">
+                  <svg className="w-20 h-20" viewBox="0 0 100 100" fill="none">
+                    <circle cx="50" cy="50" r="44" stroke="rgba(255,255,255,0.22)" strokeWidth="6" />
+                    <circle cx="50" cy="50" r="44" stroke="#ffffff" strokeWidth="6" strokeLinecap="round" transform="rotate(-90 50 50)" className="tp-tick-circle" />
+                    <path d="M30 52 L44 66 L72 36" stroke="#ffffff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" className="tp-tick-check" />
+                  </svg>
+                </div>
+              </div>
+              <h2 className="text-2xl font-extrabold tracking-tight drop-shadow-md tp-tick-text-1">{greenMsg}</h2>
+              <p className="mt-1.5 text-xs font-semibold text-emerald-100/90 tracking-wide tp-tick-text-1">TablePe • Verified</p>
+              <button onClick={closeGreenOverlay} className="mt-7 bg-white text-emerald-900 font-extrabold px-9 py-3.5 rounded-2xl text-base shadow-xl shadow-emerald-950/30 active:scale-95 transition-transform tp-tick-text-2">
+                पुढे जा →
+              </button>
+            </div>
           </div>
         )}
 
