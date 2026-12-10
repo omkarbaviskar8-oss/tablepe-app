@@ -38,6 +38,14 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       window.scrollTo({ top: 0, behavior: "smooth" });
     }, 360);
   }
+
+  useEffect(() => {
+    if (!greenMsg) return;
+    const id = setTimeout(() => {
+      closeGreenOverlay();
+    }, 3500);
+    return () => clearTimeout(id);
+  }, [greenMsg]);
   const [onlineTimer, setOnlineTimer] = useState<number | null>(null);
   const [cashTimer, setCashTimer] = useState<number | null>(null);
   const [upiQr, setUpiQr] = useState<string>("");
@@ -520,10 +528,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                 </div>
               </div>
               <h2 className="text-2xl font-extrabold tracking-tight drop-shadow-md tp-tick-text-1">{greenMsg}</h2>
-              <p className="mt-1.5 text-xs font-semibold text-emerald-100/90 tracking-wide tp-tick-text-1">TablePe • Verified</p>
-              <button onClick={closeGreenOverlay} className="mt-7 bg-white text-emerald-900 font-extrabold px-9 py-3.5 rounded-2xl text-base shadow-xl shadow-emerald-950/30 active:scale-95 transition-transform tp-tick-text-2">
-                पुढे जा →
-              </button>
+              <p className="mt-2 text-xs font-semibold text-emerald-100/90 tracking-wide tp-tick-text-2">TablePe • Verified</p>
             </div>
           </div>
         )}
@@ -668,16 +673,21 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
             <div className="space-y-2">
               <p className="text-xs font-extrabold text-gray-800">{t.payModeQ}</p>
               <div className="grid grid-cols-2 gap-2.5">
-                <button onClick={() => { setOnlineTimer(null); setCashTimer(35); }} className="bg-amber-500 text-white font-extrabold py-3.5 rounded-2xl text-sm">{t.cashBtn}</button>
+                <button onClick={() => { setOnlineTimer(null); setCashTimer(20); }} className="bg-amber-500 text-white font-extrabold py-3.5 rounded-2xl text-sm">{t.cashBtn}</button>
                 <button onClick={() => { setCashTimer(null); setOnlineTimer(60); }} className="bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-sm">{t.onlineBtn}</button>
               </div>
             </div>
 
             {cashTimer !== null && (
-              <div className="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4 text-center space-y-2.5">
+              <div className="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4 text-center space-y-3">
                 <p className="text-sm font-extrabold text-emerald-950">{t.cashCounterMsg}</p>
                 <p className="text-xs font-bold text-emerald-700">{t.cashTimerSub}</p>
-                <p className="text-3xl font-black text-emerald-800 font-mono">00:{String(cashTimer).padStart(2, "0")}</p>
+                <div className="w-full h-2.5 bg-emerald-200/80 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-1000 ease-linear"
+                    style={{ width: `${Math.min(100, Math.max(5, ((20 - cashTimer) / 20) * 100))}%` }}
+                  />
+                </div>
               </div>
             )}
 
