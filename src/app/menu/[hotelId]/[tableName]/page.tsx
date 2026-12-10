@@ -28,6 +28,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const [splitCount, setSplitCount] = useState(1);
   const [greenMsg, setGreenMsg] = useState<string | null>(null);
   const [onlineTimer, setOnlineTimer] = useState<number | null>(null);
+  const [cashTimer, setCashTimer] = useState<number | null>(null);
   const [upiQr, setUpiQr] = useState<string>("");
   const [waNumber, setWaNumber] = useState("");
   const [serviceMsg, setServiceMsg] = useState("");
@@ -169,6 +170,17 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     const id = setTimeout(() => setOnlineTimer((t) => (t !== null ? t - 1 : null)), 1000);
     return () => clearTimeout(id);
   }, [onlineTimer]);
+
+  useEffect(() => {
+    if (cashTimer === null) return;
+    if (cashTimer <= 0) {
+      setCashTimer(null);
+      completePay("cash");
+      return;
+    }
+    const id = setTimeout(() => setCashTimer((c) => (c !== null ? c - 1 : null)), 1000);
+    return () => clearTimeout(id);
+  }, [cashTimer]);
 
   const rawTotal = Number(order?.total || 0);
   const discountAmt = appliedCoupon ? Math.round((rawTotal * appliedCoupon.percent) / 100) : 0;
@@ -629,10 +641,21 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <button onClick={() => completePay("cash")} className="bg-amber-500 text-white font-extrabold py-3.5 rounded-2xl text-sm">💵 Cash (रोख)</button>
-              <button onClick={() => setOnlineTimer(60)} className="bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-sm">📱 Online (UPI / QR)</button>
+            <div className="space-y-2">
+              <p className="text-xs font-extrabold text-gray-800">{t.payModeQ}</p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button onClick={() => { setOnlineTimer(null); setCashTimer(35); }} className="bg-amber-500 text-white font-extrabold py-3.5 rounded-2xl text-sm">{t.cashBtn}</button>
+                <button onClick={() => { setCashTimer(null); setOnlineTimer(60); }} className="bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-sm">{t.onlineBtn}</button>
+              </div>
             </div>
+
+            {cashTimer !== null && (
+              <div className="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4 text-center space-y-2.5">
+                <p className="text-sm font-extrabold text-emerald-950">{t.cashCounterMsg}</p>
+                <p className="text-xs font-bold text-emerald-700">{t.cashTimerSub}</p>
+                <p className="text-3xl font-black text-emerald-800 font-mono">00:{String(cashTimer).padStart(2, "0")}</p>
+              </div>
+            )}
 
             <button onClick={cancelEntireOrder} className="w-full bg-red-50 border-2 border-red-300 text-red-700 font-extrabold py-2.5 rounded-xl text-xs">
               ❌ संपूर्ण ऑर्डर कॅन्सल करा
@@ -648,15 +671,22 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                     प्रत्येकी वाटा ({splitCount} जण): ₹{perPerson}
                   </div>
                 </div>
-                {upiQr && <img src={upiQr} alt="UPI QR" className="w-56 h-56 mx-auto rounded-2xl border-2 bg-white p-2 shadow" />}
+                {hotel.settings?.upiScannerImg ? (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-extrabold text-emerald-800">📸 हॉटेलचा अधिकृत UPI Scanner स्कॅन करा</p>
+                    <img src={hotel.settings.upiScannerImg} alt="Hotel UPI Scanner" className="w-60 max-h-72 object-contain mx-auto rounded-2xl border-2 border-emerald-300 bg-white p-2 shadow" />
+                  </div>
+                ) : (
+                  upiQr && <img src={upiQr} alt="UPI QR" className="w-56 h-56 mx-auto rounded-2xl border-2 bg-white p-2 shadow" />
+                )}
                 <div className="space-y-2.5">
-                  {hotel.settings?.upiLink !== false && (
+                  {hotel.settings?.upiLink !== false && hotel.upi_id && (
                     <a href={upiDeepLink} className="block w-full bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl text-base shadow">
                       📱 UPI App ने भरा (₹{perPerson})
                     </a>
                   )}
-                  {upiQr && (
-                    <a href={upiQr} download={`TablePe_QR_${perPerson}.png`} className="block w-full bg-slate-900 text-white font-extrabold py-3.5 rounded-2xl text-base shadow">
+                  {(hotel.settings?.upiScannerImg || upiQr) && (
+                    <a href={hotel.settings?.upiScannerImg || upiQr} download={`TablePe_QR_${perPerson}.png`} className="block w-full bg-slate-900 text-white font-extrabold py-3.5 rounded-2xl text-base shadow">
                       ⬇️ QR डाउनलोड करा
                     </a>
                   )}

@@ -122,6 +122,7 @@ export default function HotelDashboardPage() {
   const [tableQrs, setTableQrs] = useState<Record<string, string>>({});
   const [wifiPass, setWifiPass] = useState("");
   const [upiId, setUpiId] = useState("");
+  const [upiScannerImg, setUpiScannerImg] = useState("");
   const [reviewUrl, setReviewUrl] = useState("");
   const [promoEnabled, setPromoEnabled] = useState(false);
   const [promoText, setPromoText] = useState("");
@@ -144,6 +145,7 @@ export default function HotelDashboardPage() {
     setHotel(data);
     setWifiPass(data.wifi_pass || "");
     setUpiId(data.upi_id || "");
+    setUpiScannerImg(data.settings?.upiScannerImg || "");
     setReviewUrl(data.google_review_url || "");
     setPromoEnabled(Boolean(data.promo_ad?.enabled));
     setPromoText(data.promo_ad?.text || "");
@@ -475,6 +477,28 @@ export default function HotelDashboardPage() {
     reader.readAsDataURL(file);
   }
 
+  function handleUpiScannerUpload(file: File) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 520;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          setUpiScannerImg(canvas.toDataURL("image/jpeg", 0.86));
+          showToast("UPI Scanner फोटो निवडला — आता 'सेव्ह करा' दाबा ✅");
+        }
+      };
+      img.src = String(e.target?.result || "");
+    };
+    reader.readAsDataURL(file);
+  }
+
   async function saveDish() {
     if (!dNameMr.trim() || !dFull) return;
     const payload = {
@@ -544,6 +568,7 @@ export default function HotelDashboardPage() {
     const nextPromo = { ...(hotel.promo_ad || { type: "text", url: "" }), enabled: promoEnabled, text: promoText };
     const nextSettings = {
       ...(hotel.settings || {}),
+      upiScannerImg,
       sheetWebhookUrl: sheetUrl.trim(),
       timeSlots: {
         morning: { start: slotMorningStart, end: slotMorningEnd },
@@ -1458,6 +1483,21 @@ export default function HotelDashboardPage() {
               <div>
                 <label className="text-sm font-bold text-gray-700">UPI ID (ऑनलाइन पेमेंटसाठी)</label>
                 <input value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="उदा. 9876543210@ybl" className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white mt-1" />
+              </div>
+              <div className="sm:col-span-2 bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-sm font-bold text-emerald-950">📸 हॉटेलचा UPI Scanner (QR फोटो अपलोड करा)</label>
+                  {upiScannerImg && (
+                    <button type="button" onClick={() => setUpiScannerImg("")} className="text-[11px] font-bold bg-red-100 text-red-700 px-2.5 py-1 rounded-lg">
+                      🗑️ फोटो काढा
+                    </button>
+                  )}
+                </div>
+                <p className="text-[11px] text-emerald-800">PhonePe / GPay / Paytm बिझनेस QR फोटो अपलोड करा — ग्राहक बिल भरताना हाच फोटो दिसेल (नंतर खाली &apos;सेव्ह करा&apos; दाबा).</p>
+                <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && handleUpiScannerUpload(e.target.files[0])} className="w-full border rounded-xl px-3 py-1.5 text-xs text-gray-900 bg-white" />
+                {upiScannerImg && (
+                  <img src={upiScannerImg} alt="Hotel UPI Scanner" className="w-36 h-36 object-contain rounded-xl border bg-white p-1.5 shadow-sm" />
+                )}
               </div>
               {isReviewOn && (
                 <div>
