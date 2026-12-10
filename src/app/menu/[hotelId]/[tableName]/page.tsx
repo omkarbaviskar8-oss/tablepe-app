@@ -544,12 +544,6 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           </div>
         )}
 
-        {hotel.festival_theme === "christmas" && (
-          <div className="bg-gradient-to-r from-red-700 to-emerald-800 text-white text-xs font-bold text-center py-2 px-3 rounded-xl shadow">
-            🎄 Merry Christmas! आजचे खास सणाचे कॉम्बो पहा ✨
-          </div>
-        )}
-
         <div style={(hotel.settings?.premiumEnabled || hotel.settings?.premiumUnlocked?.customBranding) && hotel.settings?.premiumActive?.customBranding && hotel.settings?.brandColor ? { background: hotel.settings.brandColor } : undefined} className={`bg-gradient-to-br ${THEME_GRADIENTS[hotel.theme] || THEME_GRADIENTS.emerald} text-white rounded-2xl p-4 shadow-lg border border-white/20 backdrop-blur-sm`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
