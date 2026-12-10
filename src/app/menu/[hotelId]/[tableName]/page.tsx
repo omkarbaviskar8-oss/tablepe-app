@@ -544,16 +544,16 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           </div>
         )}
 
-        <div style={(hotel.settings?.premiumEnabled || hotel.settings?.premiumUnlocked?.customBranding) && hotel.settings?.premiumActive?.customBranding && hotel.settings?.brandColor ? { background: hotel.settings.brandColor } : undefined} className={`bg-gradient-to-br ${THEME_GRADIENTS[hotel.theme] || THEME_GRADIENTS.emerald} text-white rounded-2xl p-4 shadow-lg border border-white/20 backdrop-blur-sm`}>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <img src={hotel.logo_url || "/logo.jpg"} alt={hotel.name} className="w-11 h-11 rounded-xl object-cover" />
-              <div>
-                <h1 className="font-extrabold text-base">{hotel.name}</h1>
-                <p className="text-[11px] text-white/80">{t.scanSub}</p>
+        <div style={(hotel.settings?.premiumEnabled || hotel.settings?.premiumUnlocked?.customBranding) && hotel.settings?.premiumActive?.customBranding && hotel.settings?.brandColor ? { background: hotel.settings.brandColor } : undefined} className={`bg-gradient-to-br ${THEME_GRADIENTS[hotel.theme] || THEME_GRADIENTS.emerald} text-white rounded-3xl p-4 shadow-2xl border border-white/25 backdrop-blur-md`}>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <img src={hotel.logo_url || "/logo.jpg"} alt={hotel.name} className="w-12 h-12 rounded-2xl object-cover ring-2 ring-amber-300/70 shadow-md shrink-0" />
+              <div className="min-w-0">
+                <h1 className="font-black text-lg tracking-tight truncate">{hotel.name}</h1>
+                <p className="text-[11px] text-white/85">{t.scanSub}</p>
               </div>
             </div>
-            <span className="bg-amber-400 text-slate-950 font-extrabold px-3.5 py-1.5 rounded-xl text-sm">{tableName}</span>
+            <span className="shrink-0 bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 font-black px-3.5 py-1.5 rounded-2xl text-xs shadow-md">🪑 {tableName}</span>
           </div>
           {vipActive && <p className="text-xs font-extrabold text-amber-200 mt-1">🥂 VIP / AC केबिन मेनू {vipPct > 0 ? `(+${vipPct}% AC दर)` : ""}</p>}
           {isPreOrderMode && (
@@ -573,10 +573,13 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         </div>
 
         {order && order.pay_status !== "paid" && (
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 border-2 border-emerald-400 space-y-3.5 text-gray-900 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h3 className="font-extrabold text-base">तुमची चालू ऑर्डर</h3>
-              <span className="bg-emerald-100 text-emerald-900 font-extrabold text-sm px-3.5 py-1.5 rounded-xl">एकूण: ₹{orderTotal}</span>
+          <div className="bg-white/95 backdrop-blur-md rounded-3xl p-4 sm:p-5 border border-white/60 space-y-4 text-gray-900 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div>
+                <h3 className="font-black text-base text-gray-900">🧾 तुमची चालू ऑर्डर</h3>
+                <p className="text-[11px] text-gray-500">आयटम कमी-जास्त करा किंवा बिल भरा</p>
+              </div>
+              <span className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-sm px-3.5 py-1.5 rounded-2xl shadow-sm">एकूण: ₹{orderTotal}</span>
             </div>
 
             <div className="bg-gray-50 border rounded-xl p-3 space-y-2 text-xs">
@@ -694,8 +697,10 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         )}
 
         {order && order.pay_status === "paid" && (
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 border-2 border-emerald-400 text-center space-y-3 text-gray-900 shadow-xl">
-            <h3 className="font-extrabold text-lg">🎉 पेमेंट पूर्ण! (₹{orderTotal})</h3>
+          <div className="bg-white/95 backdrop-blur-md rounded-3xl p-5 border border-white/60 text-center space-y-3.5 text-gray-900 shadow-2xl">
+            <div className="inline-flex items-center gap-2 bg-emerald-100 text-emerald-900 px-4 py-1.5 rounded-full font-black text-sm">
+              ✅ पेमेंट पूर्ण! • ₹{orderTotal}
+            </div>
             {Number(order.split_count) > 1 && (
               <p className="text-sm font-bold text-emerald-800">
                 {order.split_count} जणांमध्ये प्रत्येकी वाटा: ₹{Math.ceil(orderTotal / Number(order.split_count))}
@@ -773,13 +778,13 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         )}
 
         {showWaterService && (
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-3.5 border-2 border-sky-400 space-y-3 text-gray-900 shadow-lg">
-            <div className="bg-sky-50 p-3 rounded-xl space-y-2">
-              <p className="text-sm font-extrabold text-sky-900">{t.waterPrompt}</p>
+          <div className="bg-white/95 backdrop-blur-md rounded-3xl p-4 border border-white/60 space-y-3 text-gray-900 shadow-xl">
+            <div className="bg-gradient-to-br from-sky-50 to-cyan-50/70 p-3 rounded-2xl border border-sky-100 space-y-2">
+              <p className="text-xs font-black text-sky-950">{t.waterPrompt}</p>
               <div className="grid grid-cols-3 gap-2">
                 {(hotel.water_options || []).map((w: any) => (
-                  <button key={w.id} onClick={() => addWater(w)} className="bg-white border-2 border-sky-300 rounded-xl py-3 px-1.5 text-xs font-extrabold text-gray-900">
-                    <div>+ {w.name}</div>
+                  <button key={w.id} onClick={() => addWater(w)} className="bg-white hover:bg-sky-50 border border-sky-200 rounded-2xl py-2.5 px-1.5 text-xs font-extrabold text-gray-900 shadow-sm transition">
+                    <div className="truncate">+ {w.name}</div>
                     <div className="text-sky-600 font-black mt-0.5">{w.price > 0 ? `₹${w.price}` : "Free"}</div>
                   </button>
                 ))}
@@ -793,28 +798,28 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                   ["🥄 चमचा", "चमचा"],
                   ["🧾 बिल", "बिल"],
                 ].map(([lbl, type]) => (
-                  <button key={type} onClick={() => sendServiceReq(type)} className="bg-amber-50 border-2 border-amber-300 rounded-xl py-3 text-xs font-extrabold text-amber-950">
+                  <button key={type} onClick={() => sendServiceReq(type)} className="bg-amber-50/90 hover:bg-amber-100 border border-amber-200/80 rounded-2xl py-2.5 text-xs font-extrabold text-amber-950 shadow-sm transition">
                     {lbl}
                   </button>
                 ))}
               </div>
             )}
-            {serviceMsg && <p className="text-center text-sm font-extrabold text-emerald-700">{serviceMsg}</p>}
+            {serviceMsg && <p className="text-center text-xs font-black text-emerald-700 bg-emerald-50 py-1.5 rounded-xl">{serviceMsg}</p>}
           </div>
         )}
 
         {/* #4 1-Tap Quick Extra Strip (Gold / Diamond) */}
         {showQuickExtras && quickExtraList.length > 0 && (
-          <div className="bg-emerald-50/95 border-2 border-emerald-400 rounded-2xl p-3 space-y-2 text-gray-900 shadow-lg">
-            <p className="text-xs font-extrabold text-emerald-950">⚡ झटपट Extra जोडा (१-टॅप):</p>
+          <div className="bg-white/95 backdrop-blur-md border border-white/60 rounded-3xl p-3.5 space-y-2 text-gray-900 shadow-xl">
+            <p className="text-xs font-black text-emerald-900">⚡ झटपट Extra जोडा (१-टॅप)</p>
             <div className="flex gap-2 overflow-x-auto pb-1">
               {quickExtraList.map((ex) => (
                 <button
                   key={ex.id}
                   onClick={() => addWater({ id: `${ex.id}_extra`, name: dishTitle(ex), price: ex.full_price })}
-                  className="shrink-0 bg-white border-2 border-emerald-300 rounded-xl px-3 py-2 text-xs font-extrabold text-gray-900 shadow-sm"
+                  className="shrink-0 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-2xl px-3.5 py-2 text-xs font-extrabold text-gray-900 shadow-sm transition"
                 >
-                  + {dishTitle(ex)} <span className="text-emerald-700">₹{ex.full_price}</span>
+                  + {dishTitle(ex)} <span className="text-emerald-700 font-black">₹{ex.full_price}</span>
                 </button>
               ))}
             </div>
@@ -847,11 +852,11 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           </div>
         )}
 
-        <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-3 border space-y-2.5 text-gray-900 shadow-lg">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPh} className="w-full border rounded-xl px-3.5 py-2.5 text-sm bg-gray-50 text-gray-900" />
+        <div className="bg-white/95 backdrop-blur-md rounded-3xl p-3.5 border border-white/60 space-y-2.5 text-gray-900 shadow-xl">
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPh} className="w-full border border-gray-200 rounded-2xl px-4 py-2.5 text-sm bg-gray-50/90 text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
           <div className="flex gap-2 overflow-x-auto pb-0.5">
             {[["all", t.all], ["veg", t.veg], ["nonveg", t.nonveg], ["cold", t.cold]].map(([k, lbl]) => (
-              <button key={k} onClick={() => setCat(k)} className={`px-4 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap ${cat === k ? "bg-emerald-700 text-white" : "bg-gray-100 text-gray-800"}`}>{lbl}</button>
+              <button key={k} onClick={() => setCat(k)} className={`px-4 py-2 rounded-2xl text-xs font-extrabold whitespace-nowrap transition ${cat === k ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>{lbl}</button>
             ))}
           </div>
         </div>
@@ -861,7 +866,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
             const fKey = `${item.id}_full`;
             const hKey = `${item.id}_half`;
             return (
-              <div key={item.id} className="bg-white/95 backdrop-blur-sm rounded-2xl p-3.5 border flex items-start gap-3 text-gray-900 shadow-lg">
+              <div key={item.id} className="bg-white/95 backdrop-blur-md rounded-3xl p-4 border border-white/60 flex items-start gap-3.5 text-gray-900 shadow-xl">
                 <div className="relative shrink-0">
                   <img
                     src={item.image_url || "/logo.jpg"}
@@ -873,54 +878,54 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                         if (allImgs.length > 0) setGalleryImgs(allImgs);
                       }
                     }}
-                    className="w-20 h-20 rounded-xl object-cover cursor-pointer"
+                    className="w-24 h-24 rounded-2xl object-cover cursor-pointer shadow-md ring-1 ring-black/5"
                   />
                   {(hotel.settings?.premiumEnabled || hotel.settings?.premiumUnlocked?.photoGallery) && hotel.settings?.premiumActive?.photoGallery && (hotel.settings?.dishGalleries?.[item.id]?.length || 0) > 0 && (
-                    <span className="absolute -bottom-1 right-0 bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded-full shadow">📸 +{hotel.settings.dishGalleries[item.id].length}</span>
+                    <span className="absolute -bottom-1.5 right-0 bg-amber-400 text-slate-950 text-[9px] font-black px-2 py-0.5 rounded-full shadow">📸 +{hotel.settings.dishGalleries[item.id].length}</span>
                   )}
                 </div>
                 <div className="flex-1 min-w-0 space-y-2">
                   <div className="flex items-center gap-1.5">
-                    <span>{item.category === "veg" ? "🟢" : item.category === "nonveg" ? "🔴" : "🥤"}</span>
-                    <h4 className="font-extrabold text-base truncate text-gray-900">{dishTitle(item)}</h4>
+                    <span className="text-xs">{item.category === "veg" ? "🟢" : item.category === "nonveg" ? "🔴" : "🥤"}</span>
+                    <h4 className="font-black text-base truncate text-gray-900">{dishTitle(item)}</h4>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {item.is_special && <span className="inline-block bg-amber-100 text-amber-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">⭐ Chef&apos;s Special</span>}
+                    {item.is_special && <span className="inline-block bg-amber-100 text-amber-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">⭐ Chef&apos;s Special</span>}
                     {showPrepTime && hotel.settings?.prepTimes?.[item.id] && (
-                      <span className="inline-block bg-sky-100 text-sky-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">⏱️ ~{hotel.settings.prepTimes[item.id]} मिनिटे</span>
+                      <span className="inline-block bg-sky-100 text-sky-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">⏱️ ~{hotel.settings.prepTimes[item.id]} मिनिटे</span>
                     )}
                   </div>
-                  <p className="text-sm font-extrabold text-emerald-700">Full ₹{getPrice(Number(item.full_price))} {item.half_price ? `| Half ₹${item.half_price}` : ""}</p>
+                  <p className="text-sm font-black text-emerald-700">Full ₹{getPrice(Number(item.full_price))} {item.half_price ? `• Half ₹${getPrice(Number(item.half_price))}` : ""}</p>
                   {!item.out_of_stock ? (
                     <div className="flex flex-wrap gap-2 items-center">
                       <div className="flex items-center gap-1">
-                        <button onClick={() => setCart({ ...cart, [fKey]: (cart[fKey] || 0) + 1 })} className="bg-emerald-50 border-2 border-emerald-400 px-3.5 py-2 rounded-xl text-xs font-extrabold text-emerald-950">
+                        <button onClick={() => setCart({ ...cart, [fKey]: (cart[fKey] || 0) + 1 })} className={`px-3.5 py-2 rounded-2xl text-xs font-extrabold shadow-sm transition ${ (cart[fKey] || 0) > 0 ? "bg-emerald-600 text-white" : "bg-emerald-50 border border-emerald-300 text-emerald-950" }`}>
                           + Full ({cart[fKey] || 0})
                         </button>
                         {(cart[fKey] || 0) > 0 && (
-                          <button onClick={() => decCart(fKey)} className="bg-red-500 border-2 border-red-600 px-3 py-2 rounded-xl text-xs font-black text-white">−</button>
+                          <button onClick={() => decCart(fKey)} className="bg-red-500 px-3 py-2 rounded-2xl text-xs font-black text-white shadow-sm">−</button>
                         )}
                       </div>
                       {item.half_price && (
                         <div className="flex items-center gap-1">
-                          <button onClick={() => setCart({ ...cart, [hKey]: (cart[hKey] || 0) + 1 })} className="bg-amber-50 border-2 border-amber-400 px-3.5 py-2 rounded-xl text-xs font-extrabold text-amber-950">
+                          <button onClick={() => setCart({ ...cart, [hKey]: (cart[hKey] || 0) + 1 })} className={`px-3.5 py-2 rounded-2xl text-xs font-extrabold shadow-sm transition ${ (cart[hKey] || 0) > 0 ? "bg-amber-500 text-white" : "bg-amber-50 border border-amber-300 text-amber-950" }`}>
                             + Half ({cart[hKey] || 0})
                           </button>
                           {(cart[hKey] || 0) > 0 && (
-                            <button onClick={() => decCart(hKey)} className="bg-red-500 border-2 border-red-600 px-3 py-2 rounded-xl text-xs font-black text-white">−</button>
+                            <button onClick={() => decCart(hKey)} className="bg-red-500 px-3 py-2 rounded-2xl text-xs font-black text-white shadow-sm">−</button>
                           )}
                         </div>
                       )}
-                      <button onClick={() => setParcelItems({ ...parcelItems, [item.id]: !parcelItems[item.id] })} className={`px-3 py-2 rounded-xl text-xs font-extrabold border-2 ${parcelItems[item.id] ? "bg-amber-400 text-slate-950 border-amber-500" : "bg-gray-50 text-gray-800 border-gray-200"}`}>
+                      <button onClick={() => setParcelItems({ ...parcelItems, [item.id]: !parcelItems[item.id] })} className={`px-3 py-2 rounded-2xl text-xs font-extrabold border transition ${parcelItems[item.id] ? "bg-amber-400 text-slate-950 border-amber-500 shadow-sm" : "bg-gray-50 text-gray-700 border-gray-200"}`}>
                         📦 Parcel
                       </button>
                       {showSpice && (
-                        <div className="flex gap-1 w-full pt-1">
+                        <div className="flex gap-1.5 w-full pt-0.5">
                           {["कमी तिखट", "मध्यम", "झणझणीत"].map((sp) => (
                             <button
                               key={sp}
                               onClick={() => setSpiceItems({ ...spiceItems, [item.id]: spiceItems[item.id] === sp ? "" : sp })}
-                              className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold border ${spiceItems[item.id] === sp ? "bg-red-600 text-white border-red-600" : "bg-gray-50 text-gray-700 border-gray-200"}`}
+                              className={`px-2.5 py-1 rounded-xl text-[10px] font-extrabold border transition ${spiceItems[item.id] === sp ? "bg-red-600 text-white border-red-600 shadow-sm" : "bg-gray-50 text-gray-700 border-gray-200"}`}
                             >
                               🌶️ {sp}
                             </button>
