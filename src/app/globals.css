@@ -138,3 +138,33 @@ body {
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
 }
+
+html, body {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  scroll-behavior: smooth;
+}
+
+button, a, select, input {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tp-gpu {
+  will-change: transform, opacity;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+.tp-card-opt {
+  content-visibility: auto;
+  contain-intrinsic-size: 130px;
+}
+
+.tp-fest-fall, .tp-fest-rise, .tp-golden-sweep,
+.tp-green-backdrop-in, .tp-green-backdrop-out,
+.tp-green-card-in, .tp-green-card-out,
+.tp-tick-ring-1, .tp-tick-ring-2 {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}

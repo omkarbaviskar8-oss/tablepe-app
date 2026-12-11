@@ -534,9 +534,9 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
             .tp-orb-3 { animation: tpOrb3 17s ease-in-out infinite alternate; }
           `}</style>
           <div className="fixed inset-0 -z-10 overflow-hidden tp-aurora-bg pointer-events-none">
-            <div className="tp-orb-1 absolute -top-20 -left-20 w-80 h-80 rounded-full bg-purple-500/60 blur-3xl" />
-            <div className="tp-orb-2 absolute bottom-10 -right-20 w-80 h-80 rounded-full bg-orange-500/55 blur-3xl" />
-            <div className="tp-orb-3 absolute top-1/3 left-1/4 w-72 h-72 rounded-full bg-fuchsia-500/45 blur-3xl" />
+            <div className="tp-orb-1 tp-gpu absolute -top-20 -left-20 w-80 h-80 rounded-full bg-purple-500/60 blur-3xl" />
+            <div className="tp-orb-2 tp-gpu absolute bottom-10 -right-20 w-80 h-80 rounded-full bg-orange-500/55 blur-3xl" />
+            <div className="tp-orb-3 tp-gpu absolute top-1/3 left-1/4 w-72 h-72 rounded-full bg-fuchsia-500/45 blur-3xl" />
           </div>
         </>
       )}
@@ -1054,7 +1054,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         )}
 
         {showWaterService && (
-          <div className="bg-white/95 backdrop-blur-md rounded-3xl p-4 border border-white/60 space-y-3 text-gray-900 shadow-xl">
+          <div className="bg-white/95 rounded-3xl p-4 border border-white/60 space-y-3 text-gray-900 shadow-lg">
             <div className="bg-gradient-to-br from-sky-50 to-cyan-50/70 p-3 rounded-2xl border border-sky-100 space-y-2">
               <p className="text-xs font-black text-sky-950">{t.waterPrompt}</p>
               <div className="grid grid-cols-3 gap-2">
@@ -1110,7 +1110,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
 
         {/* #4 1-Tap Quick Extra Strip (Gold / Diamond) */}
         {showQuickExtras && quickExtraList.length > 0 && (
-          <div className="bg-white/95 backdrop-blur-md border border-white/60 rounded-3xl p-3.5 space-y-2 text-gray-900 shadow-xl">
+          <div className="bg-white/95 border border-white/60 rounded-3xl p-3.5 space-y-2 text-gray-900 shadow-lg">
             <p className="text-xs font-black text-emerald-900">⚡ झटपट Extra जोडा (१-टॅप)</p>
             <div className="flex gap-2 overflow-x-auto pb-1">
               {quickExtraList.map((ex) => (
@@ -1152,7 +1152,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           </div>
         )}
 
-        <div className="bg-white/95 backdrop-blur-md rounded-3xl p-3.5 border border-white/60 space-y-2.5 text-gray-900 shadow-xl">
+        <div className="bg-white/95 rounded-3xl p-3.5 border border-white/60 space-y-2.5 text-gray-900 shadow-lg">
           <div className="flex items-center gap-2">
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPh} className="flex-1 border border-gray-200 rounded-2xl px-4 py-2.5 text-sm bg-gray-50/90 text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
             <button
@@ -1176,7 +1176,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
             const fKey = `${item.id}_full`;
             const hKey = `${item.id}_half`;
             return (
-              <div key={item.id} className="bg-white/95 backdrop-blur-md rounded-3xl p-4 border border-white/60 flex items-start gap-3.5 text-gray-900 shadow-xl">
+              <div key={item.id} className="bg-white/95 tp-card-opt rounded-3xl p-4 border border-white/60 flex items-start gap-3.5 text-gray-900 shadow-lg">
                 <div className="relative shrink-0">
                   <img
                     src={item.image_url || "/logo.jpg"}
