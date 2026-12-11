@@ -115,3 +115,26 @@ body {
   opacity: 0;
   animation: tpTickTextRise 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.62s forwards;
 }
+
+@keyframes tpFestFall {
+  0% { transform: translateY(-10vh) translateX(0px) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.75; }
+  90% { opacity: 0.75; }
+  100% { transform: translateY(108vh) translateX(24px) rotate(220deg); opacity: 0; }
+}
+@keyframes tpFestRise {
+  0% { transform: translateY(105vh) translateX(0px) scale(0.8); opacity: 0; }
+  15% { opacity: 0.8; }
+  85% { opacity: 0.7; }
+  100% { transform: translateY(-12vh) translateX(-18px) scale(1.15); opacity: 0; }
+}
+.tp-fest-fall {
+  animation-name: tpFestFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.tp-fest-rise {
+  animation-name: tpFestRise;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}

@@ -497,6 +497,54 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         </>
       )}
 
+      {hotel.settings?.festivalTheme && hotel.settings.festivalTheme !== "none" && (() => {
+        const ft = hotel.settings.festivalTheme;
+        const isRise = ft === "diwali";
+        const icons =
+          ft === "diwali"
+            ? ["🪔", "✨", "🌟", "💫"]
+            : ft === "ganesh"
+            ? ["🌺", "🌼", "🌸", "✨"]
+            : ft === "christmas"
+            ? ["❄️", "❅", "✨", "❄️"]
+            : ["✨", "🎊", "⭐", "🎉"];
+        const tint =
+          ft === "diwali"
+            ? "from-amber-500/15 via-orange-500/5 to-yellow-500/15"
+            : ft === "ganesh"
+            ? "from-orange-500/15 via-pink-500/5 to-amber-500/15"
+            : ft === "christmas"
+            ? "from-sky-400/15 via-cyan-300/5 to-indigo-500/15"
+            : "from-purple-500/15 via-fuchsia-500/5 to-amber-400/15";
+        const particles = [
+          { left: "6%", dur: "8.5s", delay: "0s", size: "text-lg" },
+          { left: "16%", dur: "11s", delay: "1.4s", size: "text-sm" },
+          { left: "27%", dur: "9.5s", delay: "0.7s", size: "text-xl" },
+          { left: "38%", dur: "12s", delay: "2.3s", size: "text-base" },
+          { left: "49%", dur: "8.8s", delay: "0.4s", size: "text-lg" },
+          { left: "61%", dur: "10.5s", delay: "1.9s", size: "text-sm" },
+          { left: "72%", dur: "9.2s", delay: "0.9s", size: "text-xl" },
+          { left: "83%", dur: "11.5s", delay: "2.6s", size: "text-base" },
+          { left: "92%", dur: "9.8s", delay: "1.1s", size: "text-lg" },
+          { left: "22%", dur: "13s", delay: "3.2s", size: "text-sm" },
+          { left: "55%", dur: "10.2s", delay: "2.8s", size: "text-base" },
+          { left: "78%", dur: "12.4s", delay: "0.2s", size: "text-sm" },
+        ];
+        return (
+          <div className={`fixed inset-0 z-20 pointer-events-none overflow-hidden bg-gradient-to-b ${tint}`}>
+            {particles.map((p, idx) => (
+              <span
+                key={idx}
+                className={`absolute select-none opacity-70 ${p.size} ${isRise ? "tp-fest-rise" : "tp-fest-fall"}`}
+                style={{ left: p.left, top: isRise ? "0" : "-6vh", animationDuration: p.dur, animationDelay: p.delay }}
+              >
+                {icons[idx % icons.length]}
+              </span>
+            ))}
+          </div>
+        );
+      })()}
+
       <div className="relative z-10 max-w-md mx-auto p-3 space-y-4 pb-44">
         {!langChosen && (
           <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">

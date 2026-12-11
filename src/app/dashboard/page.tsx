@@ -1696,6 +1696,37 @@ export default function HotelDashboardPage() {
                   </div>
                 )}
               </div>
+
+              <div className="border rounded-2xl p-3.5 space-y-3 bg-gradient-to-br from-purple-50 via-amber-50/60 to-pink-50">
+                <div>
+                  <h3 className="font-extrabold text-base text-gray-900">🎊 फुल-स्क्रीन सण थीम (Festival Ambience)</h3>
+                  <p className="text-sm text-gray-600">मेनूची जागा न अडवता संपूर्ण स्क्रीनवर सणाचे अ‍ॅनिमेटेड इफेक्ट्स दाखवा</p>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {[
+                    { key: "none", label: "🚫 बंद (Normal)" },
+                    { key: "diwali", label: "🪔 दिवाळी" },
+                    { key: "ganesh", label: "🌺 गणेशोत्सव" },
+                    { key: "christmas", label: "❄️ ख्रिसमस" },
+                    { key: "newyear", label: "✨ न्यू इयर" },
+                  ].map((ft) => {
+                    const active = (hotel.settings?.festivalTheme || "none") === ft.key;
+                    return (
+                      <button
+                        key={ft.key}
+                        onClick={() => updateHotelSettings({ festivalTheme: ft.key }, ft.key === "none" ? "सण थीम बंद केली" : `${ft.label} फुल-स्क्रीन थीम चालू झाली ✅`)}
+                        className={`px-3 py-2.5 rounded-xl text-xs font-extrabold border transition-all ${
+                          active
+                            ? "bg-emerald-700 text-white border-emerald-700 shadow-md scale-[1.02]"
+                            : "bg-white text-gray-800 border-gray-200 hover:bg-gray-50"
+                        }`}
+                      >
+                        {ft.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
 
