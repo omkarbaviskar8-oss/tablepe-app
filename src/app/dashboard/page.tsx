@@ -235,7 +235,18 @@ export default function HotelDashboardPage() {
       supabase.from("kitchen_devices").select("*").eq("hotel_id", hId),
       supabase.from("service_requests").select("*").eq("hotel_id", hId).eq("resolved", false).order("created_at", { ascending: false }),
     ]);
-    if (h) setHotel(h);
+    if (!h) {
+      setHotel(null);
+      try { localStorage.removeItem("tablepe_owner_pin"); } catch {}
+      setErr("हे हॉटेल सिस्टममधून डिलीट करण्यात आले आहे किंवा बंद झाले आहे ❌");
+      return;
+    }
+    if (!h.active_by_admin) {
+      setHotel(null);
+      setErr("तुमचे खाते तात्पुरते बंद आहे. कृपया TablePe सपोर्टशी संपर्क साधा.");
+      return;
+    }
+    setHotel(h);
     if (o) setOrders(o);
     if (t) setTables(t);
     if (m) setMenu(m);

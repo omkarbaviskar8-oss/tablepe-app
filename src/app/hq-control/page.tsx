@@ -13,6 +13,7 @@ const PREMIUM_LIST = [
   { key: "tablePasscode", label: "🔐 टेबल पासकोड" },
   { key: "vipCabin", label: "🥂 VIP / AC केबिन" },
   { key: "preOrder", label: "📦 प्री-बुकिंग व पार्सल" },
+  { key: "socialLinks", label: "🌐 सोशल मीडिया व रिव्ह्यू" },
 ];
 
 export default function HQControlPage() {
@@ -25,6 +26,30 @@ export default function HQControlPage() {
   const [plan, setPlan] = useState("silver");
   const [theme, setTheme] = useState("slate");
   const [toast, setToast] = useState("");
+  const [confirmDeleteHotel, setConfirmDeleteHotel] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  async function executeDeleteHotel() {
+    if (!confirmDeleteHotel || deleting) return;
+    setDeleting(true);
+    const hId = confirmDeleteHotel.id;
+    const hName = confirmDeleteHotel.name;
+    await supabase.from("service_requests").delete().eq("hotel_id", hId);
+    await supabase.from("orders").delete().eq("hotel_id", hId);
+    await supabase.from("hotel_tables").delete().eq("hotel_id", hId);
+    await supabase.from("menu_items").delete().eq("hotel_id", hId);
+    await supabase.from("kitchen_devices").delete().eq("hotel_id", hId);
+    const { error } = await supabase.from("hotels").delete().eq("id", hId);
+    setDeleting(false);
+    setConfirmDeleteHotel(null);
+    if (error) {
+      setToast("हॉटेल डिलीट करताना एरर आला ❌");
+    } else {
+      setToast(`🗑️ ${hName} कायमचे डिलीट केले`);
+      loadHotels();
+    }
+    setTimeout(() => setToast(""), 3000);
+  }
 
   async function loadHotels() {
     const { data } = await supabase.from("hotels").select("*").order("created_at", { ascending: false });
@@ -78,6 +103,35 @@ export default function HQControlPage() {
   return (
     <div className="max-w-4xl mx-auto p-4 space-y-4">
       {toast && <div className="fixed top-4 right-4 z-50 bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow">{toast}</div>}
+
+      {confirmDeleteHotel && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => !deleting && setConfirmDeleteHotel(null)}>
+          <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 text-center text-gray-900 shadow-2xl border-2 border-red-200" onClick={(e) => e.stopPropagation()}>
+            <div className="w-14 h-14 mx-auto rounded-full bg-red-100 text-red-600 flex items-center justify-center text-3xl">🗑️</div>
+            <h2 className="text-lg font-black text-gray-900">हॉटेल कायमचे डिलीट करायचे का?</h2>
+            <p className="text-xs text-gray-600 leading-relaxed">
+              तुम्हाला नक्की <b className="text-red-700">{confirmDeleteHotel.name}</b> डिलीट करायचे आहे का?
+              <br />डिलीट केल्यास या हॉटेलचे <b>Admin Page</b> आणि <b>QR Scanner मेनू</b> दोन्ही पूर्णपणे बंद होतील व सर्व डेटा कायमचा जाईल.
+            </p>
+            <div className="flex gap-2.5 pt-1">
+              <button
+                disabled={deleting}
+                onClick={() => setConfirmDeleteHotel(null)}
+                className="flex-1 py-2.5 rounded-xl font-extrabold text-xs bg-gray-200 text-gray-800"
+              >
+                रद्द करा
+              </button>
+              <button
+                disabled={deleting}
+                onClick={executeDeleteHotel}
+                className="flex-1 py-2.5 rounded-xl font-extrabold text-xs bg-red-600 hover:bg-red-700 text-white shadow"
+              >
+                {deleting ? "डिलीट होत आहे..." : "हो, डिलीट करा 🗑️"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="bg-slate-900 text-white rounded-2xl p-5">
         <h1 className="text-xl font-extrabold">⚙️ HQ Control (Hidden Founder Panel)</h1>
         <p className="text-xs text-slate-300">१ महिना फ्री ट्रायल, On/Off चावी, प्लॅन अपग्रेड आणि Festival Themes</p>
@@ -173,6 +227,12 @@ export default function HQControlPage() {
               <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black ${h.settings?.premiumEnabled ? "bg-slate-950 text-amber-300" : "bg-amber-400/20 text-amber-200"}`}>
                 {h.settings?.premiumEnabled ? "ON ✅" : "OFF 🔒"}
               </span>
+            </button>
+            <button
+              onClick={() => setConfirmDeleteHotel(h)}
+              className="w-full py-2 px-3 rounded-xl font-extrabold text-xs bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition"
+            >
+              🗑️ हॉटेल डिलीट करा
             </button>
           </div>
         ))}
