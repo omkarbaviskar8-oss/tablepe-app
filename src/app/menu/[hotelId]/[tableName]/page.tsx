@@ -39,6 +39,41 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     }, 360);
   }
 
+  function startVoiceSearch() {
+    if (typeof window === "undefined") return;
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) {
+      setServiceMsg("या ब्राउझरमध्ये व्हॉईस सर्च उपलब्ध नाही");
+      setTimeout(() => setServiceMsg(""), 2500);
+      return;
+    }
+    try {
+      const rec = new SR();
+      rec.lang = lang === "mr" ? "mr-IN" : lang === "hi" ? "hi-IN" : "en-IN";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      setListeningVoice(true);
+      rec.onresult = (e: any) => {
+        const spoken = e.results?.[0]?.[0]?.transcript || "";
+        if (spoken) setSearch(spoken);
+        setListeningVoice(false);
+      };
+      rec.onerror = () => setListeningVoice(false);
+      rec.onend = () => setListeningVoice(false);
+      rec.start();
+    } catch {
+      setListeningVoice(false);
+    }
+  }
+
+  async function executePublicTableShift() {
+    if (!order || !publicShiftTarget || publicShiftTarget === tableName) return;
+    await supabase.from("orders").update({ table_name: publicShiftTarget }).eq("id", order.id);
+    await supabase.from("hotel_tables").update({ status: "free" }).eq("hotel_id", hotelId).eq("table_name", tableName);
+    await supabase.from("hotel_tables").update({ status: "ordered" }).eq("hotel_id", hotelId).eq("table_name", publicShiftTarget);
+    window.location.href = `/menu/${encodeURIComponent(hotelId)}/${encodeURIComponent(publicShiftTarget)}`;
+  }
+
   useEffect(() => {
     if (!greenMsg) return;
     const id = setTimeout(() => {
@@ -63,6 +98,13 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const [ratingStars, setRatingStars] = useState(0);
   const [ratingComment, setRatingComment] = useState("");
   const [ratingSent, setRatingSent] = useState(false);
+  const [cartSheetOpen, setCartSheetOpen] = useState(false);
+  const [listeningVoice, setListeningVoice] = useState(false);
+  const [activeStory, setActiveStory] = useState<any | null>(null);
+  const [customReqText, setCustomReqText] = useState("");
+  const [freeTables, setFreeTables] = useState<string[]>([]);
+  const [showPublicShift, setShowPublicShift] = useState(false);
+  const [publicShiftTarget, setPublicShiftTarget] = useState("");
 
   useEffect(() => {
     try {
@@ -120,6 +162,8 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     }
     const { data: m } = await supabase.from("menu_items").select("*").eq("hotel_id", hotelId);
     if (m) setMenu(m);
+    const { data: ft } = await supabase.from("hotel_tables").select("table_name").eq("hotel_id", hotelId).eq("status", "free");
+    if (ft) setFreeTables(ft.map((x: any) => x.table_name));
   }
 
   useEffect(() => {
@@ -597,6 +641,41 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           </div>
         )}
 
+        {activeStory && (
+          <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4" onClick={() => setActiveStory(null)}>
+            <div className="bg-slate-950 text-white rounded-3xl overflow-hidden max-w-sm w-full border border-white/20 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="relative h-72 w-full">
+                <img src={activeStory.image_url || "/logo.jpg"} alt={dishTitle(activeStory)} className="w-full h-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-black/40" />
+                <button onClick={() => setActiveStory(null)} className="absolute top-3 right-3 bg-black/60 text-white w-8 h-8 rounded-full font-black text-xs">✕</button>
+                <span className="absolute top-3 left-3 bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-[10px] font-black px-3 py-1 rounded-full shadow">
+                  ⭐ आजचे खास
+                </span>
+              </div>
+              <div className="p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-black text-lg truncate">{dishTitle(activeStory)}</h3>
+                  <span className="text-emerald-400 font-black text-base shrink-0">₹{getPrice(Number(activeStory.full_price))}</span>
+                </div>
+                {!activeStory.out_of_stock ? (
+                  <button
+                    onClick={() => {
+                      const fKey = `${activeStory.id}_full`;
+                      setCart({ ...cart, [fKey]: (cart[fKey] || 0) + 1 });
+                      setActiveStory(null);
+                    }}
+                    className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black py-3 rounded-2xl text-sm shadow-lg"
+                  >
+                    + कार्टमध्ये जोडा (₹{getPrice(Number(activeStory.full_price))})
+                  </button>
+                ) : (
+                  <p className="text-center text-xs font-bold text-red-400">सध्या उपलब्ध नाही</p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {showCodeModal && (
           <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl p-5 max-w-xs w-full space-y-3 text-center text-gray-900">
@@ -652,6 +731,26 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           )}
         </div>
 
+        {(() => {
+          const stories = [...menu.filter((m) => m.is_special), ...menu.filter((m) => !m.is_special && m.image_url)].slice(0, 8);
+          if (stories.length === 0) return null;
+          return (
+            <div className="bg-white/95 backdrop-blur-md rounded-3xl p-3 border border-white/60 shadow-xl text-gray-900">
+              <p className="text-[11px] font-black text-gray-700 mb-2 px-1">✨ आजचे खास (Stories)</p>
+              <div className="flex gap-3 overflow-x-auto pb-1">
+                {stories.map((st) => (
+                  <button key={st.id} onClick={() => setActiveStory(st)} className="shrink-0 flex flex-col items-center gap-1 w-16">
+                    <div className="p-[2.5px] rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600 shadow">
+                      <img src={st.image_url || "/logo.jpg"} alt={dishTitle(st)} className="w-14 h-14 rounded-full object-cover border-2 border-white" />
+                    </div>
+                    <span className="text-[10px] font-bold text-gray-800 truncate w-full text-center">{dishTitle(st)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
         {order && order.pay_status !== "paid" && (
           <div className="bg-white/95 backdrop-blur-md rounded-3xl p-4 sm:p-5 border border-white/60 space-y-4 text-gray-900 shadow-2xl">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
@@ -659,8 +758,49 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                 <h3 className="font-black text-base text-gray-900">🧾 तुमची चालू ऑर्डर</h3>
                 <p className="text-[11px] text-gray-500">आयटम कमी-जास्त करा किंवा बिल भरा</p>
               </div>
-              <span className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-sm px-3.5 py-1.5 rounded-2xl shadow-sm">एकूण: ₹{orderTotal}</span>
+              <div className="flex items-center gap-1.5">
+                {hotel.settings?.tableTransfer && hotel.settings?.tableTransferPublic && freeTables.length > 0 && (
+                  <button onClick={() => setShowPublicShift((v) => !v)} className="bg-indigo-100 text-indigo-800 font-extrabold text-[11px] px-2.5 py-1.5 rounded-xl">
+                    🔄 टेबल बदला
+                  </button>
+                )}
+                <span className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-sm px-3.5 py-1.5 rounded-2xl shadow-sm">एकूण: ₹{orderTotal}</span>
+              </div>
             </div>
+
+            {showPublicShift && freeTables.length > 0 && (
+              <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-2.5 flex flex-wrap items-center gap-2 text-xs">
+                <select value={publicShiftTarget} onChange={(e) => setPublicShiftTarget(e.target.value)} className="flex-1 border rounded-xl px-2.5 py-1.5 bg-white text-gray-900 font-bold">
+                  <option value="">नवीन रिकामा टेबल निवडा...</option>
+                  {freeTables.filter((ft) => ft !== tableName).map((ft) => (
+                    <option key={ft} value={ft}>{ft}</option>
+                  ))}
+                </select>
+                <button onClick={executePublicTableShift} className="bg-indigo-600 text-white font-extrabold px-3 py-1.5 rounded-xl">शिफ्ट करा ✅</button>
+              </div>
+            )}
+
+            {(order.items || []).length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                <span className="text-[11px] font-black text-emerald-800 shrink-0">🔁 पुन्हा मागवा:</span>
+                {(order.items || []).slice(0, 4).map((it: any, rIdx: number) => {
+                  const baseName = String(it.name || "").replace(/\s*\((Full|Half)\)/g, "").replace(/\s*\[Parcel\]/g, "").replace(/\s*🌶️.*$/g, "").trim();
+                  const matched = menu.find((m) => m.name_mr === baseName || m.name_en === baseName);
+                  if (!matched) return null;
+                  const isHalf = String(it.name || "").includes("(Half)");
+                  const rKey = `${matched.id}_${isHalf ? "half" : "full"}`;
+                  return (
+                    <button
+                      key={rIdx}
+                      onClick={() => setCart({ ...cart, [rKey]: (cart[rKey] || 0) + 1 })}
+                      className="shrink-0 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-950 font-extrabold text-[11px] px-2.5 py-1 rounded-full"
+                    >
+                      +1 {baseName}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="bg-gray-50 border rounded-xl p-3 space-y-2 text-xs">
               {(order.items || []).map((it: any, idx: number) => (
@@ -824,6 +964,39 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               </a>
             )}
 
+            {(hotel.settings?.premiumEnabled || hotel.settings?.premiumUnlocked?.socialLinks) &&
+              hotel.settings?.premiumActive?.socialLinks &&
+              (hotel.settings?.socialIg || hotel.settings?.socialYt || hotel.settings?.socialFb || hotel.settings?.socialReview) && (
+              <div
+                style={{ background: `linear-gradient(135deg, ${hotel.settings?.socialThemeColor || "#ec4899"}, #1e1b4b)` }}
+                className="rounded-2xl p-4 text-white space-y-2.5 shadow-xl"
+              >
+                <p className="text-xs font-black tracking-wide">🌐 आमच्याशी जोडले राहा & रिव्ह्यू द्या!</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {hotel.settings?.socialIg && (
+                    <a href={hotel.settings.socialIg} target="_blank" rel="noreferrer" className="bg-white/20 hover:bg-white/30 backdrop-blur-sm py-2.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5">
+                      📸 Instagram
+                    </a>
+                  )}
+                  {hotel.settings?.socialYt && (
+                    <a href={hotel.settings.socialYt} target="_blank" rel="noreferrer" className="bg-white/20 hover:bg-white/30 backdrop-blur-sm py-2.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5">
+                      ▶️ YouTube
+                    </a>
+                  )}
+                  {hotel.settings?.socialFb && (
+                    <a href={hotel.settings.socialFb} target="_blank" rel="noreferrer" className="bg-white/20 hover:bg-white/30 backdrop-blur-sm py-2.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5">
+                      📘 Facebook
+                    </a>
+                  )}
+                  {hotel.settings?.socialReview && (
+                    <a href={hotel.settings.socialReview} target="_blank" rel="noreferrer" className="bg-amber-400 text-slate-950 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5">
+                      ⭐ Review द्या
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="pt-2 space-y-2">
               <button
                 onClick={() => {
@@ -889,6 +1062,30 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                 ))}
               </div>
             )}
+            {hotel.settings?.customWaiterReq && (
+              <div className="pt-2 border-t border-gray-100 space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {["🍽️ एक्स्ट्रा प्लेट", "🥗 सॅलड", "♨️ गरम पाणी", "🧂 मीठ/लिंबू"].map((cr) => (
+                    <button key={cr} onClick={() => sendServiceReq(cr)} className="bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-900 rounded-xl px-2.5 py-1 text-[11px] font-extrabold">
+                      {cr}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-1.5">
+                  <input value={customReqText} onChange={(e) => setCustomReqText(e.target.value)} placeholder="वेटरला खास विनंती लिहा..." className="flex-1 border rounded-xl px-3 py-1.5 text-xs bg-gray-50 text-gray-900" />
+                  <button
+                    onClick={() => {
+                      if (!customReqText.trim()) return;
+                      sendServiceReq(customReqText.trim());
+                      setCustomReqText("");
+                    }}
+                    className="bg-purple-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs"
+                  >
+                    पाठवा
+                  </button>
+                </div>
+              </div>
+            )}
             {serviceMsg && <p className="text-center text-xs font-black text-emerald-700 bg-emerald-50 py-1.5 rounded-xl">{serviceMsg}</p>}
           </div>
         )}
@@ -938,7 +1135,17 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         )}
 
         <div className="bg-white/95 backdrop-blur-md rounded-3xl p-3.5 border border-white/60 space-y-2.5 text-gray-900 shadow-xl">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPh} className="w-full border border-gray-200 rounded-2xl px-4 py-2.5 text-sm bg-gray-50/90 text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <div className="flex items-center gap-2">
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPh} className="flex-1 border border-gray-200 rounded-2xl px-4 py-2.5 text-sm bg-gray-50/90 text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <button
+              type="button"
+              onClick={startVoiceSearch}
+              title="बोलून शोधा"
+              className={`shrink-0 w-10 h-10 rounded-2xl flex items-center justify-center text-base font-bold transition shadow-sm ${listeningVoice ? "bg-red-500 text-white animate-pulse" : "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"}`}
+            >
+              🎤
+            </button>
+          </div>
           <div className="flex gap-2 overflow-x-auto pb-0.5">
             {[["all", t.all], ["veg", t.veg], ["nonveg", t.nonveg], ["cold", t.cold]].map(([k, lbl]) => (
               <button key={k} onClick={() => setCat(k)} className={`px-4 py-2 rounded-2xl text-xs font-extrabold whitespace-nowrap transition ${cat === k ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>{lbl}</button>
@@ -1031,21 +1238,66 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         )}
 
         {cartCount > 0 && (
-          <div className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md bg-emerald-900 text-white rounded-2xl p-3.5 shadow-2xl border border-emerald-700 space-y-2 z-40">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-sm font-extrabold text-amber-300">🛒 {cartCount} आयटम निवडले</span>
-              <div className="flex items-center gap-2">
-                <span className="text-xl font-black text-white">एकूण: ₹{cartTotal}</span>
-                <button onClick={() => setCart({})} className="bg-red-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">🗑️ Clear</button>
+          <>
+            {cartSheetOpen && (
+              <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm flex items-end justify-center" onClick={() => setCartSheetOpen(false)}>
+                <div className="bg-white/95 backdrop-blur-xl text-gray-900 w-full max-w-md rounded-t-3xl p-5 space-y-3.5 shadow-2xl border-t border-white/60 max-h-[82vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-between border-b pb-2.5">
+                    <h3 className="font-black text-base">🛒 तुमचे कार्ट ({cartCount} आयटम्स)</h3>
+                    <div className="flex items-center gap-2">
+                      <button onClick={() => { setCart({}); setCartSheetOpen(false); }} className="bg-red-100 text-red-700 text-xs font-bold px-2.5 py-1 rounded-lg">🗑️ Clear</button>
+                      <button onClick={() => setCartSheetOpen(false)} className="bg-gray-200 text-gray-800 text-xs font-black px-2.5 py-1 rounded-lg">✕</button>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    {cartEntries.map(([key, qty]) => {
+                      const [mId, sz] = key.split("_");
+                      const mItem = menu.find((x) => x.id === mId);
+                      const cItem = !mItem ? (hotel.settings?.combos || []).find((c: any) => c.id === mId) : null;
+                      const label = mItem ? `${dishTitle(mItem)} (${sz === "half" ? "Half" : "Full"})` : cItem ? cItem.name : "Item";
+                      const unitPrice = mItem ? getPrice(Number(sz === "half" && mItem.half_price ? mItem.half_price : mItem.full_price)) : cItem ? getPrice(Number(cItem.price)) : 0;
+                      return (
+                        <div key={key} className="flex items-center justify-between bg-gray-50 rounded-2xl px-3 py-2 text-xs font-bold border">
+                          <span className="flex-1 truncate">{label}</span>
+                          <div className="flex items-center gap-1.5 mx-2">
+                            <button onClick={() => decCart(key)} className="bg-red-500 text-white w-6 h-6 rounded-lg font-black">−</button>
+                            <span className="w-5 text-center">{qty}</span>
+                            <button onClick={() => setCart({ ...cart, [key]: qty + 1 })} className="bg-emerald-600 text-white w-6 h-6 rounded-lg font-black">+</button>
+                          </div>
+                          <span className="w-12 text-right font-black">₹{unitPrice * qty}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {hotel.settings?.cookingNote !== false && (
+                    <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="📝 कुकिंग नोट (उदा. कमी तिखट)..." className="w-full border rounded-2xl px-3.5 py-2.5 text-sm bg-gray-50 text-gray-900" />
+                  )}
+                  <button
+                    onClick={() => { setCartSheetOpen(false); placeOrder(false); }}
+                    className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black py-3.5 rounded-2xl text-base shadow-lg"
+                  >
+                    ✅ {t.bookOrder} (₹{cartTotal})
+                  </button>
+                </div>
               </div>
-            </div>
-            {hotel.settings?.cookingNote !== false && (
-              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="📝 कुकिंग नोट (उदा. कमी तिखट)..." className="w-full bg-emerald-950 text-white text-sm px-3 py-2 rounded-xl placeholder:text-white/60" />
             )}
-            <button onClick={() => placeOrder(false)} className="w-full bg-amber-400 text-slate-950 font-extrabold py-3.5 rounded-xl text-base">
-              {t.bookOrder} (₹{cartTotal})
-            </button>
-          </div>
+
+            <div className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md bg-slate-950/75 backdrop-blur-xl text-white rounded-3xl px-4 py-3 shadow-2xl border border-white/25 flex items-center justify-between gap-2 z-40">
+              <button onClick={() => setCartSheetOpen(true)} className="flex items-center gap-2.5 text-left min-w-0 flex-1">
+                <span className="bg-emerald-500 text-slate-950 font-black text-xs px-2.5 py-1 rounded-xl shrink-0">🛒 {cartCount}</span>
+                <div className="min-w-0">
+                  <div className="text-sm font-black text-white truncate">₹{cartTotal}</div>
+                  <div className="text-[10px] text-amber-300 font-bold">ऑर्डर पहा ↑</div>
+                </div>
+              </button>
+              <button
+                onClick={() => placeOrder(false)}
+                className="shrink-0 bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 font-black px-4 py-2.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-transform"
+              >
+                {t.bookOrder} →
+              </button>
+            </div>
+          </>
         )}
       </div>
     </div>
