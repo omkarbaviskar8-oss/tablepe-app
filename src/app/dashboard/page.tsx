@@ -201,6 +201,7 @@ export default function HotelDashboardPage() {
     const targetPin = (customPin || pin).trim();
     const { data } = await supabase.from("hotels").select("*").eq("pin", targetPin).maybeSingle();
     if (data) {
+      if (data.settings?.portalType === "shop") return setErr("हा दुकान डायरीचा PIN आहे! कृपया /diary अ‍ॅपमध्ये लॉगिन करा.");
       if (!data.active_by_admin) return setErr("तुमचे खाते तात्पुरते बंद आहे. कृपया TablePe सपोर्टशी संपर्क साधा.");
       setIsManagerMode(false);
       syncHotelFields(data);
@@ -223,7 +224,7 @@ export default function HotelDashboardPage() {
   async function linkAnotherHotel() {
     if (!linkPin.trim()) return;
     const { data } = await supabase.from("hotels").select("*").eq("pin", linkPin.trim()).maybeSingle();
-    if (!data) return showToast("चुकीचा PIN! हॉटेल सापडले नाही ❌");
+    if (!data || data.settings?.portalType === "shop") return showToast("चुकीचा PIN! हॉटेल सापडले नाही ❌");
     setLinkPin("");
     setShowSwitcher(false);
     syncHotelFields(data);

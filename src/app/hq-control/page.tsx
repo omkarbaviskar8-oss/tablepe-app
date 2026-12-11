@@ -26,6 +26,10 @@ export default function HQControlPage() {
   const [plan, setPlan] = useState("silver");
   const [theme, setTheme] = useState("slate");
   const [toast, setToast] = useState("");
+  const [hqTab, setHqTab] = useState<"hotels" | "shops">("hotels");
+  const [shopName, setShopName] = useState("");
+  const [shopOwner, setShopOwner] = useState("");
+  const [shopPin, setShopPin] = useState("");
   const [confirmDeleteHotel, setConfirmDeleteHotel] = useState<any | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -98,6 +102,28 @@ export default function HQControlPage() {
     loadHotels();
   }
 
+  async function addShop() {
+    if (!shopName || !shopOwner || shopPin.length < 4) return;
+    const id = "shop-" + shopName.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now().toString().slice(-4);
+    await supabase.from("hotels").insert({
+      id,
+      name: shopName,
+      owner_name: shopOwner,
+      pin: shopPin,
+      plan: "silver",
+      theme: "emerald",
+      active_by_admin: true,
+      settings: { portalType: "shop", diaryEntries: [], udharList: [] },
+    });
+    setShopName(""); setShopOwner(""); setShopPin("");
+    setToast("📒 दुकान डायरी खाते तयार केले ✅");
+    setTimeout(() => setToast(""), 2000);
+    loadHotels();
+  }
+
+  const hotelList = hotels.filter((h) => h.settings?.portalType !== "shop");
+  const shopList = hotels.filter((h) => h.settings?.portalType === "shop");
+
   const origin = typeof window !== "undefined" ? window.location.origin : "";
 
   return (
@@ -132,11 +158,71 @@ export default function HQControlPage() {
           </div>
         </div>
       )}
-      <div className="bg-slate-900 text-white rounded-2xl p-5">
-        <h1 className="text-xl font-extrabold">⚙️ HQ Control (Hidden Founder Panel)</h1>
-        <p className="text-xs text-slate-300">१ महिना फ्री ट्रायल, On/Off चावी, प्लॅन अपग्रेड आणि Festival Themes</p>
+      <div className="bg-slate-900 text-white rounded-2xl p-5 space-y-3">
+        <div>
+          <h1 className="text-xl font-extrabold">⚙️ HQ Control (Hidden Founder Panel)</h1>
+          <p className="text-xs text-slate-300">हॉटेल्स व दुकान डायरी — स्वतंत्र On/Off चावी आणि PIN कंट्रोल</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => setHqTab("hotels")}
+            className={`py-2.5 rounded-xl text-xs font-black transition ${hqTab === "hotels" ? "bg-amber-400 text-slate-950 shadow" : "bg-white/10 text-white"}`}
+          >
+            🏨 हॉटेल्स ({hotelList.length})
+          </button>
+          <button
+            onClick={() => setHqTab("shops")}
+            className={`py-2.5 rounded-xl text-xs font-black transition ${hqTab === "shops" ? "bg-lime-400 text-slate-950 shadow" : "bg-white/10 text-white"}`}
+          >
+            📒 दुकान डायरी ({shopList.length})
+          </button>
+        </div>
       </div>
 
+      {hqTab === "shops" ? (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl p-4 border grid grid-cols-1 sm:grid-cols-4 gap-2 text-gray-900">
+            <input value={shopName} onChange={(e) => setShopName(e.target.value)} placeholder="दुकानाचे नाव" className="border rounded-xl px-3 py-2 text-xs bg-white text-gray-900" />
+            <input value={shopOwner} onChange={(e) => setShopOwner(e.target.value)} placeholder="दुकानदार नाव" className="border rounded-xl px-3 py-2 text-xs bg-white text-gray-900" />
+            <input value={shopPin} onChange={(e) => setShopPin(e.target.value)} placeholder="युनिक PIN (4+ अंक)" className="border rounded-xl px-3 py-2 text-xs bg-white text-gray-900" />
+            <button onClick={addShop} className="bg-lime-500 text-slate-950 font-black rounded-xl py-2 text-xs">+ दुकान डायरी जोडा</button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {shopList.map((s) => (
+              <div key={s.id} className="bg-white rounded-2xl p-4 border-2 border-lime-200 space-y-2.5 text-xs text-gray-900">
+                <div className="flex justify-between font-black text-sm">
+                  <span>📒 {s.name}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] ${s.active_by_admin ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
+                    {s.active_by_admin ? "🟢 चालू" : "🔴 बंद (Locked)"}
+                  </span>
+                </div>
+                <p className="text-gray-500">दुकानदार: {s.owner_name} • PIN: <b>{s.pin}</b></p>
+                <button onClick={() => copyLink(`${origin}/diary`, "TablePe Diary App लिंक कॉपी झाली ✅")} className="w-full py-2 rounded-xl font-bold bg-lime-50 text-emerald-900 border border-lime-300">
+                  📲 Copy Diary App Link (/diary)
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={async () => {
+                      const next = !s.active_by_admin;
+                      await supabase.from("hotels").update({ active_by_admin: next }).eq("id", s.id);
+                      setToast(next ? "दुकान सेवा चालू केली 🟢" : "दुकान सेवा बंद केली 🔴");
+                      setTimeout(() => setToast(""), 2000);
+                      loadHotels();
+                    }}
+                    className={`flex-1 py-2 rounded-xl font-bold text-white ${s.active_by_admin ? "bg-red-600" : "bg-emerald-700"}`}
+                  >
+                    {s.active_by_admin ? "सेवा बंद करा (Lock)" : "सेवा चालू करा"}
+                  </button>
+                  <button onClick={() => setConfirmDeleteHotel(s)} className="px-3 py-2 rounded-xl font-extrabold bg-red-50 text-red-700 border border-red-200">
+                    🗑️ डिलीट
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <>
       <div className="bg-white rounded-2xl p-4 border grid grid-cols-1 sm:grid-cols-6 gap-2 text-gray-900">
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="हॉटेल नाव" className="border rounded-xl px-3 py-2 text-xs bg-white text-gray-900" />
         <input value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="मालक नाव" className="border rounded-xl px-3 py-2 text-xs bg-white text-gray-900" />
@@ -157,7 +243,7 @@ export default function HQControlPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {hotels.map((h) => (
+        {hotelList.map((h) => (
           <div key={h.id} className="bg-white rounded-2xl p-4 border space-y-2.5 text-xs text-gray-900">
             <div className="flex justify-between font-bold text-sm"><span>{h.name}</span><span className="text-purple-700">{h.plan.toUpperCase()}</span></div>
             <p className="text-gray-500">Owner: {h.owner_name} • PIN: {h.pin} • Trial Ends: {h.trial_ends_at}</p>
@@ -237,6 +323,8 @@ export default function HQControlPage() {
           </div>
         ))}
       </div>
+        </>
+      )}
     </div>
   );
 }
