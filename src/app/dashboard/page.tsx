@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { supabase, PLAN_LIMITS } from "@/lib/supabase";
 
@@ -42,6 +42,9 @@ const OPTIONAL_FEATURES = [
 
 export default function HotelDashboardPage() {
   const [pin, setPin] = useState("");
+  const settingsLockRef = useRef<number>(0);
+  const settingsQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const latestSettingsRef = useRef<Record<string, any>>({});
   const [hotel, setHotel] = useState<any>(null);
   const [linkedHotels, setLinkedHotels] = useState<{ id: string; name: string; pin: string }[]>([]);
   const [showSwitcher, setShowSwitcher] = useState(false);
@@ -154,6 +157,7 @@ export default function HotelDashboardPage() {
   }, []);
 
   function syncHotelFields(data: any) {
+    latestSettingsRef.current = data.settings || {};
     setHotel(data);
     setWifiPass(data.wifi_pass || "");
     setUpiId(data.upi_id || "");
@@ -246,7 +250,13 @@ export default function HotelDashboardPage() {
       setErr("तुमचे खाते तात्पुरते बंद आहे. कृपया TablePe सपोर्टशी संपर्क साधा.");
       return;
     }
-    setHotel(h);
+    setHotel((prev: any) => {
+      if (prev && Date.now() - settingsLockRef.current < 2500) {
+        return { ...h, settings: latestSettingsRef.current };
+      }
+      latestSettingsRef.current = h.settings || {};
+      return h;
+    });
     if (o) setOrders(o);
     if (t) setTables(t);
     if (m) setMenu(m);
@@ -274,7 +284,18 @@ export default function HotelDashboardPage() {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders", filter: `hotel_id=eq.${hotel.id}` }, () => refreshAll(hotel.id))
       .on("postgres_changes", { event: "*", schema: "public", table: "hotel_tables", filter: `hotel_id=eq.${hotel.id}` }, () => refreshAll(hotel.id))
       .on("postgres_changes", { event: "*", schema: "public", table: "service_requests", filter: `hotel_id=eq.${hotel.id}` }, () => refreshAll(hotel.id))
-      .on("postgres_changes", { event: "*", schema: "public", table: "hotels", filter: `id=eq.${hotel.id}` }, (p) => { if (p.new && (p.new as any).id) setHotel(p.new); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "hotels", filter: `id=eq.${hotel.id}` }, (p) => {
+        if (p.new && (p.new as any).id) {
+          const incoming = p.new as any;
+          setHotel((prev: any) => {
+            if (prev && Date.now() - settingsLockRef.current < 2500) {
+              return { ...incoming, settings: latestSettingsRef.current };
+            }
+            latestSettingsRef.current = incoming.settings || {};
+            return incoming;
+          });
+        }
+      })
       .subscribe();
 
     return () => {
@@ -419,10 +440,32 @@ export default function HotelDashboardPage() {
 
   async function updateHotelSettings(partial: Record<string, any>, msg?: string) {
     if (!hotel) return;
-    const nextSettings = { ...(hotel.settings || {}), ...partial };
-    setHotel({ ...hotel, settings: nextSettings });
-    await supabase.from("hotels").update({ settings: nextSettings }).eq("id", hotel.id);
+    const hId = hotel.id;
+    settingsLockRef.current = Date.now();
+    const base = latestSettingsRef.current || hotel.settings || {};
+    const nextSettings = {
+      ...base,
+      ...partial,
+      ...(partial.premiumActive ? { premiumActive: { ...(base.premiumActive || {}), ...partial.premiumActive } } : {}),
+    };
+    latestSettingsRef.current = nextSettings;
+    setHotel((prev: any) => (prev ? { ...prev, settings: nextSettings } : prev));
     if (msg) showToast(msg);
+    settingsQueueRef.current = settingsQueueRef.current.then(async () => {
+      settingsLockRef.current = Date.now();
+      await supabase.from("hotels").update({ settings: latestSettingsRef.current }).eq("id", hId);
+    });
+    await settingsQueueRef.current;
+  }
+
+  async function togglePremiumFeature(key: string, title: string) {
+    if (!hotel) return;
+    const base = latestSettingsRef.current || hotel.settings || {};
+    const currentlyActive = Boolean(base.premiumActive?.[key]);
+    await updateHotelSettings(
+      { premiumActive: { [key]: !currentlyActive } },
+      !currentlyActive ? `${title} चालू केले ✅` : `${title} बंद केले`
+    );
   }
 
   async function toggleOptionalFeature(key: string) {
@@ -1953,10 +1996,7 @@ export default function HotelDashboardPage() {
                     </div>
                     {unlocked ? (
                       <button
-                        onClick={() => {
-                          const nextActive = { ...(hotel.settings?.premiumActive || {}), [pf.key]: !active };
-                          updateHotelSettings({ premiumActive: nextActive }, !active ? `${pf.title} चालू केले ✅` : `${pf.title} बंद केले`);
-                        }}
+                        onClick={() => togglePremiumFeature(pf.key, pf.title)}
                         className={`shrink-0 px-4 py-2 rounded-xl text-xs font-black ${active ? "bg-amber-300 text-slate-950 shadow" : "bg-white/15 text-amber-100 border border-amber-300/40"}`}
                       >
                         {active ? "ON ✅" : "OFF"}
