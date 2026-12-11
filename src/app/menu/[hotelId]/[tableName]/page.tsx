@@ -724,10 +724,28 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               <input value={preBookTime} onChange={(e) => setPreBookTime(e.target.value)} placeholder="येण्याची वेळ (उदा. 8:30 PM)" className="w-full rounded-lg px-2.5 py-1.5 text-xs text-gray-900 bg-white" />
             </div>
           )}
-          {hotel.settings?.wifi !== false && hotel.wifi_pass && (
-            <p className="text-xs text-white/95 mt-2 bg-black/25 rounded-lg px-3 py-1.5 inline-block">
-              📶 {t.wifi} <span className="font-bold">{hotel.wifi_pass}</span>
-            </p>
+          {hotel.settings?.wifi !== false && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              {hotel.wifi_pass ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(String(hotel.wifi_pass));
+                    setServiceMsg("WiFi पासवर्ड कॉपी झाला ✅");
+                    setTimeout(() => setServiceMsg(""), 2000);
+                  }}
+                  className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-sm rounded-2xl px-3.5 py-1.5 text-xs text-white shadow-sm active:scale-95 transition"
+                >
+                  <span>📶 {t.wifi}</span>
+                  <span className="font-black text-amber-300 tracking-wide">{hotel.wifi_pass}</span>
+                  <span className="bg-white/20 px-2 py-0.5 rounded-lg text-[10px] font-extrabold">📋 कॉपी</span>
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 bg-white/10 border border-white/20 rounded-2xl px-3 py-1 text-[11px] text-white/90 font-bold">
+                  📶 मोफत WiFi उपलब्ध (पासवर्ड: सेटिंग्जमध्ये टाका)
+                </span>
+              )}
+            </div>
           )}
         </div>
 
