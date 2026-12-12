@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
-type DiaryTab = "hisob" | "udhar" | "backup";
+type DiaryTab = "hisob" | "udhar" | "supplier" | "staff" | "backup";
 
 class DiaryErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -24,10 +24,7 @@ class DiaryErrorBoundary extends React.Component<
             <h2 className="text-lg font-black text-red-400">⚠️ काहीतरी तांत्रिक अडचण आली</h2>
             <p className="text-xs text-slate-300 break-words">{this.state.errMsg}</p>
             <button
-              onClick={() => {
-                try { localStorage.removeItem("tablepe_diary_pin"); } catch {}
-                window.location.reload();
-              }}
+              onClick={() => window.location.reload()}
               className="w-full bg-lime-400 text-slate-950 font-black py-3 rounded-2xl text-sm"
             >
               🔄 पुन्हा प्रयत्न करा
@@ -49,24 +46,66 @@ function TablePeDiaryInner() {
   const [tab, setTab] = useState<DiaryTab>("hisob");
   const [darkMode, setDarkMode] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [pinGateAction, setPinGateAction] = useState<{ label: string; onPass: () => void } | null>(null);
+  const [gatePinInput, setGatePinInput] = useState("");
   const [installPrompt, setInstallPrompt] = useState<any>(null);
 
+  // Live Calculator Modal
+  const [showCalc, setShowCalc] = useState(false);
+  const [calcExpr, setCalcExpr] = useState("0");
+
+  // Note Counter (Galla) Modal
+  const [showGalla, setShowGalla] = useState(false);
+  const [notes, setNotes] = useState<Record<string, string>>({
+    "500": "",
+    "200": "",
+    "100": "",
+    "50": "",
+    "20": "",
+    "10": "",
+    "5": "",
+    "1": "",
+  });
+
+  // Voice Entry
+  const [voiceLang, setVoiceLang] = useState<"mr-IN" | "hi-IN" | "en-IN">("mr-IN");
+  const [listening, setListening] = useState(false);
+
+  // Hisob (Daily Income & Stock/Expense) + Search & Date Filter (#4)
   const todayStr = useMemo(() => new Date().toLocaleDateString("en-CA"), []);
   const [entryType, setEntryType] = useState<"income" | "expense">("income");
   const [payMode, setPayMode] = useState<"cash" | "online">("cash");
   const [entryTitle, setEntryTitle] = useState("");
   const [entryAmt, setEntryAmt] = useState("");
   const [entryDate, setEntryDate] = useState(todayStr);
+  const [hisobSearch, setHisobSearch] = useState("");
+  const [hisobDateFilter, setHisobDateFilter] = useState("");
 
+  // Udhar (Credit Ledger) + Bill Photo (#6)
   const [udharType, setUdharType] = useState<"given" | "received">("given");
   const [custName, setCustName] = useState("");
   const [custPhone, setCustPhone] = useState("");
   const [udharAmt, setUdharAmt] = useState("");
   const [udharNote, setUdharNote] = useState("");
+  const [udharPhoto, setUdharPhoto] = useState("");
+  const [viewPhoto, setViewPhoto] = useState<string | null>(null);
   const [udharSearch, setUdharSearch] = useState("");
 
+  // Supplier / Wholesaler Ledger (#1)
+  const [supType, setSupType] = useState<"bill" | "paid">("bill");
+  const [supName, setSupName] = useState("");
+  const [supAmt, setSupAmt] = useState("");
+  const [supNote, setSupNote] = useState("");
+
+  // Staff Attendance & Salary (#13 Optional)
+  const [staffName, setStaffName] = useState("");
+  const [staffSalary, setStaffSalary] = useState("");
+  const [staffAdvAmt, setStaffAdvAmt] = useState<Record<string, string>>({});
+
+  // Google Sheet & Backup
   const [sheetUrl, setSheetUrl] = useState("");
   const [exportRange, setExportRange] = useState<"today" | "month" | "year" | "all">("month");
+  const [limitInput, setLimitInput] = useState("2000");
 
   const settingsLockRef = useRef<number>(0);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -86,6 +125,14 @@ function TablePeDiaryInner() {
     return () => window.removeEventListener("beforeinstallprompt", onPrompt);
   }, []);
 
+  // Only load Dark Mode preference on mount — NEVER auto-login without PIN!
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("tablepe_diary_dark") === "1") setDarkMode(true);
+      localStorage.removeItem("tablepe_diary_pin");
+    } catch {}
+  }, []);
+
   useEffect(() => {
     if (typeof window === "undefined" || !shop) return;
     window.history.pushState({ tpDiary: true }, "", window.location.href);
@@ -101,25 +148,12 @@ function TablePeDiaryInner() {
     return () => window.removeEventListener("popstate", onPop);
   }, [shop?.id]);
 
-  useEffect(() => {
-    try {
-      if (localStorage.getItem("tablepe_diary_dark") === "1") setDarkMode(true);
-      const savedPin = localStorage.getItem("tablepe_diary_pin");
-      if (savedPin) {
-        setPin(savedPin);
-        loginWithPin(savedPin);
-      }
-    } catch {}
-  }, []);
-
   function syncShop(data: any) {
     const safeSettings = data?.settings && typeof data.settings === "object" ? data.settings : {};
     latestSettingsRef.current = safeSettings;
     setShop({ ...data, settings: safeSettings });
     setSheetUrl(safeSettings.sheetWebhookUrl || "");
-    try {
-      localStorage.setItem("tablepe_diary_pin", String(data.pin || ""));
-    } catch {}
+    setLimitInput(String(safeSettings.diaryConfig?.udharLimit ?? 2000));
   }
 
   async function loginWithPin(customPin?: string) {
@@ -150,6 +184,7 @@ function TablePeDiaryInner() {
         return;
       }
       syncShop(shopRow);
+      setPin("");
     } catch (e: any) {
       setErr(`लॉगिन एरर: ${String(e?.message || e)}`);
     } finally {
@@ -167,7 +202,6 @@ function TablePeDiaryInner() {
           const next = p.new as any;
           if (!next || !next.id) {
             setShop(null);
-            try { localStorage.removeItem("tablepe_diary_pin"); } catch {}
             setErr("हे दुकान खाते सिस्टममधून काढण्यात आले आहे ❌");
             return;
           }
@@ -224,12 +258,19 @@ function TablePeDiaryInner() {
 
   const diaryEntries: any[] = Array.isArray(shop?.settings?.diaryEntries) ? shop.settings.diaryEntries : [];
   const udharList: any[] = Array.isArray(shop?.settings?.udharList) ? shop.settings.udharList : [];
+  const supplierList: any[] = Array.isArray(shop?.settings?.supplierList) ? shop.settings.supplierList : [];
+  const staffList: any[] = Array.isArray(shop?.settings?.staffList) ? shop.settings.staffList : [];
+
   const cfg = shop?.settings?.diaryConfig || {};
   const allowAddHisob = cfg.allowAddHisob !== false;
   const allowAddUdhar = cfg.allowAddUdhar !== false;
   const allowDelete = cfg.allowDelete !== false;
   const showOnlinePay = cfg.showOnlinePay !== false;
   const showWaReminder = cfg.showWaReminder !== false;
+  const showPdfExport = cfg.showPdfExport !== false;
+  const showStaffTab = Boolean(cfg.showStaffTab);
+  const pinLockSettings = Boolean(cfg.pinLockSettings);
+  const udharLimit = Number(cfg.udharLimit ?? 2000);
 
   const pageCls = darkMode ? "bg-slate-950 text-slate-100" : "bg-slate-100 text-gray-900";
   const cardCls = darkMode ? "bg-slate-900 border-slate-800 text-slate-100" : "bg-white border-gray-200 text-gray-900";
@@ -245,6 +286,13 @@ function TablePeDiaryInner() {
     });
   }
 
+  function runProtected(label: string, fn: () => void) {
+    if (!pinLockSettings) return fn();
+    setGatePinInput("");
+    setPinGateAction({ label, onPass: fn });
+  }
+
+  // Calculations
   const todayIncome = useMemo(
     () => diaryEntries.filter((e) => e?.date === todayStr && e?.type === "income").reduce((s, e) => s + Number(e?.amount || 0), 0),
     [diaryEntries, todayStr]
@@ -263,14 +311,15 @@ function TablePeDiaryInner() {
   );
 
   const udharBalances = useMemo(() => {
-    const map: Record<string, { name: string; phone: string; balance: number; lastDate: string }> = {};
+    const map: Record<string, { name: string; phone: string; balance: number; lastDate: string; lastPhoto: string }> = {};
     udharList.forEach((u) => {
       const rawName = String(u?.name || "").trim();
       const key = rawName.toLowerCase();
       if (!key) return;
-      if (!map[key]) map[key] = { name: rawName, phone: String(u?.phone || ""), balance: 0, lastDate: String(u?.date || todayStr) };
+      if (!map[key]) map[key] = { name: rawName, phone: String(u?.phone || ""), balance: 0, lastDate: String(u?.date || todayStr), lastPhoto: "" };
       if (u?.phone) map[key].phone = String(u.phone);
       if (u?.date) map[key].lastDate = String(u.date);
+      if (u?.photo) map[key].lastPhoto = String(u.photo);
       map[key].balance += u?.type === "given" ? Number(u?.amount || 0) : -Number(u?.amount || 0);
     });
     return Object.values(map).sort((a, b) => b.balance - a.balance);
@@ -279,6 +328,134 @@ function TablePeDiaryInner() {
   const totalUdharPending = useMemo(
     () => udharBalances.filter((c) => c.balance > 0).reduce((s, c) => s + c.balance, 0),
     [udharBalances]
+  );
+
+  const supplierBalances = useMemo(() => {
+    const map: Record<string, { name: string; balance: number; lastDate: string }> = {};
+    supplierList.forEach((s) => {
+      const rawName = String(s?.name || "").trim();
+      const key = rawName.toLowerCase();
+      if (!key) return;
+      if (!map[key]) map[key] = { name: rawName, balance: 0, lastDate: String(s?.date || todayStr) };
+      if (s?.date) map[key].lastDate = String(s.date);
+      map[key].balance += s?.type === "bill" ? Number(s?.amount || 0) : -Number(s?.amount || 0);
+    });
+    return Object.values(map).sort((a, b) => b.balance - a.balance);
+  }, [supplierList, todayStr]);
+
+  // 7-day chart data (#3)
+  const weeklyChart = useMemo(() => {
+    const days: { date: string; label: string; income: number; expense: number }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const ds = d.toLocaleDateString("en-CA");
+      const inc = diaryEntries.filter((e) => e?.date === ds && e?.type === "income").reduce((s, e) => s + Number(e?.amount || 0), 0);
+      const exp = diaryEntries.filter((e) => e?.date === ds && e?.type === "expense").reduce((s, e) => s + Number(e?.amount || 0), 0);
+      days.push({ date: ds, label: ds.slice(5), income: inc, expense: exp });
+    }
+    const maxVal = Math.max(100, ...days.map((d) => Math.max(d.income, d.expense)));
+    return { days, maxVal };
+  }, [diaryEntries]);
+
+  // Filtered Hisob (#4)
+  const filteredHisob = useMemo(() => {
+    return diaryEntries.filter((e) => {
+      if (hisobDateFilter && e?.date !== hisobDateFilter) return false;
+      if (hisobSearch.trim()) {
+        const q = hisobSearch.toLowerCase();
+        if (!String(e?.title || "").toLowerCase().includes(q) && !String(e?.amount || "").includes(q)) return false;
+      }
+      return true;
+    });
+  }, [diaryEntries, hisobSearch, hisobDateFilter]);
+
+  // Sharp Multi-Language Voice Input (#5)
+  function startVoiceEntry(target: "hisob" | "udhar" | "search") {
+    if (typeof window === "undefined") return;
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) {
+      showToast("या ब्राउझरमध्ये व्हॉईस सपोर्ट नाही");
+      return;
+    }
+    try {
+      const rec = new SR();
+      rec.lang = voiceLang;
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      setListening(true);
+      rec.onresult = (e: any) => {
+        const raw = String(e.results?.[0]?.[0]?.transcript || "").trim();
+        setListening(false);
+        if (!raw) return;
+        if (target === "search") {
+          setHisobSearch(raw);
+          return;
+        }
+        const numMatch = raw.match(/(\d+(?:\.\d+)?)/);
+        const amt = numMatch ? numMatch[1] : "";
+        const cleanTitle = raw.replace(/(\d+(?:\.\d+)?)/g, "").replace(/\s*(रुपये|rupees|rs)\s*/gi, " ").trim();
+        if (target === "hisob") {
+          if (cleanTitle) setEntryTitle(cleanTitle);
+          if (amt) setEntryAmt(amt);
+        } else {
+          if (cleanTitle) setCustName(cleanTitle);
+          if (amt) setUdharAmt(amt);
+        }
+        showToast(`🎙️ ऐकले: "${raw}"`);
+      };
+      rec.onerror = () => setListening(false);
+      rec.onend = () => setListening(false);
+      rec.start();
+    } catch {
+      setListening(false);
+    }
+  }
+
+  // Compress & attach Udhar Bill Photo (#6)
+  function handleBillPhoto(file: File) {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxW = 540;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext("2d");
+        ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setUdharPhoto(canvas.toDataURL("image/jpeg", 0.65));
+        showToast("📸 बिलाचा फोटो जोडला ✅");
+      };
+      img.src = String(ev.target?.result || "");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // Live Calculator eval
+  function pressCalc(val: string) {
+    if (val === "C") return setCalcExpr("0");
+    if (val === "⌫") return setCalcExpr((p) => (p.length <= 1 ? "0" : p.slice(0, -1)));
+    if (val === "=") {
+      try {
+        const sanitized = calcExpr.replace(/×/g, "*").replace(/÷/g, "/").replace(/[^0-9+\-*/.%()]/g, "");
+        const res = Function(`"use strict"; return (${sanitized})`)();
+        if (typeof res === "number" && Number.isFinite(res)) {
+          setCalcExpr(String(Math.round(res * 100) / 100));
+        }
+      } catch {
+        setCalcExpr("Error");
+      }
+      return;
+    }
+    setCalcExpr((p) => (p === "0" || p === "Error" ? val : p + val));
+  }
+
+  const gallaTotal = useMemo(
+    () =>
+      Object.entries(notes).reduce((s, [denom, cnt]) => s + Number(denom) * Number(cnt || 0), 0),
+    [notes]
   );
 
   async function addHisobEntry() {
@@ -308,16 +485,36 @@ function TablePeDiaryInner() {
       phone: custPhone.trim(),
       amount: Number(udharAmt),
       note: udharNote.trim() || (udharType === "given" ? "उधार माल" : "उधार जमा"),
+      photo: udharPhoto || "",
       date: todayStr,
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     };
     const next = [item, ...udharList];
     await updateShopSettings({ udharList: next }, udharType === "given" ? "उधार नोंदवले ✅" : "जमा नोंदवली ✅");
-    syncToGoogleSheet({ kind: "udhar", ...item });
+    syncToGoogleSheet({ kind: "udhar", ...item, photo: item.photo ? "[Photo Attached]" : "" });
     setCustName("");
     setCustPhone("");
     setUdharAmt("");
     setUdharNote("");
+    setUdharPhoto("");
+  }
+
+  async function addSupplierEntry() {
+    if (!supName.trim() || !supAmt || Number(supAmt) <= 0) return;
+    const item = {
+      id: Date.now().toString(),
+      type: supType,
+      name: supName.trim(),
+      amount: Number(supAmt),
+      note: supNote.trim() || (supType === "bill" ? "होलसेल माल घेतला" : "होलसेलरला पैसे दिले"),
+      date: todayStr,
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    };
+    await updateShopSettings({ supplierList: [item, ...supplierList] }, "सप्लायर नोंद सेव्ह झाली ✅");
+    syncToGoogleSheet({ kind: "supplier", ...item });
+    setSupName("");
+    setSupAmt("");
+    setSupNote("");
   }
 
   function downloadCsv() {
@@ -348,6 +545,14 @@ function TablePeDiaryInner() {
     URL.revokeObjectURL(url);
     showToast("डेटा फोनवर सेव्ह झाला ✅");
   }
+
+  const nightReportText = [
+    `📒 *${shop?.name || "TablePe Diary"} — दिवसाचा हिशोब (${todayStr})*`,
+    `🟢 आजची आवक: ₹${todayIncome} (💵 Cash: ₹${todayCashIn} | 📱 Online: ₹${todayOnlineIn})`,
+    `🔴 माल खरेदी / खर्च: ₹${todayExpense}`,
+    `💰 *आजचा निव्वळ नफा: ₹${todayIncome - todayExpense}*`,
+    `🤝 एकूण येणे उधार बाकी: ₹${totalUdharPending}`,
+  ].join("\n");
 
   if (!shop) {
     return (
@@ -393,46 +598,194 @@ function TablePeDiaryInner() {
   }
 
   return (
-    <div className={`min-h-screen pb-20 transition-colors ${pageCls}`}>
+    <div className={`min-h-screen pb-24 transition-colors ${pageCls}`}>
       {toast && (
         <div className="fixed top-4 right-4 z-50 bg-slate-900 text-lime-300 border border-lime-400/50 text-xs font-black px-4 py-2.5 rounded-2xl shadow-xl">
           {toast}
         </div>
       )}
 
+      {/* PIN Gate Modal (#15) */}
+      {pinGateAction && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setPinGateAction(null)}>
+          <div className={`rounded-3xl p-5 max-w-xs w-full border space-y-3 text-center shadow-2xl ${cardCls}`} onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-black text-base">🔐 सुरक्षा PIN टाका</h3>
+            <p className={`text-xs ${mutedCls}`}>{pinGateAction.label}</p>
+            <input
+              type="password"
+              inputMode="numeric"
+              value={gatePinInput}
+              onChange={(e) => setGatePinInput(e.target.value)}
+              placeholder="दुकान PIN..."
+              className={`w-full border rounded-xl px-3 py-2.5 text-center text-base font-bold tracking-widest ${inputCls}`}
+            />
+            <div className="flex gap-2">
+              <button onClick={() => setPinGateAction(null)} className="flex-1 py-2.5 rounded-xl bg-gray-500/20 text-xs font-bold">रद्द</button>
+              <button
+                onClick={() => {
+                  if (gatePinInput.trim() === String(shop.pin)) {
+                    const act = pinGateAction.onPass;
+                    setPinGateAction(null);
+                    act();
+                  } else {
+                    showToast("चुकीचा PIN ❌");
+                  }
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-lime-400 text-slate-950 text-xs font-black"
+              >
+                उघडा ✅
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Live Big Screen Calculator Modal */}
+      {showCalc && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowCalc(false)}>
+          <div className={`rounded-3xl p-4 max-w-xs w-full border space-y-3 shadow-2xl ${cardCls}`} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="font-black text-sm">🧮 झटपट कॅल्क्युलेटर</h3>
+              <button onClick={() => setShowCalc(false)} className="bg-gray-500/20 px-2.5 py-1 rounded-xl text-xs font-black">✕</button>
+            </div>
+            <div className="bg-slate-950 text-lime-300 rounded-2xl p-4 text-right font-mono text-2xl font-black overflow-x-auto border border-lime-400/30">
+              {calcExpr}
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {["C", "⌫", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "-", "1", "2", "3", "+", "0", "00", ".", "="].map((btn) => (
+                <button
+                  key={btn}
+                  onClick={() => pressCalc(btn)}
+                  className={`py-3.5 rounded-2xl font-black text-base active:scale-95 transition-transform ${
+                    btn === "="
+                      ? "bg-lime-400 text-slate-950"
+                      : ["C", "⌫"].includes(btn)
+                      ? "bg-rose-500/20 text-rose-500"
+                      : ["+", "-", "×", "÷", "%"].includes(btn)
+                      ? "bg-indigo-500/20 text-indigo-400"
+                      : subCardCls
+                  }`}
+                >
+                  {btn}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => {
+                  const num = parseFloat(calcExpr);
+                  if (!isNaN(num) && num > 0) setEntryAmt(String(num));
+                  setTab("hisob");
+                  setShowCalc(false);
+                  showToast("रक्कम हिशोबमध्ये भरली ✅");
+                }}
+                className="bg-emerald-600 text-white font-black py-2.5 rounded-xl text-xs"
+              >
+                📒 हिशोबमध्ये भरा
+              </button>
+              <button
+                onClick={() => {
+                  const num = parseFloat(calcExpr);
+                  if (!isNaN(num) && num > 0) setUdharAmt(String(num));
+                  setTab("udhar");
+                  setShowCalc(false);
+                  showToast("रक्कम उधारमध्ये भरली ✅");
+                }}
+                className="bg-amber-400 text-slate-950 font-black py-2.5 rounded-xl text-xs"
+              >
+                🤝 उधारमध्ये भरा
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Note Counter (Galla) Modal (#2) */}
+      {showGalla && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowGalla(false)}>
+          <div className={`rounded-3xl p-5 max-w-sm w-full border space-y-3 shadow-2xl max-h-[85vh] overflow-y-auto ${cardCls}`} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-gray-500/20 pb-2">
+              <h3 className="font-black text-base">💵 गल्ला मोजणी (Note Counter)</h3>
+              <button onClick={() => setShowGalla(false)} className="bg-gray-500/20 px-2.5 py-1 rounded-xl text-xs font-black">✕</button>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              {["500", "200", "100", "50", "20", "10", "5", "1"].map((d) => (
+                <div key={d} className={`flex items-center gap-2 p-2 rounded-xl border ${subCardCls}`}>
+                  <span className="font-black w-10">₹{d} ×</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    value={notes[d]}
+                    onChange={(e) => setNotes({ ...notes, [d]: e.target.value })}
+                    placeholder="0"
+                    className={`flex-1 w-12 border rounded-lg px-2 py-1 text-center font-bold ${inputCls}`}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="bg-emerald-500/15 border border-emerald-500/30 rounded-2xl p-3 text-center space-y-1">
+              <div className="text-xs font-bold">गल्ल्यातील एकूण रोख रक्कम:</div>
+              <div className="text-2xl font-black text-emerald-500">₹{gallaTotal}</div>
+              <div className={`text-[11px] font-bold ${mutedCls}`}>
+                आजची नोंदलेली रोख आवक: ₹{todayCashIn} (फरक: ₹{gallaTotal - todayCashIn})
+              </div>
+            </div>
+            <button onClick={() => setNotes({ "500": "", "200": "", "100": "", "50": "", "20": "", "10": "", "5": "", "1": "" })} className="w-full py-2 rounded-xl bg-gray-500/20 text-xs font-bold">
+              सर्व रीसेट करा
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Bill Photo Viewer Modal (#6) */}
+      {viewPhoto && (
+        <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4" onClick={() => setViewPhoto(null)}>
+          <div className="max-w-sm w-full space-y-2 text-center" onClick={(e) => e.stopPropagation()}>
+            <img src={viewPhoto} alt="Bill Proof" className="w-full rounded-2xl border border-white/20 max-h-[75vh] object-contain" />
+            <button onClick={() => setViewPhoto(null)} className="bg-white text-slate-950 font-black px-6 py-2 rounded-xl text-xs">बंद करा ✕</button>
+          </div>
+        </div>
+      )}
+
+      {/* Settings Modal with Plain-Marathi Guide */}
       {showSettings && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowSettings(false)}>
-          <div className={`rounded-3xl p-5 max-w-sm w-full border space-y-3.5 shadow-2xl ${cardCls}`} onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowSettings(false)}>
+          <div className={`rounded-3xl p-5 max-w-sm w-full border space-y-3 shadow-2xl max-h-[88vh] overflow-y-auto ${cardCls}`} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-gray-500/20 pb-2.5">
-              <h2 className="font-black text-base">⚙️ डायरी व एडिटिंग सेटिंग्ज</h2>
+              <div>
+                <h2 className="font-black text-base">⚙️ डायरी व एडिटिंग सेटिंग्ज</h2>
+                <p className={`text-[10px] ${mutedCls}`}>कोणतीही सेटिंग एका टॅपवर चालू/बंद करा</p>
+              </div>
               <button onClick={() => setShowSettings(false)} className="bg-gray-500/20 px-2.5 py-1 rounded-xl text-xs font-black">✕</button>
             </div>
-            <div className="space-y-2.5 text-xs">
+            <div className="space-y-2 text-xs">
               <div className={`flex items-center justify-between p-3 rounded-2xl border ${subCardCls}`}>
                 <div>
                   <div className="font-black">🌙 डार्क मोड (Dark Mode)</div>
-                  <div className={`text-[10px] ${mutedCls}`}>रात्री व डोळ्यांना आरामदायी थीम</div>
+                  <div className={`text-[10px] ${mutedCls}`}>रात्री वापरताना डोळ्यांना त्रास होऊ नये म्हणून काळी थीम</div>
                 </div>
-                <button
-                  onClick={toggleDarkMode}
-                  className={`px-3.5 py-1.5 rounded-xl font-black ${darkMode ? "bg-lime-400 text-slate-950" : "bg-slate-800 text-white"}`}
-                >
+                <button onClick={toggleDarkMode} className={`px-3 py-1.5 rounded-xl font-black ${darkMode ? "bg-lime-400 text-slate-950" : "bg-slate-800 text-white"}`}>
                   {darkMode ? "ON ✅" : "OFF"}
                 </button>
               </div>
+
               {[
-                { key: "allowAddHisob", title: "✍️ नवीन हिशोब लिहा / जोडा", desc: "बंद केल्यास नवीन आवक/खर्च लिहिता येणार नाही" },
-                { key: "allowAddUdhar", title: "🤝 नवीन उधार / जमा लिहा", desc: "बंद केल्यास उधार एंट्री लॉक राहील" },
-                { key: "allowDelete", title: "🗑️ नोंदी डिलीट करणे (Delete)", desc: "बंद केल्यास चुकून कोणीही नोंद डिलीट करू शकणार नाही" },
-                { key: "showOnlinePay", title: "📱 ऑनलाइन (UPI) पर्याय", desc: "हिशोब नोंदवताना Cash सोबत Online पर्याय दाखवा" },
-                { key: "showWaReminder", title: "📲 WhatsApp उधारी रिमाइंडर", desc: "उधार यादीत ग्राहकांना रिमाइंडर मेसेज बटण दाखवा" },
+                { key: "allowAddHisob", title: "✍️ नवीन हिशोब लिहा / जोडा", desc: "बंद केल्यास कामगार नवीन आवक/खर्च टाकू शकणार नाहीत (फक्त पाहता येईल)" },
+                { key: "allowAddUdhar", title: "🤝 नवीन उधार / जमा लिहा", desc: "बंद केल्यास उधार खात्यात नवीन नोंद करणे लॉक होईल" },
+                { key: "allowDelete", title: "🗑️ नोंदी डिलीट करणे (Delete)", desc: "बंद केल्यास चुकून किंवा कोणाकडूनही जुनी नोंद डिलीट होणार नाही" },
+                { key: "showOnlinePay", title: "📱 ऑनलाइन (UPI) पर्याय", desc: "हिशोब लिहिताना रोख सोबत PhonePe/GPay पर्याय दाखवावा का" },
+                { key: "showWaReminder", title: "📲 WhatsApp उधारी रिमाइंडर", desc: "उधार यादीत ग्राहकांना थेट WhatsApp वर पैसे मागण्याचा मेसेज बटण" },
+                { key: "showPdfExport", title: "📄 मासिक PDF स्टेटमेंट (Optional)", desc: "बॅकअप टॅबमध्ये महिन्याचे प्रिंट/PDF स्टेटमेंट काढायचे बटण" },
+                { key: "showStaffTab", title: "👷 कामगार हजेरी व पगार (Optional)", desc: "दुकानातील कामगारांची रोजची हजेरी व उचल हिशोबासाठी नवीन टॅब" },
+                { key: "pinLockSettings", title: "🔐 सेटिंग्ज व डिलीटसाठी PIN लॉक", desc: "चालू केल्यास सेटिंग्ज उघडताना किंवा नोंद डिलीट करताना PIN विचारेल" },
               ].map((item) => {
-                const isOn = cfg[item.key] !== false;
+                const defaultVal = !["showStaffTab", "pinLockSettings"].includes(item.key);
+                const isOn = cfg[item.key] !== undefined ? Boolean(cfg[item.key]) : defaultVal;
                 return (
                   <div key={item.key} className={`flex items-center justify-between gap-2 p-3 rounded-2xl border ${subCardCls}`}>
                     <div className="min-w-0">
-                      <div className="font-black truncate">{item.title}</div>
-                      <div className={`text-[10px] ${mutedCls}`}>{item.desc}</div>
+                      <div className="font-black">{item.title}</div>
+                      <div className={`text-[10px] leading-snug ${mutedCls}`}>{item.desc}</div>
                     </div>
                     <button
                       onClick={() =>
@@ -441,63 +794,64 @@ function TablePeDiaryInner() {
                           !isOn ? `${item.title} चालू केले ✅` : `${item.title} बंद केले 🔒`
                         )
                       }
-                      className={`shrink-0 px-3.5 py-1.5 rounded-xl font-black ${isOn ? "bg-emerald-600 text-white" : "bg-red-500/80 text-white"}`}
+                      className={`shrink-0 px-3 py-1.5 rounded-xl font-black ${isOn ? "bg-emerald-600 text-white" : "bg-red-500/80 text-white"}`}
                     >
                       {isOn ? "ON" : "OFF"}
                     </button>
                   </div>
                 );
               })}
+
+              {/* Shopkeeper Credit Limit (#8) */}
+              <div className={`p-3 rounded-2xl border space-y-2 ${subCardCls}`}>
+                <div>
+                  <div className="font-black">🚨 उधार मर्यादा अलर्ट (Credit Limit ₹)</div>
+                  <div className={`text-[10px] ${mutedCls}`}>ग्राहकाची बाकी या रकमेपेक्षा जास्त झाल्यास लाल अलर्ट दिसेल</div>
+                </div>
+                <div className="flex gap-2">
+                  <input type="number" value={limitInput} onChange={(e) => setLimitInput(e.target.value)} className={`flex-1 border rounded-xl px-3 py-1.5 text-xs font-bold ${inputCls}`} />
+                  <button
+                    onClick={() => updateShopSettings({ diaryConfig: { ...cfg, udharLimit: Number(limitInput || 0) } }, "उधार मर्यादा सेव्ह झाली ✅")}
+                    className="bg-lime-400 text-slate-950 font-black px-3 py-1.5 rounded-xl text-xs"
+                  >
+                    सेव्ह
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       )}
 
+      {/* Header */}
       <div className="bg-gradient-to-br from-[#070d1f] via-[#0d1f3a] to-[#123322] text-white p-4 shadow-xl">
         <div className="max-w-2xl mx-auto space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <img src="/diary-logo.png" alt="Diary" className="w-12 h-12 rounded-2xl object-cover ring-2 ring-lime-400/70 shrink-0" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img src="/diary-logo.png" alt="Diary" className="w-11 h-11 rounded-2xl object-cover ring-2 ring-lime-400/70 shrink-0" />
               <div className="min-w-0">
-                <h1 className="font-black text-lg text-lime-300 truncate">{shop.name || "TablePe Diary"}</h1>
-                <p className="text-[11px] text-slate-300">📒 TablePe Diary • {shop.owner_name || ""}</p>
+                <h1 className="font-black text-base text-lime-300 truncate">{shop.name || "TablePe Diary"}</h1>
+                <p className="text-[11px] text-slate-300 truncate">📒 {shop.owner_name || ""}</p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              {installPrompt && (
-                <button
-                  onClick={async () => {
-                    installPrompt.prompt();
-                    await installPrompt.userChoice;
-                    setInstallPrompt(null);
-                  }}
-                  className="bg-lime-400 text-slate-950 font-black px-3 py-1.5 rounded-xl text-xs"
-                >
-                  📲 Install
-                </button>
-              )}
-              <button
-                onClick={toggleDarkMode}
-                title="Dark / Light Mode"
-                className="bg-white/10 border border-white/20 text-white font-bold px-2.5 py-1.5 rounded-xl text-xs"
-              >
+              <button onClick={() => setShowCalc(true)} title="कॅल्क्युलेटर" className="bg-lime-400 text-slate-950 font-black px-2.5 py-1.5 rounded-xl text-xs shadow">
+                🧮
+              </button>
+              <button onClick={() => setShowGalla(true)} title="गल्ला मोजणी" className="bg-amber-400 text-slate-950 font-black px-2.5 py-1.5 rounded-xl text-xs shadow">
+                💵
+              </button>
+              <button onClick={toggleDarkMode} title="Dark Mode" className="bg-white/10 border border-white/20 text-white font-bold px-2.5 py-1.5 rounded-xl text-xs">
                 {darkMode ? "☀️" : "🌙"}
               </button>
-              <button
-                onClick={() => setShowSettings(true)}
-                title="सेटिंग्ज"
-                className="bg-white/15 border border-lime-400/40 text-lime-200 font-bold px-2.5 py-1.5 rounded-xl text-xs"
-              >
+              <button onClick={() => runProtected("सेटिंग्ज उघडण्यासाठी PIN टाका", () => setShowSettings(true))} title="सेटिंग्ज" className="bg-white/15 border border-lime-400/40 text-lime-200 font-bold px-2.5 py-1.5 rounded-xl text-xs">
                 ⚙️
               </button>
               <button
-                onClick={() => {
-                  setShop(null);
-                  try { localStorage.removeItem("tablepe_diary_pin"); } catch {}
-                }}
-                className="bg-white/10 border border-white/20 text-white font-bold px-3 py-1.5 rounded-xl text-xs"
+                onClick={() => setShop(null)}
+                className="bg-white/10 border border-white/20 text-white font-bold px-2.5 py-1.5 rounded-xl text-xs"
               >
-                🔒 लॉक
+                🔒
               </button>
             </div>
           </div>
@@ -519,24 +873,27 @@ function TablePeDiaryInner() {
               </div>
             </div>
             <div className="bg-white/10 rounded-2xl p-2.5 border border-white/10">
-              <div className="text-[10px] text-slate-300">🤝 एकूण उधार बाकी</div>
+              <div className="text-[10px] text-slate-300">🤝 उधार बाकी</div>
               <div className="text-base font-black text-amber-300">₹{totalUdharPending}</div>
             </div>
           </div>
         </div>
       </div>
 
+      {/* Main Content */}
       <div className="max-w-2xl mx-auto p-3 space-y-4">
-        <div className={`grid grid-cols-3 gap-2 p-1.5 rounded-2xl shadow-sm border ${cardCls}`}>
+        <div className={`flex gap-1.5 overflow-x-auto p-1.5 rounded-2xl shadow-sm border ${cardCls}`}>
           {[
-            ["hisob", "📒 रोजचा हिशोब"],
-            ["udhar", "🤝 उधार खाते"],
-            ["backup", "📊 Google Sheet"],
+            ["hisob", "📒 हिशोब"],
+            ["udhar", "🤝 उधार"],
+            ["supplier", "🏭 सप्लायर"],
+            ...(showStaffTab ? [["staff", "👷 कामगार"]] : []),
+            ["backup", "📊 रिपोर्ट"],
           ].map(([k, lbl]) => (
             <button
               key={k}
               onClick={() => setTab(k as DiaryTab)}
-              className={`py-2.5 rounded-xl text-xs font-black transition ${
+              className={`flex-1 min-w-[78px] py-2.5 px-2 rounded-xl text-xs font-black whitespace-nowrap transition ${
                 tab === k ? "bg-gradient-to-r from-lime-400 to-emerald-400 text-slate-950 shadow" : "opacity-80 hover:opacity-100"
               }`}
             >
@@ -548,90 +905,84 @@ function TablePeDiaryInner() {
         {tab === "hisob" && (
           <div className="space-y-4">
             <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-black text-sm">✍️ नवीन हिशोब नोंदवा</h2>
-                {!allowAddHisob && <span className="text-[11px] font-bold text-amber-500">🔒 सेटिंग्जमधून बंद आहे</span>}
-              </div>
-              {allowAddHisob && (
-                <>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => setEntryType("income")}
-                  className={`py-2.5 rounded-xl text-xs font-black border ${entryType === "income" ? "bg-emerald-600 text-white border-emerald-600" : "bg-gray-50 text-gray-800"}`}
-                >
-                  🟢 आजचा गल्ला / आवक
-                </button>
-                <button
-                  onClick={() => setEntryType("expense")}
-                  className={`py-2.5 rounded-xl text-xs font-black border ${entryType === "expense" ? "bg-rose-600 text-white border-rose-600" : "bg-gray-50 text-gray-800"}`}
-                >
-                  🔴 माल आणला / खर्च
-                </button>
-              </div>
-              {showOnlinePay && (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex items-center gap-1.5">
+                  <select value={voiceLang} onChange={(e) => setVoiceLang(e.target.value as any)} className={`border rounded-lg px-2 py-1 text-[11px] font-bold ${inputCls}`}>
+                    <option value="mr-IN">मराठी</option>
+                    <option value="hi-IN">हिंदी</option>
+                    <option value="en-IN">English</option>
+                  </select>
                   <button
-                    onClick={() => setPayMode("cash")}
-                    className={`py-2 rounded-xl text-xs font-bold border ${payMode === "cash" ? "bg-amber-400 text-slate-950 border-amber-500" : subCardCls}`}
+                    onClick={() => startVoiceEntry("hisob")}
+                    className={`px-3 py-1 rounded-xl text-xs font-black ${listening ? "bg-red-500 text-white animate-pulse" : "bg-lime-400 text-slate-950"}`}
                   >
-                    💵 रोख (Cash)
-                  </button>
-                  <button
-                    onClick={() => setPayMode("online")}
-                    className={`py-2 rounded-xl text-xs font-bold border ${payMode === "online" ? "bg-sky-600 text-white border-sky-600" : subCardCls}`}
-                  >
-                    📱 ऑनलाइन (UPI)
+                    {listening ? "🎙️ ऐकत आहे..." : "🎤 बोलून लिहा"}
                   </button>
                 </div>
-              )}
-              <div className="grid sm:grid-cols-3 gap-2">
-                <input
-                  value={entryTitle}
-                  onChange={(e) => setEntryTitle(e.target.value)}
-                  placeholder={entryType === "income" ? "तपशील (उदा. आजचा गल्ला)" : "माल तपशील (उदा. साखर 50kg)"}
-                  className={`sm:col-span-2 border rounded-xl px-3 py-2.5 text-sm ${inputCls}`}
-                />
-                <input
-                  type="number"
-                  value={entryAmt}
-                  onChange={(e) => setEntryAmt(e.target.value)}
-                  placeholder="रक्कम (₹)"
-                  className={`border rounded-xl px-3 py-2.5 text-sm font-bold ${inputCls}`}
-                />
               </div>
-              <div className="flex gap-2">
-                <input type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} className={`border rounded-xl px-3 py-2 text-xs ${inputCls}`} />
-                <button onClick={addHisobEntry} className="flex-1 bg-lime-400 text-slate-950 font-black py-2.5 rounded-xl text-sm shadow">
-                  + नोंद सेव्ह करा ✅
-                </button>
-              </div>
+              {!allowAddHisob ? (
+                <p className="text-xs font-bold text-amber-500">🔒 नवीन हिशोब नोंदवणे सेटिंग्जमधून बंद आहे.</p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button onClick={() => setEntryType("income")} className={`py-2.5 rounded-xl text-xs font-black border ${entryType === "income" ? "bg-emerald-600 text-white border-emerald-600" : subCardCls}`}>
+                      🟢 आजचा गल्ला / आवक
+                    </button>
+                    <button onClick={() => setEntryType("expense")} className={`py-2.5 rounded-xl text-xs font-black border ${entryType === "expense" ? "bg-rose-600 text-white border-rose-600" : subCardCls}`}>
+                      🔴 माल आणला / खर्च
+                    </button>
+                  </div>
+                  {showOnlinePay && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button onClick={() => setPayMode("cash")} className={`py-2 rounded-xl text-xs font-bold border ${payMode === "cash" ? "bg-amber-400 text-slate-950 border-amber-500" : subCardCls}`}>
+                        💵 रोख (Cash)
+                      </button>
+                      <button onClick={() => setPayMode("online")} className={`py-2 rounded-xl text-xs font-bold border ${payMode === "online" ? "bg-sky-600 text-white border-sky-600" : subCardCls}`}>
+                        📱 ऑनलाइन (UPI)
+                      </button>
+                    </div>
+                  )}
+                  <div className="grid sm:grid-cols-3 gap-2">
+                    <input value={entryTitle} onChange={(e) => setEntryTitle(e.target.value)} placeholder={entryType === "income" ? "तपशील (उदा. आजचा गल्ला)" : "माल तपशील (उदा. साखर 50kg)"} className={`sm:col-span-2 border rounded-xl px-3 py-2.5 text-sm ${inputCls}`} />
+                    <input type="number" value={entryAmt} onChange={(e) => setEntryAmt(e.target.value)} placeholder="रक्कम (₹)" className={`border rounded-xl px-3 py-2.5 text-sm font-bold ${inputCls}`} />
+                  </div>
+                  <div className="flex gap-2">
+                    <input type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} className={`border rounded-xl px-3 py-2 text-xs ${inputCls}`} />
+                    <button onClick={addHisobEntry} className="flex-1 bg-lime-400 text-slate-950 font-black py-2.5 rounded-xl text-sm shadow">
+                      + नोंद सेव्ह करा ✅
+                    </button>
+                  </div>
                 </>
               )}
             </div>
 
             <div className={`rounded-3xl p-4 border shadow-sm space-y-2.5 ${cardCls}`}>
-              <h3 className="font-black text-sm">📜 अलीकडील नोंदी ({diaryEntries.length})</h3>
-              {diaryEntries.length === 0 ? (
-                <p className={`text-xs ${mutedCls}`}>अजून एकही नोंद नाही.</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-black text-sm">📜 नोंदी ({filteredHisob.length})</h3>
+                <div className="flex gap-1.5">
+                  <input value={hisobSearch} onChange={(e) => setHisobSearch(e.target.value)} placeholder="शोधा..." className={`border rounded-xl px-2.5 py-1 text-xs w-28 ${inputCls}`} />
+                  <input type="date" value={hisobDateFilter} onChange={(e) => setHisobDateFilter(e.target.value)} className={`border rounded-xl px-2 py-1 text-xs ${inputCls}`} />
+                  {hisobDateFilter && <button onClick={() => setHisobDateFilter("")} className="text-xs font-bold text-red-500">✕</button>}
+                </div>
+              </div>
+              {filteredHisob.length === 0 ? (
+                <p className={`text-xs ${mutedCls}`}>कोणतीही नोंद सापडली नाही.</p>
               ) : (
                 <div className="space-y-2 max-h-96 overflow-y-auto">
-                  {diaryEntries.map((e, idx) => (
-                    <div key={e?.id || idx} className="tp-card-opt flex items-center justify-between gap-2 border rounded-2xl p-3 bg-gray-50 text-xs">
+                  {filteredHisob.map((e, idx) => (
+                    <div key={e?.id || idx} className={`tp-card-opt flex items-center justify-between gap-2 border rounded-2xl p-3 text-xs ${subCardCls}`}>
                       <div className="min-w-0">
-                        <div className="font-black truncate">
-                          {e?.type === "income" ? "🟢" : "🔴"} {e?.title || "नोंद"}
-                        </div>
-                        <div className={`text-[11px] ${mutedCls}`}>
-                          {e?.date || ""} • {e?.time || ""} • {e?.payMode === "online" ? "📱 Online" : "💵 Cash"}
-                        </div>
+                        <div className="font-black truncate">{e?.type === "income" ? "🟢" : "🔴"} {e?.title || "नोंद"}</div>
+                        <div className={`text-[11px] ${mutedCls}`}>{e?.date || ""} • {e?.time || ""} • {e?.payMode === "online" ? "📱 Online" : "💵 Cash"}</div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className={`font-black text-sm ${e?.type === "income" ? "text-emerald-700" : "text-rose-600"}`}>
+                        <span className={`font-black text-sm ${e?.type === "income" ? "text-emerald-500" : "text-rose-500"}`}>
                           {e?.type === "income" ? "+" : "-"}₹{e?.amount || 0}
                         </span>
                         {allowDelete && (
                           <button
-                            onClick={() => updateShopSettings({ diaryEntries: diaryEntries.filter((x) => x?.id !== e?.id) }, "नोंद काढली")}
+                            onClick={() => runProtected("नोंद डिलीट करण्यासाठी PIN टाका", () => updateShopSettings({ diaryEntries: diaryEntries.filter((x) => x?.id !== e?.id) }, "नोंद काढली"))}
                             className="text-red-500 font-black px-1.5"
                           >
                             ✕
@@ -651,41 +1002,46 @@ function TablePeDiaryInner() {
             <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
               <div className="flex items-center justify-between">
                 <h2 className="font-black text-sm">🤝 उधार / जमा नोंदवा</h2>
-                {!allowAddUdhar && <span className="text-[11px] font-bold text-amber-500">🔒 सेटिंग्जमधून बंद आहे</span>}
+                <button onClick={() => startVoiceEntry("udhar")} className={`px-3 py-1 rounded-xl text-xs font-black ${listening ? "bg-red-500 text-white animate-pulse" : "bg-lime-400 text-slate-950"}`}>
+                  {listening ? "🎙️..." : "🎤 बोलून लिहा"}
+                </button>
               </div>
-              {allowAddUdhar && (
+              {!allowAddUdhar ? (
+                <p className="text-xs font-bold text-amber-500">🔒 उधार नोंदवणे सेटिंग्जमधून बंद आहे.</p>
+              ) : (
                 <>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => setUdharType("given")}
-                  className={`py-2.5 rounded-xl text-xs font-black border ${udharType === "given" ? "bg-rose-600 text-white border-rose-600" : "bg-gray-50 text-gray-900"}`}
-                >
-                  🔴 उधार दिला (बाकी)
-                </button>
-                <button
-                  onClick={() => setUdharType("received")}
-                  className={`py-2.5 rounded-xl text-xs font-black border ${udharType === "received" ? "bg-emerald-600 text-white border-emerald-600" : "bg-gray-50 text-gray-900"}`}
-                >
-                  🟢 पैसे जमा आले
-                </button>
-              </div>
-              <div className="grid sm:grid-cols-2 gap-2">
-                <input value={custName} onChange={(e) => setCustName(e.target.value)} placeholder="ग्राहकाचे नाव *" className={`border rounded-xl px-3 py-2.5 text-sm ${inputCls}`} />
-                <input value={custPhone} onChange={(e) => setCustPhone(e.target.value)} placeholder="WhatsApp नंबर (ऐच्छिक)" className={`border rounded-xl px-3 py-2.5 text-sm ${inputCls}`} />
-                <input type="number" value={udharAmt} onChange={(e) => setUdharAmt(e.target.value)} placeholder="रक्कम (₹) *" className={`border rounded-xl px-3 py-2.5 text-sm font-bold ${inputCls}`} />
-                <input value={udharNote} onChange={(e) => setUdharNote(e.target.value)} placeholder="माल / तपशील (ऐच्छिक)" className={`border rounded-xl px-3 py-2.5 text-sm ${inputCls}`} />
-              </div>
-              <button onClick={addUdharEntry} className="w-full bg-lime-400 text-slate-950 font-black py-3 rounded-xl text-sm shadow">
-                + उधार खात्यात सेव्ह करा ✅
-              </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button onClick={() => setUdharType("given")} className={`py-2.5 rounded-xl text-xs font-black border ${udharType === "given" ? "bg-rose-600 text-white border-rose-600" : subCardCls}`}>
+                      🔴 उधार दिला (बाकी)
+                    </button>
+                    <button onClick={() => setUdharType("received")} className={`py-2.5 rounded-xl text-xs font-black border ${udharType === "received" ? "bg-emerald-600 text-white border-emerald-600" : subCardCls}`}>
+                      🟢 पैसे जमा आले
+                    </button>
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    <input value={custName} onChange={(e) => setCustName(e.target.value)} placeholder="ग्राहकाचे नाव *" className={`border rounded-xl px-3 py-2.5 text-sm ${inputCls}`} />
+                    <input value={custPhone} onChange={(e) => setCustPhone(e.target.value)} placeholder="WhatsApp नंबर (ऐच्छिक)" className={`border rounded-xl px-3 py-2.5 text-sm ${inputCls}`} />
+                    <input type="number" value={udharAmt} onChange={(e) => setUdharAmt(e.target.value)} placeholder="रक्कम (₹) *" className={`border rounded-xl px-3 py-2.5 text-sm font-bold ${inputCls}`} />
+                    <input value={udharNote} onChange={(e) => setUdharNote(e.target.value)} placeholder="माल / तपशील (ऐच्छिक)" className={`border rounded-xl px-3 py-2.5 text-sm ${inputCls}`} />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className={`flex-1 text-center border rounded-xl py-2 text-xs font-bold cursor-pointer ${subCardCls}`}>
+                      {udharPhoto ? "✅ बिलाचा फोटो जोडला (बदला)" : "📸 बिलाचा फोटो जोडा (ऐच्छिक)"}
+                      <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => e.target.files?.[0] && handleBillPhoto(e.target.files[0])} />
+                    </label>
+                    {udharPhoto && <img src={udharPhoto} alt="Preview" className="w-10 h-10 rounded-xl object-cover border" />}
+                  </div>
+                  <button onClick={addUdharEntry} className="w-full bg-lime-400 text-slate-950 font-black py-3 rounded-xl text-sm shadow">
+                    + उधार खात्यात सेव्ह करा ✅
+                  </button>
                 </>
               )}
             </div>
 
             <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-black text-sm">👥 ग्राहकनिहाय उधार यादी ({udharBalances.length})</h3>
-                <input value={udharSearch} onChange={(e) => setUdharSearch(e.target.value)} placeholder="नाव शोधा..." className={`border rounded-xl px-2.5 py-1.5 text-xs w-36 ${inputCls}`} />
+                <h3 className="font-black text-sm">👥 ग्राहक उधार यादी ({udharBalances.length})</h3>
+                <input value={udharSearch} onChange={(e) => setUdharSearch(e.target.value)} placeholder="नाव शोधा..." className={`border rounded-xl px-2.5 py-1.5 text-xs w-32 ${inputCls}`} />
               </div>
               {udharBalances.length === 0 ? (
                 <p className={`text-xs ${mutedCls}`}>अजून कोणाचीही उधारी नोंदवलेली नाही.</p>
@@ -693,78 +1049,232 @@ function TablePeDiaryInner() {
                 <div className="space-y-2">
                   {udharBalances
                     .filter((c) => !udharSearch.trim() || c.name.toLowerCase().includes(udharSearch.toLowerCase()))
-                    .map((c) => (
-                      <div key={c.name} className="tp-card-opt border rounded-2xl p-3 bg-gray-50 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div>
-                          <div className="font-black text-sm">{c.name}</div>
-                          <div className={`text-[11px] ${mutedCls}`}>{c.phone ? `📞 ${c.phone} • ` : ""}शेवटची नोंद: {c.lastDate}</div>
+                    .map((c) => {
+                      const overLimit = udharLimit > 0 && c.balance > udharLimit;
+                      return (
+                        <div key={c.name} className={`tp-card-opt border rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs ${overLimit ? "border-red-500 bg-red-500/10" : subCardCls}`}>
+                          <div>
+                            <div className="font-black text-sm flex items-center gap-1.5">
+                              <span>{c.name}</span>
+                              {overLimit && <span className="bg-red-600 text-white text-[10px] px-2 py-0.5 rounded-full">🚨 मर्यादा ओलांडली</span>}
+                            </div>
+                            <div className={`text-[11px] ${mutedCls}`}>{c.phone ? `📞 ${c.phone} • ` : ""}शेवटची नोंद: {c.lastDate}</div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className={`font-black text-sm px-2.5 py-1 rounded-xl ${c.balance > 0 ? "bg-rose-500/20 text-rose-500" : "bg-emerald-500/20 text-emerald-500"}`}>
+                              {c.balance > 0 ? `बाकी ₹${c.balance}` : c.balance === 0 ? "चुकते ✅" : `जमा ₹${Math.abs(c.balance)}`}
+                            </span>
+                            {c.lastPhoto && (
+                              <button onClick={() => setViewPhoto(c.lastPhoto)} className="bg-indigo-600 text-white font-bold px-2.5 py-1.5 rounded-xl">📸 बिल</button>
+                            )}
+                            {c.balance > 0 && allowAddUdhar && (
+                              <button
+                                onClick={() => {
+                                  setUdharType("received");
+                                  setCustName(c.name);
+                                  setCustPhone(c.phone);
+                                  setUdharAmt(String(c.balance));
+                                  window.scrollTo({ top: 0, behavior: "smooth" });
+                                }}
+                                className="bg-lime-400 text-slate-950 font-black px-2.5 py-1.5 rounded-xl"
+                              >
+                                ✅ जमा
+                              </button>
+                            )}
+                            {showWaReminder && c.balance > 0 && c.phone && (
+                              <a
+                                href={`https://wa.me/91${c.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(`नमस्कार ${c.name}, ${shop.name} मधील तुमची ₹${c.balance} उधारी बाकी आहे. कृपया सोयीनुसार जमा करावी. धन्यवाद!`)}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="bg-emerald-600 text-white font-bold px-2.5 py-1.5 rounded-xl"
+                              >
+                                📲
+                              </a>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className={`font-black text-sm px-2.5 py-1 rounded-xl ${c.balance > 0 ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}`}>
-                            {c.balance > 0 ? `बाकी ₹${c.balance}` : c.balance === 0 ? "चुकते ✅" : `जमा ₹${Math.abs(c.balance)}`}
-                          </span>
-                          {showWaReminder && c.balance > 0 && c.phone && (
-                            <a
-                              href={`https://wa.me/91${c.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(`नमस्कार ${c.name}, ${shop.name} मधील तुमची ₹${c.balance} उधारी बाकी आहे. कृपया सोयीनुसार जमा करावी. धन्यवाद!`)}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="bg-emerald-600 text-white font-bold px-2.5 py-1.5 rounded-xl"
-                            >
-                              📲 रिमाइंडर
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                 </div>
               )}
             </div>
           </div>
         )}
 
-        {tab === "backup" && (
+        {/* #1 Supplier / Wholesaler Ledger */}
+        {tab === "supplier" && (
           <div className="space-y-4">
             <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
-              <h2 className="font-black text-sm">📊 Google Sheet ऑटो-सिंक (महिना / वर्ष डेटा)</h2>
-              <p className={`text-xs ${mutedCls}`}>
-                तुमची Google Sheet Apps Script लिंक येथे पेस्ट करा — प्रत्येक नवीन आवक, माल खरेदी आणि उधार एंट्री आपोआप तुमच्या Google Sheet मध्ये सेव्ह होईल.
-              </p>
-              <div className="flex gap-2">
-                <input
-                  value={sheetUrl}
-                  onChange={(e) => setSheetUrl(e.target.value)}
-                  placeholder="https://script.google.com/macros/s/..."
-                  className={`flex-1 border rounded-xl px-3 py-2 text-xs ${inputCls}`}
-                />
+              <h2 className="font-black text-sm">🏭 होलसेलर / सप्लायर खाते</h2>
+              <div className="grid grid-cols-2 gap-2">
+                <button onClick={() => setSupType("bill")} className={`py-2.5 rounded-xl text-xs font-black border ${supType === "bill" ? "bg-rose-600 text-white border-rose-600" : subCardCls}`}>
+                  📦 माल घेतला (देणे बाकी)
+                </button>
+                <button onClick={() => setSupType("paid")} className={`py-2.5 rounded-xl text-xs font-black border ${supType === "paid" ? "bg-emerald-600 text-white border-emerald-600" : subCardCls}`}>
+                  💸 पैसे दिले (चुकते)
+                </button>
+              </div>
+              <div className="grid sm:grid-cols-3 gap-2">
+                <input value={supName} onChange={(e) => setSupName(e.target.value)} placeholder="एजन्सी / सप्लायर नाव *" className={`border rounded-xl px-3 py-2.5 text-sm ${inputCls}`} />
+                <input type="number" value={supAmt} onChange={(e) => setSupAmt(e.target.value)} placeholder="रक्कम (₹) *" className={`border rounded-xl px-3 py-2.5 text-sm font-bold ${inputCls}`} />
+                <input value={supNote} onChange={(e) => setSupNote(e.target.value)} placeholder="तपशील (ऐच्छिक)" className={`border rounded-xl px-3 py-2.5 text-sm ${inputCls}`} />
+              </div>
+              <button onClick={addSupplierEntry} className="w-full bg-lime-400 text-slate-950 font-black py-3 rounded-xl text-sm shadow">
+                + सप्लायर नोंद सेव्ह करा ✅
+              </button>
+            </div>
+
+            <div className={`rounded-3xl p-4 border shadow-sm space-y-2.5 ${cardCls}`}>
+              <h3 className="font-black text-sm">📋 सप्लायर देणे बाकी ({supplierBalances.length})</h3>
+              {supplierBalances.length === 0 ? (
+                <p className={`text-xs ${mutedCls}`}>अजून सप्लायर नोंद नाही.</p>
+              ) : (
+                <div className="space-y-2">
+                  {supplierBalances.map((s) => (
+                    <div key={s.name} className={`border rounded-2xl p-3 flex items-center justify-between text-xs ${subCardCls}`}>
+                      <div>
+                        <div className="font-black text-sm">{s.name}</div>
+                        <div className={`text-[11px] ${mutedCls}`}>शेवटची नोंद: {s.lastDate}</div>
+                      </div>
+                      <span className={`font-black text-sm px-3 py-1 rounded-xl ${s.balance > 0 ? "bg-rose-500/20 text-rose-500" : "bg-emerald-500/20 text-emerald-500"}`}>
+                        {s.balance > 0 ? `देणे ₹${s.balance}` : "पूर्ण चुकते ✅"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* #13 Optional Staff Attendance & Salary */}
+        {tab === "staff" && showStaffTab && (
+          <div className="space-y-4">
+            <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
+              <h2 className="font-black text-sm">👷 कामगार जोडा व पगार हिशोब</h2>
+              <div className="flex flex-wrap gap-2">
+                <input value={staffName} onChange={(e) => setStaffName(e.target.value)} placeholder="कामगाराचे नाव" className={`flex-1 border rounded-xl px-3 py-2 text-sm ${inputCls}`} />
+                <input type="number" value={staffSalary} onChange={(e) => setStaffSalary(e.target.value)} placeholder="मासिक पगार (₹)" className={`w-36 border rounded-xl px-3 py-2 text-sm font-bold ${inputCls}`} />
                 <button
-                  onClick={() => updateShopSettings({ sheetWebhookUrl: sheetUrl.trim() }, "Google Sheet लिंक सेव्ह झाली ✅")}
-                  className="bg-emerald-700 text-white font-black px-4 py-2 rounded-xl text-xs"
+                  onClick={() => {
+                    if (!staffName.trim() || !staffSalary) return;
+                    const next = [...staffList, { id: Date.now().toString(), name: staffName.trim(), salary: Number(staffSalary), presentDays: 0, advance: 0, lastMarked: "" }];
+                    updateShopSettings({ staffList: next }, "कामगार जोडला ✅");
+                    setStaffName(""); setStaffSalary("");
+                  }}
+                  className="bg-lime-400 text-slate-950 font-black px-4 py-2 rounded-xl text-xs"
                 >
-                  सेव्ह करा
+                  + जोडा
+                </button>
+              </div>
+              <div className="space-y-2">
+                {staffList.map((st) => (
+                  <div key={st.id} className={`border rounded-2xl p-3 space-y-2 text-xs ${subCardCls}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="font-black text-sm">{st.name} (पगार ₹{st.salary})</span>
+                      <span className="font-bold text-emerald-500">हजर: {st.presentDays || 0} दिवस • उचल: ₹{st.advance || 0}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={() => {
+                          const next = staffList.map((x) => x.id === st.id ? { ...x, presentDays: Number(x.presentDays || 0) + 1, lastMarked: todayStr } : x);
+                          updateShopSettings({ staffList: next }, `${st.name} आज हजर ✅`);
+                        }}
+                        className="bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl"
+                      >
+                        ✅ आज हजर
+                      </button>
+                      <input
+                        type="number"
+                        value={staffAdvAmt[st.id] || ""}
+                        onChange={(e) => setStaffAdvAmt({ ...staffAdvAmt, [st.id]: e.target.value })}
+                        placeholder="उचल ₹"
+                        className={`w-24 border rounded-xl px-2 py-1 ${inputCls}`}
+                      />
+                      <button
+                        onClick={() => {
+                          const amt = Number(staffAdvAmt[st.id] || 0);
+                          if (amt <= 0) return;
+                          const next = staffList.map((x) => x.id === st.id ? { ...x, advance: Number(x.advance || 0) + amt } : x);
+                          updateShopSettings({ staffList: next }, `उचल ₹${amt} नोंदवली`);
+                          setStaffAdvAmt({ ...staffAdvAmt, [st.id]: "" });
+                        }}
+                        className="bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl"
+                      >
+                        + उचल
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Reports, Weekly Profit Chart (#3), Night WhatsApp Report (#14), PDF (#12), Google Sheet */}
+        {tab === "backup" && (
+          <div className="space-y-4">
+            {/* #3 Visual Profit Bar Chart */}
+            <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
+              <h2 className="font-black text-sm">📈 ७ दिवसांचा आवक vs खर्च ग्राफ</h2>
+              <div className="grid grid-cols-7 gap-1.5 items-end h-32 pt-4">
+                {weeklyChart.days.map((d) => {
+                  const incH = Math.max(4, Math.round((d.income / weeklyChart.maxVal) * 90));
+                  const expH = Math.max(4, Math.round((d.expense / weeklyChart.maxVal) * 90));
+                  return (
+                    <div key={d.date} className="flex flex-col items-center gap-1">
+                      <div className="flex items-end gap-0.5 h-24">
+                        <div className="w-2.5 bg-emerald-500 rounded-t" style={{ height: `${incH}px` }} title={`आवक ₹${d.income}`} />
+                        <div className="w-2.5 bg-rose-500 rounded-t" style={{ height: `${expH}px` }} title={`खर्च ₹${d.expense}`} />
+                      </div>
+                      <span className={`text-[9px] font-bold ${mutedCls}`}>{d.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="flex justify-center gap-4 text-[11px] font-bold">
+                <span className="text-emerald-500">■ आवक</span>
+                <span className="text-rose-500">■ माल / खर्च</span>
+              </div>
+            </div>
+
+            {/* #14 Night WhatsApp Daily Report + #12 Optional PDF */}
+            <div className={`rounded-3xl p-4 border shadow-sm space-y-2.5 ${cardCls}`}>
+              <h2 className="font-black text-sm">📲 रात्रीचा डेली रिपोर्ट व PDF</h2>
+              <div className="grid sm:grid-cols-2 gap-2">
+                <a href={`https://wa.me/?text=${encodeURIComponent(nightReportText)}`} target="_blank" rel="noreferrer" className="bg-emerald-600 text-white font-black py-3 rounded-2xl text-xs text-center shadow">
+                  📲 WhatsApp वर आजचा रिपोर्ट पाठवा
+                </a>
+                {showPdfExport && (
+                  <button onClick={() => window.print()} className="bg-indigo-600 text-white font-black py-3 rounded-2xl text-xs shadow">
+                    📄 PDF / प्रिंट स्टेटमेंट काढा
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
+              <h2 className="font-black text-sm">📊 Google Sheet ऑटो-सिंक</h2>
+              <p className={`text-xs ${mutedCls}`}>तुमची Google Sheet Apps Script लिंक पेस्ट करा — सर्व डेटा आपोआप Google Sheet वर सेव्ह राहील.</p>
+              <div className="flex gap-2">
+                <input value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="https://script.google.com/macros/s/..." className={`flex-1 border rounded-xl px-3 py-2 text-xs ${inputCls}`} />
+                <button onClick={() => updateShopSettings({ sheetWebhookUrl: sheetUrl.trim() }, "Google Sheet लिंक सेव्ह झाली ✅")} className="bg-emerald-700 text-white font-black px-4 py-2 rounded-xl text-xs">
+                  सेव्ह
                 </button>
               </div>
             </div>
 
             <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
-              <h2 className="font-black text-sm">📥 फोनवर डेटा डाऊनलोड करा (Excel / CSV)</h2>
+              <h2 className="font-black text-sm">📥 फोनवर डेटा डाऊनलोड (Excel / CSV)</h2>
               <div className="grid grid-cols-4 gap-1.5">
-                {[
-                  ["today", "आजचा"],
-                  ["month", "हा महिना"],
-                  ["year", "हे वर्ष"],
-                  ["all", "सर्व डेटा"],
-                ].map(([k, lbl]) => (
-                  <button
-                    key={k}
-                    onClick={() => setExportRange(k as any)}
-                    className={`py-2 rounded-xl text-xs font-extrabold border ${exportRange === k ? "bg-slate-900 text-lime-300 border-slate-900" : "bg-gray-50 text-gray-900"}`}
-                  >
+                {[["today", "आजचा"], ["month", "हा महिना"], ["year", "हे वर्ष"], ["all", "सर्व"]].map(([k, lbl]) => (
+                  <button key={k} onClick={() => setExportRange(k as any)} className={`py-2 rounded-xl text-xs font-extrabold border ${exportRange === k ? "bg-lime-400 text-slate-950 border-lime-400" : subCardCls}`}>
                     {lbl}
                   </button>
                 ))}
               </div>
               <button onClick={downloadCsv} className="w-full bg-gradient-to-r from-lime-400 to-emerald-400 text-slate-950 font-black py-3 rounded-2xl text-sm shadow">
-                📥 CSV / Excel फाईल डाऊनलोड करा
+                📥 CSV / Excel डाऊनलोड करा
               </button>
             </div>
           </div>
