@@ -1,27 +1,61 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 type DiaryTab = "hisob" | "udhar" | "backup";
 
-export default function TablePeDiaryPage() {
+class DiaryErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; errMsg: string }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, errMsg: "" };
+  }
+  static getDerivedStateFromError(error: any) {
+    return { hasError: true, errMsg: String(error?.message || error || "Unknown error") };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6 text-center">
+          <div className="bg-slate-900 border border-red-500/40 rounded-3xl p-6 max-w-sm w-full space-y-3">
+            <h2 className="text-lg font-black text-red-400">⚠️ काहीतरी तांत्रिक अडचण आली</h2>
+            <p className="text-xs text-slate-300 break-words">{this.state.errMsg}</p>
+            <button
+              onClick={() => {
+                try { localStorage.removeItem("tablepe_diary_pin"); } catch {}
+                window.location.reload();
+              }}
+              className="w-full bg-lime-400 text-slate-950 font-black py-3 rounded-2xl text-sm"
+            >
+              🔄 पुन्हा प्रयत्न करा
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function TablePeDiaryInner() {
   const [pin, setPin] = useState("");
   const [shop, setShop] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
   const [tab, setTab] = useState<DiaryTab>("hisob");
   const [installPrompt, setInstallPrompt] = useState<any>(null);
 
-  // Hisob (Daily Income & Stock/Expense)
-  const todayStr = new Date().toLocaleDateString("en-CA");
+  const todayStr = useMemo(() => new Date().toLocaleDateString("en-CA"), []);
   const [entryType, setEntryType] = useState<"income" | "expense">("income");
   const [payMode, setPayMode] = useState<"cash" | "online">("cash");
   const [entryTitle, setEntryTitle] = useState("");
   const [entryAmt, setEntryAmt] = useState("");
   const [entryDate, setEntryDate] = useState(todayStr);
 
-  // Udhar (Credit Ledger)
   const [udharType, setUdharType] = useState<"given" | "received">("given");
   const [custName, setCustName] = useState("");
   const [custPhone, setCustPhone] = useState("");
@@ -29,10 +63,10 @@ export default function TablePeDiaryPage() {
   const [udharNote, setUdharNote] = useState("");
   const [udharSearch, setUdharSearch] = useState("");
 
-  // Google Sheet & Backup
   const [sheetUrl, setSheetUrl] = useState("");
   const [exportRange, setExportRange] = useState<"today" | "month" | "year" | "all">("month");
 
+  const settingsLockRef = useRef<number>(0);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const latestSettingsRef = useRef<Record<string, any>>({});
 
@@ -51,6 +85,21 @@ export default function TablePeDiaryPage() {
   }, []);
 
   useEffect(() => {
+    if (typeof window === "undefined" || !shop) return;
+    window.history.pushState({ tpDiary: true }, "", window.location.href);
+    let lastBack = 0;
+    const onPop = () => {
+      const now = Date.now();
+      if (now - lastBack < 2000) return;
+      lastBack = now;
+      window.history.pushState({ tpDiary: true }, "", window.location.href);
+      showToast("बाहेर पडण्यासाठी पुन्हा Back दाबा");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [shop?.id]);
+
+  useEffect(() => {
     try {
       const savedPin = localStorage.getItem("tablepe_diary_pin");
       if (savedPin) {
@@ -61,65 +110,97 @@ export default function TablePeDiaryPage() {
   }, []);
 
   function syncShop(data: any) {
-    latestSettingsRef.current = data.settings || {};
-    setShop(data);
-    setSheetUrl(data.settings?.sheetWebhookUrl || "");
+    const safeSettings = data?.settings && typeof data.settings === "object" ? data.settings : {};
+    latestSettingsRef.current = safeSettings;
+    setShop({ ...data, settings: safeSettings });
+    setSheetUrl(safeSettings.sheetWebhookUrl || "");
     try {
-      localStorage.setItem("tablepe_diary_pin", data.pin);
+      localStorage.setItem("tablepe_diary_pin", String(data.pin || ""));
     } catch {}
   }
 
   async function loginWithPin(customPin?: string) {
     setErr("");
-    const targetPin = (customPin || pin).trim();
-    if (!targetPin) return;
-    const { data } = await supabase.from("hotels").select("*").eq("pin", targetPin).maybeSingle();
-    if (!data) {
-      return setErr("चुकीचा PIN! कृपया तपासा.");
+    const targetPin = (customPin ?? pin).trim();
+    if (!targetPin) {
+      setErr("कृपया तुमचा दुकान PIN टाका.");
+      return;
     }
-    if (data.settings?.portalType !== "shop") {
-      return setErr("हा हॉटेलचा PIN आहे! कृपया दुकानाचा PIN वापरा.");
+    setLoading(true);
+    try {
+      const { data: rows, error } = await supabase.from("hotels").select("*").eq("pin", targetPin);
+      if (error) {
+        setErr(`कनेक्शन एरर: ${error.message}`);
+        return;
+      }
+      if (!rows || rows.length === 0) {
+        setErr("चुकीचा PIN! कृपया तपासा.");
+        return;
+      }
+      const shopRow = rows.find((r: any) => r?.settings?.portalType === "shop") || rows[0];
+      if (shopRow?.settings?.portalType !== "shop") {
+        setErr("हा हॉटेलचा PIN आहे! कृपया दुकानाचा PIN वापरा.");
+        return;
+      }
+      if (shopRow.active_by_admin === false) {
+        setErr("तुमची सेवा बंद आहे (प्लॅन संपला). कृपया TablePe सपोर्टशी संपर्क साधा.");
+        return;
+      }
+      syncShop(shopRow);
+    } catch (e: any) {
+      setErr(`लॉगिन एरर: ${String(e?.message || e)}`);
+    } finally {
+      setLoading(false);
     }
-    if (!data.active_by_admin) {
-      return setErr("तुमची सेवा बंद आहे (प्लॅन संपला). कृपया TablePe सपोर्टशी संपर्क साधा.");
-    }
-    syncShop(data);
   }
 
   useEffect(() => {
     if (!shop?.id) return;
-    const ch = supabase
-      .channel(`diary_${shop.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "hotels", filter: `id=eq.${shop.id}` }, (p) => {
-        const next = p.new as any;
-        if (!next || !next.id) {
-          setShop(null);
-          try { localStorage.removeItem("tablepe_diary_pin"); } catch {}
-          setErr("हे दुकान खाते सिस्टममधून काढण्यात आले आहे ❌");
-          return;
-        }
-        if (!next.active_by_admin) {
-          setShop(null);
-          setErr("तुमची सेवा तात्पुरती बंद करण्यात आली आहे. कृपया सपोर्टशी संपर्क साधा.");
-          return;
-        }
-        latestSettingsRef.current = next.settings || {};
-        setShop(next);
-      })
-      .subscribe();
+    let ch: any = null;
+    try {
+      ch = supabase
+        .channel(`diary_${shop.id}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "hotels", filter: `id=eq.${shop.id}` }, (p) => {
+          const next = p.new as any;
+          if (!next || !next.id) {
+            setShop(null);
+            try { localStorage.removeItem("tablepe_diary_pin"); } catch {}
+            setErr("हे दुकान खाते सिस्टममधून काढण्यात आले आहे ❌");
+            return;
+          }
+          if (next.active_by_admin === false) {
+            setShop(null);
+            setErr("तुमची सेवा तात्पुरती बंद करण्यात आली आहे. कृपया सपोर्टशी संपर्क साधा.");
+            return;
+          }
+          const safeSettings = next.settings && typeof next.settings === "object" ? next.settings : {};
+          setShop((prev: any) => {
+            if (prev && Date.now() - settingsLockRef.current < 2500) {
+              return { ...next, settings: latestSettingsRef.current };
+            }
+            latestSettingsRef.current = safeSettings;
+            return { ...next, settings: safeSettings };
+          });
+        })
+        .subscribe();
+    } catch {}
     return () => {
-      supabase.removeChannel(ch);
+      try {
+        if (ch) supabase.removeChannel(ch);
+      } catch {}
     };
   }, [shop?.id]);
 
   async function updateShopSettings(partial: Record<string, any>, msg?: string) {
     if (!shop) return;
     const sId = shop.id;
+    settingsLockRef.current = Date.now();
     const nextSettings = { ...(latestSettingsRef.current || shop.settings || {}), ...partial };
     latestSettingsRef.current = nextSettings;
     setShop((prev: any) => (prev ? { ...prev, settings: nextSettings } : prev));
     if (msg) showToast(msg);
     saveQueueRef.current = saveQueueRef.current.then(async () => {
+      settingsLockRef.current = Date.now();
       await supabase.from("hotels").update({ settings: latestSettingsRef.current }).eq("id", sId);
     });
     await saveQueueRef.current;
@@ -138,38 +219,39 @@ export default function TablePeDiaryPage() {
     } catch {}
   }
 
-  const diaryEntries: any[] = shop?.settings?.diaryEntries || [];
-  const udharList: any[] = shop?.settings?.udharList || [];
+  const diaryEntries: any[] = Array.isArray(shop?.settings?.diaryEntries) ? shop.settings.diaryEntries : [];
+  const udharList: any[] = Array.isArray(shop?.settings?.udharList) ? shop.settings.udharList : [];
 
   const todayIncome = useMemo(
-    () => diaryEntries.filter((e) => e.date === todayStr && e.type === "income").reduce((s, e) => s + Number(e.amount || 0), 0),
+    () => diaryEntries.filter((e) => e?.date === todayStr && e?.type === "income").reduce((s, e) => s + Number(e?.amount || 0), 0),
     [diaryEntries, todayStr]
   );
   const todayExpense = useMemo(
-    () => diaryEntries.filter((e) => e.date === todayStr && e.type === "expense").reduce((s, e) => s + Number(e.amount || 0), 0),
+    () => diaryEntries.filter((e) => e?.date === todayStr && e?.type === "expense").reduce((s, e) => s + Number(e?.amount || 0), 0),
     [diaryEntries, todayStr]
   );
   const todayCashIn = useMemo(
-    () => diaryEntries.filter((e) => e.date === todayStr && e.type === "income" && e.payMode === "cash").reduce((s, e) => s + Number(e.amount || 0), 0),
+    () => diaryEntries.filter((e) => e?.date === todayStr && e?.type === "income" && e?.payMode === "cash").reduce((s, e) => s + Number(e?.amount || 0), 0),
     [diaryEntries, todayStr]
   );
   const todayOnlineIn = useMemo(
-    () => diaryEntries.filter((e) => e.date === todayStr && e.type === "income" && e.payMode === "online").reduce((s, e) => s + Number(e.amount || 0), 0),
+    () => diaryEntries.filter((e) => e?.date === todayStr && e?.type === "income" && e?.payMode === "online").reduce((s, e) => s + Number(e?.amount || 0), 0),
     [diaryEntries, todayStr]
   );
 
   const udharBalances = useMemo(() => {
     const map: Record<string, { name: string; phone: string; balance: number; lastDate: string }> = {};
     udharList.forEach((u) => {
-      const key = String(u.name || "").trim().toLowerCase();
+      const rawName = String(u?.name || "").trim();
+      const key = rawName.toLowerCase();
       if (!key) return;
-      if (!map[key]) map[key] = { name: u.name.trim(), phone: u.phone || "", balance: 0, lastDate: u.date };
-      if (u.phone) map[key].phone = u.phone;
-      map[key].lastDate = u.date;
-      map[key].balance += u.type === "given" ? Number(u.amount || 0) : -Number(u.amount || 0);
+      if (!map[key]) map[key] = { name: rawName, phone: String(u?.phone || ""), balance: 0, lastDate: String(u?.date || todayStr) };
+      if (u?.phone) map[key].phone = String(u.phone);
+      if (u?.date) map[key].lastDate = String(u.date);
+      map[key].balance += u?.type === "given" ? Number(u?.amount || 0) : -Number(u?.amount || 0);
     });
     return Object.values(map).sort((a, b) => b.balance - a.balance);
-  }, [udharList]);
+  }, [udharList, todayStr]);
 
   const totalUdharPending = useMemo(
     () => udharBalances.filter((c) => c.balance > 0).reduce((s, c) => s + c.balance, 0),
@@ -227,10 +309,10 @@ export default function TablePeDiaryPage() {
     const rows = [
       ["प्रकार", "तारीख", "वेळ", "तपशील / ग्राहक", "पेमेंट / मोबाईल", "रक्कम (₹)"],
       ...diaryEntries
-        .filter((e) => filterFn(e.date))
+        .filter((e) => filterFn(e?.date))
         .map((e) => [e.type === "income" ? "आवक" : "माल/खर्च", e.date, e.time || "", e.title, e.payMode || "", e.amount]),
       ...udharList
-        .filter((u) => filterFn(u.date))
+        .filter((u) => filterFn(u?.date))
         .map((u) => [u.type === "given" ? "उधार दिला" : "उधार जमा", u.date, u.time || "", `${u.name} (${u.note || ""})`, u.phone || "", u.amount]),
     ];
     const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
@@ -238,7 +320,7 @@ export default function TablePeDiaryPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${shop.name}_Diary_${exportRange}_${todayStr}.csv`;
+    a.download = `${shop?.name || "Shop"}_Diary_${exportRange}_${todayStr}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     showToast("डेटा फोनवर सेव्ह झाला ✅");
@@ -259,14 +341,16 @@ export default function TablePeDiaryPage() {
             inputMode="numeric"
             value={pin}
             onChange={(e) => setPin(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && loginWithPin()}
             placeholder="तुमचा दुकान PIN टाका"
             className="w-full bg-slate-800 border border-slate-700 rounded-2xl px-4 py-3 text-center text-lg font-bold tracking-widest text-white focus:outline-none focus:ring-2 focus:ring-lime-400"
           />
           <button
+            disabled={loading}
             onClick={() => loginWithPin()}
-            className="w-full bg-gradient-to-r from-lime-400 to-emerald-400 text-slate-950 font-black py-3.5 rounded-2xl text-base shadow-lg active:scale-95 transition-transform"
+            className="w-full bg-gradient-to-r from-lime-400 to-emerald-400 text-slate-950 font-black py-3.5 rounded-2xl text-base shadow-lg active:scale-95 transition-transform disabled:opacity-60"
           >
-            डायरी उघडा →
+            {loading ? "उघडत आहे..." : "डायरी उघडा →"}
           </button>
           {installPrompt && (
             <button
@@ -293,15 +377,14 @@ export default function TablePeDiaryPage() {
         </div>
       )}
 
-      {/* Header */}
       <div className="bg-gradient-to-br from-[#070d1f] via-[#0d1f3a] to-[#123322] text-white p-4 shadow-xl">
         <div className="max-w-2xl mx-auto space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <img src="/diary-logo.png" alt="Diary" className="w-12 h-12 rounded-2xl object-cover ring-2 ring-lime-400/70 shrink-0" />
               <div className="min-w-0">
-                <h1 className="font-black text-lg text-lime-300 truncate">{shop.name}</h1>
-                <p className="text-[11px] text-slate-300">📒 TablePe Diary • {shop.owner_name}</p>
+                <h1 className="font-black text-lg text-lime-300 truncate">{shop.name || "TablePe Diary"}</h1>
+                <p className="text-[11px] text-slate-300">📒 TablePe Diary • {shop.owner_name || ""}</p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -353,7 +436,6 @@ export default function TablePeDiaryPage() {
         </div>
       </div>
 
-      {/* Main Content */}
       <div className="max-w-2xl mx-auto p-3 space-y-4">
         <div className="grid grid-cols-3 gap-2 bg-white p-1.5 rounded-2xl shadow-sm border">
           {[
@@ -394,13 +476,13 @@ export default function TablePeDiaryPage() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => setPayMode("cash")}
-                  className={`py-2 rounded-xl text-xs font-bold border ${payMode === "cash" ? "bg-amber-400 text-slate-950 border-amber-500" : "bg-gray-50"}`}
+                  className={`py-2 rounded-xl text-xs font-bold border ${payMode === "cash" ? "bg-amber-400 text-slate-950 border-amber-500" : "bg-gray-50 text-gray-900"}`}
                 >
                   💵 रोख (Cash)
                 </button>
                 <button
                   onClick={() => setPayMode("online")}
-                  className={`py-2 rounded-xl text-xs font-bold border ${payMode === "online" ? "bg-sky-600 text-white border-sky-600" : "bg-gray-50"}`}
+                  className={`py-2 rounded-xl text-xs font-bold border ${payMode === "online" ? "bg-sky-600 text-white border-sky-600" : "bg-gray-50 text-gray-900"}`}
                 >
                   📱 ऑनलाइन (UPI)
                 </button>
@@ -410,18 +492,18 @@ export default function TablePeDiaryPage() {
                   value={entryTitle}
                   onChange={(e) => setEntryTitle(e.target.value)}
                   placeholder={entryType === "income" ? "तपशील (उदा. आजचा गल्ला)" : "माल तपशील (उदा. साखर 50kg)"}
-                  className="sm:col-span-2 border rounded-xl px-3 py-2.5 text-sm bg-gray-50"
+                  className="sm:col-span-2 border rounded-xl px-3 py-2.5 text-sm bg-gray-50 text-gray-900"
                 />
                 <input
                   type="number"
                   value={entryAmt}
                   onChange={(e) => setEntryAmt(e.target.value)}
                   placeholder="रक्कम (₹)"
-                  className="border rounded-xl px-3 py-2.5 text-sm bg-gray-50 font-bold"
+                  className="border rounded-xl px-3 py-2.5 text-sm bg-gray-50 text-gray-900 font-bold"
                 />
               </div>
               <div className="flex gap-2">
-                <input type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} className="border rounded-xl px-3 py-2 text-xs bg-gray-50" />
+                <input type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} className="border rounded-xl px-3 py-2 text-xs bg-gray-50 text-gray-900" />
                 <button onClick={addHisobEntry} className="flex-1 bg-slate-900 text-lime-300 font-black py-2.5 rounded-xl text-sm shadow">
                   + नोंद सेव्ह करा ✅
                 </button>
@@ -434,22 +516,22 @@ export default function TablePeDiaryPage() {
                 <p className="text-xs text-gray-500">अजून एकही नोंद नाही.</p>
               ) : (
                 <div className="space-y-2 max-h-96 overflow-y-auto">
-                  {diaryEntries.map((e) => (
-                    <div key={e.id} className="tp-card-opt flex items-center justify-between gap-2 border rounded-2xl p-3 bg-gray-50 text-xs">
+                  {diaryEntries.map((e, idx) => (
+                    <div key={e?.id || idx} className="tp-card-opt flex items-center justify-between gap-2 border rounded-2xl p-3 bg-gray-50 text-xs">
                       <div className="min-w-0">
                         <div className="font-black text-gray-900 truncate">
-                          {e.type === "income" ? "🟢" : "🔴"} {e.title}
+                          {e?.type === "income" ? "🟢" : "🔴"} {e?.title || "नोंद"}
                         </div>
                         <div className="text-[11px] text-gray-500">
-                          {e.date} • {e.time} • {e.payMode === "online" ? "📱 Online" : "💵 Cash"}
+                          {e?.date || ""} • {e?.time || ""} • {e?.payMode === "online" ? "📱 Online" : "💵 Cash"}
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className={`font-black text-sm ${e.type === "income" ? "text-emerald-700" : "text-rose-600"}`}>
-                          {e.type === "income" ? "+" : "-"}₹{e.amount}
+                        <span className={`font-black text-sm ${e?.type === "income" ? "text-emerald-700" : "text-rose-600"}`}>
+                          {e?.type === "income" ? "+" : "-"}₹{e?.amount || 0}
                         </span>
                         <button
-                          onClick={() => updateShopSettings({ diaryEntries: diaryEntries.filter((x) => x.id !== e.id) }, "नोंद काढली")}
+                          onClick={() => updateShopSettings({ diaryEntries: diaryEntries.filter((x) => x?.id !== e?.id) }, "नोंद काढली")}
                           className="text-red-500 font-black px-1.5"
                         >
                           ✕
@@ -470,22 +552,22 @@ export default function TablePeDiaryPage() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => setUdharType("given")}
-                  className={`py-2.5 rounded-xl text-xs font-black border ${udharType === "given" ? "bg-rose-600 text-white border-rose-600" : "bg-gray-50"}`}
+                  className={`py-2.5 rounded-xl text-xs font-black border ${udharType === "given" ? "bg-rose-600 text-white border-rose-600" : "bg-gray-50 text-gray-900"}`}
                 >
                   🔴 उधार दिला (बाकी)
                 </button>
                 <button
                   onClick={() => setUdharType("received")}
-                  className={`py-2.5 rounded-xl text-xs font-black border ${udharType === "received" ? "bg-emerald-600 text-white border-emerald-600" : "bg-gray-50"}`}
+                  className={`py-2.5 rounded-xl text-xs font-black border ${udharType === "received" ? "bg-emerald-600 text-white border-emerald-600" : "bg-gray-50 text-gray-900"}`}
                 >
                   🟢 पैसे जमा आले
                 </button>
               </div>
               <div className="grid sm:grid-cols-2 gap-2">
-                <input value={custName} onChange={(e) => setCustName(e.target.value)} placeholder="ग्राहकाचे नाव *" className="border rounded-xl px-3 py-2.5 text-sm bg-gray-50" />
-                <input value={custPhone} onChange={(e) => setCustPhone(e.target.value)} placeholder="WhatsApp नंबर (ऐच्छिक)" className="border rounded-xl px-3 py-2.5 text-sm bg-gray-50" />
-                <input type="number" value={udharAmt} onChange={(e) => setUdharAmt(e.target.value)} placeholder="रक्कम (₹) *" className="border rounded-xl px-3 py-2.5 text-sm bg-gray-50 font-bold" />
-                <input value={udharNote} onChange={(e) => setUdharNote(e.target.value)} placeholder="माल / तपशील (ऐच्छिक)" className="border rounded-xl px-3 py-2.5 text-sm bg-gray-50" />
+                <input value={custName} onChange={(e) => setCustName(e.target.value)} placeholder="ग्राहकाचे नाव *" className="border rounded-xl px-3 py-2.5 text-sm bg-gray-50 text-gray-900" />
+                <input value={custPhone} onChange={(e) => setCustPhone(e.target.value)} placeholder="WhatsApp नंबर (ऐच्छिक)" className="border rounded-xl px-3 py-2.5 text-sm bg-gray-50 text-gray-900" />
+                <input type="number" value={udharAmt} onChange={(e) => setUdharAmt(e.target.value)} placeholder="रक्कम (₹) *" className="border rounded-xl px-3 py-2.5 text-sm bg-gray-50 text-gray-900 font-bold" />
+                <input value={udharNote} onChange={(e) => setUdharNote(e.target.value)} placeholder="माल / तपशील (ऐच्छिक)" className="border rounded-xl px-3 py-2.5 text-sm bg-gray-50 text-gray-900" />
               </div>
               <button onClick={addUdharEntry} className="w-full bg-slate-900 text-lime-300 font-black py-3 rounded-xl text-sm shadow">
                 + उधार खात्यात सेव्ह करा ✅
@@ -495,7 +577,7 @@ export default function TablePeDiaryPage() {
             <div className="bg-white rounded-3xl p-4 border shadow-sm space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-black text-sm">👥 ग्राहकनिहाय उधार यादी ({udharBalances.length})</h3>
-                <input value={udharSearch} onChange={(e) => setUdharSearch(e.target.value)} placeholder="नाव शोधा..." className="border rounded-xl px-2.5 py-1.5 text-xs bg-gray-50 w-36" />
+                <input value={udharSearch} onChange={(e) => setUdharSearch(e.target.value)} placeholder="नाव शोधा..." className="border rounded-xl px-2.5 py-1.5 text-xs bg-gray-50 text-gray-900 w-36" />
               </div>
               {udharBalances.length === 0 ? (
                 <p className="text-xs text-gray-500">अजून कोणाचीही उधारी नोंदवलेली नाही.</p>
@@ -504,7 +586,7 @@ export default function TablePeDiaryPage() {
                   {udharBalances
                     .filter((c) => !udharSearch.trim() || c.name.toLowerCase().includes(udharSearch.toLowerCase()))
                     .map((c) => (
-                      <div key={c.name} className="border rounded-2xl p-3 bg-gray-50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div key={c.name} className="tp-card-opt border rounded-2xl p-3 bg-gray-50 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div>
                           <div className="font-black text-sm text-gray-900">{c.name}</div>
                           <div className="text-[11px] text-gray-500">{c.phone ? `📞 ${c.phone} • ` : ""}शेवटची नोंद: {c.lastDate}</div>
@@ -544,7 +626,7 @@ export default function TablePeDiaryPage() {
                   value={sheetUrl}
                   onChange={(e) => setSheetUrl(e.target.value)}
                   placeholder="https://script.google.com/macros/s/..."
-                  className="flex-1 border rounded-xl px-3 py-2 text-xs bg-gray-50"
+                  className="flex-1 border rounded-xl px-3 py-2 text-xs bg-gray-50 text-gray-900"
                 />
                 <button
                   onClick={() => updateShopSettings({ sheetWebhookUrl: sheetUrl.trim() }, "Google Sheet लिंक सेव्ह झाली ✅")}
@@ -567,7 +649,7 @@ export default function TablePeDiaryPage() {
                   <button
                     key={k}
                     onClick={() => setExportRange(k as any)}
-                    className={`py-2 rounded-xl text-xs font-extrabold border ${exportRange === k ? "bg-slate-900 text-lime-300 border-slate-900" : "bg-gray-50"}`}
+                    className={`py-2 rounded-xl text-xs font-extrabold border ${exportRange === k ? "bg-slate-900 text-lime-300 border-slate-900" : "bg-gray-50 text-gray-900"}`}
                   >
                     {lbl}
                   </button>
@@ -581,5 +663,13 @@ export default function TablePeDiaryPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function TablePeDiaryPage() {
+  return (
+    <DiaryErrorBoundary>
+      <TablePeDiaryInner />
+    </DiaryErrorBoundary>
   );
 }
