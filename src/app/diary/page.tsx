@@ -3,7 +3,34 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
-type DiaryTab = "hisob" | "udhar" | "supplier" | "staff" | "backup";
+type DiaryTab = "hisob" | "udhar" | "supplier" | "staff" | "backup" | "premium";
+
+const DIARY_PREMIUM_CATALOG = [
+  {
+    key: "autoGsheet",
+    icon: "📊",
+    title: "स्वयंचलित Google Sheet सिंक",
+    desc: "प्रत्येक नवीन हिशोब, उधार आणि सप्लायर नोंद आपोआप तुमच्या Google Sheet वर सेव्ह होते.",
+  },
+  {
+    key: "caPdf",
+    icon: "📄",
+    title: "CA-Ready मंथली PDF व Excel रिपोर्ट",
+    desc: "महिन्याचे एकूण आवक, खर्च, निव्वळ नफा आणि बाकी उधारीचे CA साठी तयार PDF व CSV स्टेटमेंट काढा.",
+  },
+  {
+    key: "upiReminder",
+    icon: "📲",
+    title: "उधार रिमाइंडरमध्ये थेट UPI लिंक व QR",
+    desc: "ग्राहकाला WhatsApp वर उधारीची आठवण पाठवताना तुमचा UPI पेमेंट लिंक आणि थेट QR कोड पाठवा.",
+  },
+  {
+    key: "nightReport",
+    icon: "🌙",
+    title: "रात्रीचा WhatsApp डेली रिपोर्ट",
+    desc: "दिवसभराची आवक, खर्च, गल्ला व उधारीचा संपूर्ण सारांश एका टॅपवर WhatsApp वर पाठवा.",
+  },
+];
 
 class DiaryErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -102,10 +129,15 @@ function TablePeDiaryInner() {
   const [staffSalary, setStaffSalary] = useState("");
   const [staffAdvAmt, setStaffAdvAmt] = useState<Record<string, string>>({});
 
-  // Google Sheet & Backup
+  // Google Sheet, Backup & Premium
   const [sheetUrl, setSheetUrl] = useState("");
   const [exportRange, setExportRange] = useState<"today" | "month" | "year" | "all">("month");
   const [limitInput, setLimitInput] = useState("2000");
+  const [sweepKey, setSweepKey] = useState(0);
+  const [shopUpiId, setShopUpiId] = useState("");
+  const [shopUpiName, setShopUpiName] = useState("");
+  const [caMonth, setCaMonth] = useState(() => new Date().toLocaleDateString("en-CA").slice(0, 7));
+  const [qrCustomer, setQrCustomer] = useState<{ name: string; balance: number } | null>(null);
 
   const settingsLockRef = useRef<number>(0);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -154,6 +186,8 @@ function TablePeDiaryInner() {
     setShop({ ...data, settings: safeSettings });
     setSheetUrl(safeSettings.sheetWebhookUrl || "");
     setLimitInput(String(safeSettings.diaryConfig?.udharLimit ?? 2000));
+    setShopUpiId(safeSettings.shopUpiId || "");
+    setShopUpiName(safeSettings.shopUpiName || data?.name || "");
   }
 
   async function loginWithPin(customPin?: string) {
@@ -243,7 +277,22 @@ function TablePeDiaryInner() {
     await saveQueueRef.current;
   }
 
-  async function syncToGoogleSheet(payload: Record<string, any>) {
+  const isPremUnlocked = (k: string) =>
+    Boolean(shop?.settings?.premiumEnabled && (shop?.settings?.premiumUnlocked?.[k] ?? true));
+  const isPremReady = (k: string) =>
+    Boolean(isPremUnlocked(k) && (shop?.settings?.premiumActive?.[k] ?? true));
+
+  async function togglePremiumFeature(key: string, title: string) {
+    const base = latestSettingsRef.current || shop?.settings || {};
+    const currentlyActive = Boolean(base.premiumActive?.[key] ?? true);
+    await updateShopSettings(
+      { premiumActive: { ...(base.premiumActive || {}), [key]: !currentlyActive } },
+      `${title}: ${!currentlyActive ? "ON ✅" : "OFF"}`
+    );
+  }
+
+  async function syncToGoogleSheet(payload: Record<string, any>, force = false) {
+    if (!force && !isPremReady("autoGsheet")) return;
     const url = (latestSettingsRef.current?.sheetWebhookUrl || sheetUrl || "").trim();
     if (!url) return;
     try {
@@ -554,6 +603,79 @@ function TablePeDiaryInner() {
     `🤝 एकूण येणे उधार बाकी: ₹${totalUdharPending}`,
   ].join("\n");
 
+  function buildUpiUrl(amount: number, note: string) {
+    const pa = (shop?.settings?.shopUpiId || shopUpiId || "").trim();
+    const pn = (shop?.settings?.shopUpiName || shopUpiName || shop?.name || "Shop").trim();
+    if (!pa) return "";
+    return `upi://pay?pa=${encodeURIComponent(pa)}&pn=${encodeURIComponent(pn)}&am=${amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(note)}`;
+  }
+
+  const caMonthStats = useMemo(() => {
+    const mEntries = diaryEntries.filter((e) => String(e?.date || "").startsWith(caMonth));
+    const inc = mEntries.filter((e) => e.type === "income").reduce((s, e) => s + Number(e.amount || 0), 0);
+    const exp = mEntries.filter((e) => e.type === "expense").reduce((s, e) => s + Number(e.amount || 0), 0);
+    const cashIn = mEntries.filter((e) => e.type === "income" && e.payMode === "cash").reduce((s, e) => s + Number(e.amount || 0), 0);
+    const onlineIn = mEntries.filter((e) => e.type === "income" && e.payMode === "online").reduce((s, e) => s + Number(e.amount || 0), 0);
+    return { entries: mEntries, inc, exp, profit: inc - exp, cashIn, onlineIn };
+  }, [diaryEntries, caMonth]);
+
+  function downloadCaMonthCsv() {
+    const rows = [
+      ["CA Monthly Statement", shop?.name || "TablePe Diary", caMonth],
+      ["Total Income (₹)", caMonthStats.inc, "Cash (₹)", caMonthStats.cashIn, "Online (₹)", caMonthStats.onlineIn],
+      ["Total Expense (₹)", caMonthStats.exp, "Net Profit (₹)", caMonthStats.profit, "Pending Udhar (₹)", totalUdharPending],
+      [],
+      ["Date", "Time", "Type", "Mode", "Particulars", "Amount (₹)"],
+      ...caMonthStats.entries.map((e) => [
+        e.date,
+        e.time || "",
+        e.type === "income" ? "Income" : "Expense",
+        e.payMode || "",
+        e.title || "",
+        e.amount,
+      ]),
+    ];
+    const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${shop?.name || "Shop"}_CA_Statement_${caMonth}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("CA Excel (CSV) डाऊनलोड झाले ✅");
+  }
+
+  function printCaStatement() {
+    const w = window.open("", "_blank");
+    if (!w) {
+      window.print();
+      return;
+    }
+    const rowsHtml = caMonthStats.entries
+      .map(
+        (e) =>
+          `<tr><td>${e.date}</td><td>${e.type === "income" ? "आवक (Income)" : "खर्च (Expense)"}</td><td>${e.payMode || "-"}</td><td>${e.title || "-"}</td><td style="text-align:right;font-weight:700">₹${e.amount}</td></tr>`
+      )
+      .join("");
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${shop?.name} - CA Statement ${caMonth}</title>
+      <style>body{font-family:system-ui,sans-serif;padding:24px;color:#111}h1{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px}th,td{border:1px solid #ddd;padding:6px 8px;text-align:left}th{background:#f3f4f6}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}.box{border:1px solid #ccc;padding:10px;border-radius:8px}</style>
+      </head><body>
+      <h1>📒 ${shop?.name || "TablePe Diary"} — CA Monthly Statement</h1>
+      <p style="font-size:12px;color:#555">मालक: ${shop?.owner_name || ""} • महिना: <b>${caMonth}</b> • तयार दिनांक: ${todayStr}</p>
+      <div class="grid">
+        <div class="box"><div style="font-size:11px;color:#555">एकूण आवक</div><div style="font-size:18px;font-weight:800;color:#059669">₹${caMonthStats.inc}</div></div>
+        <div class="box"><div style="font-size:11px;color:#555">एकूण खर्च / माल</div><div style="font-size:18px;font-weight:800;color:#dc2626">₹${caMonthStats.exp}</div></div>
+        <div class="box"><div style="font-size:11px;color:#555">निव्वळ नफा</div><div style="font-size:18px;font-weight:800">₹${caMonthStats.profit}</div></div>
+        <div class="box"><div style="font-size:11px;color:#555">बाकी उधार</div><div style="font-size:18px;font-weight:800;color:#d97706">₹${totalUdharPending}</div></div>
+      </div>
+      <table><thead><tr><th>तारीख</th><th>प्रकार</th><th>मोड</th><th>तपशील</th><th style="text-align:right">रक्कम</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="5" style="text-align:center">या महिन्यात नोंदी नाहीत</td></tr>'}</tbody></table>
+      <script>window.onload=function(){window.print();}</script></body></html>`);
+    w.document.close();
+  }
+
+  const isPremiumTab = tab === "premium";
+
   if (!shop) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#070d1f] via-[#0b1736] to-[#0f291e] text-white flex items-center justify-center p-4">
@@ -598,7 +720,23 @@ function TablePeDiaryInner() {
   }
 
   return (
-    <div className={`min-h-screen pb-24 transition-colors ${pageCls}`}>
+    <div className={`min-h-screen pb-24 transition-colors duration-500 ${isPremiumTab ? "bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-amber-950 via-slate-950 to-black text-amber-50" : pageCls}`}>
+      {isPremiumTab && <div key={sweepKey} className="tp-golden-sweep" />}
+      {qrCustomer && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setQrCustomer(null)}>
+          <div className={`rounded-3xl p-5 max-w-xs w-full border space-y-3 text-center shadow-2xl ${cardCls}`} onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-black text-base">📱 {qrCustomer.name} — UPI QR</h3>
+            <p className="text-xs font-extrabold text-amber-500">बाकी रक्कम: ₹{qrCustomer.balance}</p>
+            <img
+              src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(buildUpiUrl(qrCustomer.balance, `${shop.name} Udhar`))}`}
+              alt="UPI QR"
+              className="w-48 h-48 mx-auto rounded-2xl border bg-white p-2"
+            />
+            <p className={`text-[11px] ${mutedCls}`}>UPI ID: {shopUpiId}</p>
+            <button onClick={() => setQrCustomer(null)} className="w-full py-2.5 rounded-xl font-black text-xs bg-lime-400 text-slate-950">बंद करा</button>
+          </div>
+        </div>
+      )}
       {toast && (
         <div className="fixed top-4 right-4 z-50 bg-slate-900 text-lime-300 border border-lime-400/50 text-xs font-black px-4 py-2.5 rounded-2xl shadow-xl">
           {toast}
@@ -889,12 +1027,22 @@ function TablePeDiaryInner() {
             ["supplier", "🏭 सप्लायर"],
             ...(showStaffTab ? [["staff", "👷 कामगार"]] : []),
             ["backup", "📊 रिपोर्ट"],
+            ["premium", "👑 Premium"],
           ].map(([k, lbl]) => (
             <button
               key={k}
-              onClick={() => setTab(k as DiaryTab)}
+              onClick={() => {
+                setTab(k as DiaryTab);
+                if (k === "premium") setSweepKey((n) => n + 1);
+              }}
               className={`flex-1 min-w-[78px] py-2.5 px-2 rounded-xl text-xs font-black whitespace-nowrap transition ${
-                tab === k ? "bg-gradient-to-r from-lime-400 to-emerald-400 text-slate-950 shadow" : "opacity-80 hover:opacity-100"
+                k === "premium"
+                  ? tab === "premium"
+                    ? "bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-400 text-slate-950 shadow"
+                    : "bg-amber-500/15 text-amber-500 border border-amber-400/40"
+                  : tab === k
+                  ? "bg-gradient-to-r from-lime-400 to-emerald-400 text-slate-950 shadow"
+                  : "opacity-80 hover:opacity-100"
               }`}
             >
               {lbl}
@@ -1081,9 +1229,21 @@ function TablePeDiaryInner() {
                                 ✅ जमा
                               </button>
                             )}
+                            {isPremReady("upiReminder") && shopUpiId.trim() && c.balance > 0 && (
+                              <button
+                                onClick={() => setQrCustomer({ name: c.name, balance: c.balance })}
+                                className="bg-amber-400 text-slate-950 font-black px-2.5 py-1.5 rounded-xl"
+                              >
+                                📱 QR
+                              </button>
+                            )}
                             {showWaReminder && c.balance > 0 && c.phone && (
                               <a
-                                href={`https://wa.me/91${c.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(`नमस्कार ${c.name}, ${shop.name} मधील तुमची ₹${c.balance} उधारी बाकी आहे. कृपया सोयीनुसार जमा करावी. धन्यवाद!`)}`}
+                                href={`https://wa.me/91${c.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
+                                  isPremReady("upiReminder") && shopUpiId.trim()
+                                    ? `नमस्कार ${c.name}, ${shop.name} मधील तुमची ₹${c.balance} उधारी बाकी आहे.\n\n💳 थेट UPI ने भरा:\n${buildUpiUrl(c.balance, `${shop.name} Udhar`)}\n\n(UPI ID: ${shopUpiId}) धन्यवाद!`
+                                    : `नमस्कार ${c.name}, ${shop.name} मधील तुमची ₹${c.balance} उधारी बाकी आहे. कृपया सोयीनुसार जमा करावी. धन्यवाद!`
+                                )}`}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="bg-emerald-600 text-white font-bold px-2.5 py-1.5 rounded-xl"
@@ -1254,14 +1414,27 @@ function TablePeDiaryInner() {
             </div>
 
             <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
-              <h2 className="font-black text-sm">📊 Google Sheet ऑटो-सिंक</h2>
-              <p className={`text-xs ${mutedCls}`}>तुमची Google Sheet Apps Script लिंक पेस्ट करा — सर्व डेटा आपोआप Google Sheet वर सेव्ह राहील.</p>
-              <div className="flex gap-2">
-                <input value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="https://script.google.com/macros/s/..." className={`flex-1 border rounded-xl px-3 py-2 text-xs ${inputCls}`} />
-                <button onClick={() => updateShopSettings({ sheetWebhookUrl: sheetUrl.trim() }, "Google Sheet लिंक सेव्ह झाली ✅")} className="bg-emerald-700 text-white font-black px-4 py-2 rounded-xl text-xs">
-                  सेव्ह
-                </button>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-black text-sm">📊 Google Sheet ऑटो-सिंक</h2>
+                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${isPremReady("autoGsheet") ? "bg-emerald-500/20 text-emerald-500" : "bg-amber-500/20 text-amber-500"}`}>
+                  {isPremReady("autoGsheet") ? "👑 ON ✅" : "🔒 Premium"}
+                </span>
               </div>
+              {isPremReady("autoGsheet") ? (
+                <>
+                  <p className={`text-xs ${mutedCls}`}>तुमची Google Sheet Apps Script लिंक पेस्ट करा — सर्व डेटा आपोआप Google Sheet वर सेव्ह राहील.</p>
+                  <div className="flex gap-2">
+                    <input value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="https://script.google.com/macros/s/..." className={`flex-1 border rounded-xl px-3 py-2 text-xs ${inputCls}`} />
+                    <button onClick={() => updateShopSettings({ sheetWebhookUrl: sheetUrl.trim() }, "Google Sheet लिंक सेव्ह झाली ✅")} className="bg-emerald-700 text-white font-black px-4 py-2 rounded-xl text-xs">
+                      सेव्ह
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button onClick={() => { setTab("premium"); setSweepKey((n) => n + 1); }} className="w-full py-2.5 rounded-xl font-black text-xs bg-amber-400 text-slate-950">
+                  👑 Premium टॅबमध्ये जाऊन चालू करा →
+                </button>
+              )}
             </div>
 
             <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
@@ -1276,6 +1449,183 @@ function TablePeDiaryInner() {
               <button onClick={downloadCsv} className="w-full bg-gradient-to-r from-lime-400 to-emerald-400 text-slate-950 font-black py-3 rounded-2xl text-sm shadow">
                 📥 CSV / Excel डाऊनलोड करा
               </button>
+            </div>
+          </div>
+        )}
+
+        {/* 👑 Premium Add-ons Tab (Exact Hotel Premium Experience) */}
+        {tab === "premium" && (
+          <div className="space-y-4">
+            <div className="rounded-3xl p-5 bg-gradient-to-r from-amber-500/25 via-yellow-400/20 to-amber-500/25 border-2 border-amber-300/60 shadow-2xl space-y-1.5">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <h2 className="text-xl font-black text-amber-200">👑 TablePe Diary Premium</h2>
+                <span className="text-xs font-black px-3 py-1 rounded-full bg-amber-300 text-slate-950">VIP Golden Control</span>
+              </div>
+              <p className="text-xs text-amber-100/90">
+                सर्व Premium सेटिंग्ज इथेच कार्डमध्ये उघडतात — तुमच्या दुकानासाठी खास प्रोफेशनल टूल्स.
+              </p>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3.5 items-start">
+              {DIARY_PREMIUM_CATALOG.map((pf) => {
+                const unlocked = isPremUnlocked(pf.key);
+                const active = Boolean(shop?.settings?.premiumActive?.[pf.key] ?? true);
+                const isOpenNow = unlocked && active;
+                return (
+                  <div
+                    key={pf.key}
+                    className={`rounded-2xl p-4 border-2 space-y-3 transition-all ${
+                      unlocked ? "bg-amber-950/80 border-amber-400/75 shadow-lg" : "bg-black/40 border-amber-500/25 opacity-85"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <h3 className="font-extrabold text-sm text-amber-100">{pf.icon} {pf.title}</h3>
+                        <p className="text-xs text-amber-200/80">{pf.desc}</p>
+                        {!unlocked && (
+                          <span className="inline-block mt-1 text-[11px] font-extrabold bg-amber-500/15 text-amber-200 border border-amber-400/35 px-2.5 py-0.5 rounded-full">
+                            👑 Premium पॅक फीचर — अ‍ॅक्टिव्हेट करण्यासाठी TablePe सपोर्टशी संपर्क साधा
+                          </span>
+                        )}
+                      </div>
+                      {unlocked ? (
+                        <button
+                          onClick={() => togglePremiumFeature(pf.key, pf.title)}
+                          className={`shrink-0 px-4 py-2 rounded-xl text-xs font-black ${
+                            active ? "bg-amber-300 text-slate-950 shadow" : "bg-white/15 text-amber-100 border border-amber-300/40"
+                          }`}
+                        >
+                          {active ? "ON ✅" : "OFF"}
+                        </button>
+                      ) : (
+                        <span className="shrink-0 px-3 py-2 rounded-xl text-xs font-black bg-black/40 text-amber-300/60 border border-amber-400/20">
+                          🔒
+                        </span>
+                      )}
+                    </div>
+
+                    {/* #1 Auto Google Sheet Sync Inline Config */}
+                    {isOpenNow && pf.key === "autoGsheet" && (
+                      <div className="pt-2.5 border-t border-amber-400/30 space-y-2 text-xs">
+                        <input
+                          value={sheetUrl}
+                          onChange={(e) => setSheetUrl(e.target.value)}
+                          placeholder="https://script.google.com/macros/s/..."
+                          className="w-full rounded-xl px-3 py-2 bg-black/45 border border-amber-400/40 text-white placeholder:text-amber-200/40"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => updateShopSettings({ sheetWebhookUrl: sheetUrl.trim() }, "Google Sheet लिंक सेव्ह झाली ✅")}
+                            className="flex-1 bg-amber-300 text-slate-950 font-black py-2 rounded-xl"
+                          >
+                            💾 लिंक सेव्ह करा
+                          </button>
+                          <button
+                            onClick={async () => {
+                              await syncToGoogleSheet({ kind: "test", date: todayStr, note: "TablePe Diary Test Sync" }, true);
+                              showToast("टेस्ट सिंक पाठवला ✅");
+                            }}
+                            className="px-3 bg-white/15 text-amber-100 font-bold py-2 rounded-xl border border-amber-300/30"
+                          >
+                            🧪 टेस्ट
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* #1 CA-Ready Monthly PDF & CSV Inline Config */}
+                    {isOpenNow && pf.key === "caPdf" && (
+                      <div className="pt-2.5 border-t border-amber-400/30 space-y-2.5 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-amber-200 font-bold">महिना निवडा:</span>
+                          <input
+                            type="month"
+                            value={caMonth}
+                            onChange={(e) => setCaMonth(e.target.value)}
+                            className="rounded-xl px-2.5 py-1.5 bg-black/45 border border-amber-400/40 text-white"
+                          />
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5 text-center bg-black/35 p-2 rounded-xl border border-amber-400/20">
+                          <div>
+                            <div className="text-[10px] text-amber-200/70">आवक</div>
+                            <div className="font-black text-emerald-300">₹{caMonthStats.inc}</div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-amber-200/70">खर्च</div>
+                            <div className="font-black text-rose-300">₹{caMonthStats.exp}</div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-amber-200/70">नफा</div>
+                            <div className="font-black text-amber-300">₹{caMonthStats.profit}</div>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button onClick={printCaStatement} className="bg-amber-300 text-slate-950 font-black py-2 rounded-xl">
+                            📄 CA PDF काढा
+                          </button>
+                          <button onClick={downloadCaMonthCsv} className="bg-white/15 text-amber-100 font-bold py-2 rounded-xl border border-amber-300/30">
+                            📥 CA Excel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* #2 Udhar UPI Payment Link & QR Inline Config */}
+                    {isOpenNow && pf.key === "upiReminder" && (
+                      <div className="pt-2.5 border-t border-amber-400/30 space-y-2 text-xs">
+                        <input
+                          value={shopUpiId}
+                          onChange={(e) => setShopUpiId(e.target.value)}
+                          placeholder="तुमचा UPI ID (उदा. dukan@ybl)"
+                          className="w-full rounded-xl px-3 py-2 bg-black/45 border border-amber-400/40 text-white placeholder:text-amber-200/40"
+                        />
+                        <input
+                          value={shopUpiName}
+                          onChange={(e) => setShopUpiName(e.target.value)}
+                          placeholder="बँक / दुकान नाव"
+                          className="w-full rounded-xl px-3 py-2 bg-black/45 border border-amber-400/40 text-white placeholder:text-amber-200/40"
+                        />
+                        <button
+                          onClick={() => updateShopSettings({ shopUpiId: shopUpiId.trim(), shopUpiName: shopUpiName.trim() }, "UPI माहिती सेव्ह झाली ✅")}
+                          className="w-full bg-amber-300 text-slate-950 font-black py-2 rounded-xl"
+                        >
+                          💾 UPI लिंक सेव्ह करा
+                        </button>
+                        {shopUpiId.trim() && (
+                          <div className="flex items-center gap-3 bg-black/35 p-2 rounded-xl border border-amber-400/20">
+                            <img
+                              src={`https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=${encodeURIComponent(buildUpiUrl(100, shop.name || "Shop"))}`}
+                              alt="Shop UPI QR"
+                              className="w-14 h-14 rounded-lg bg-white p-1"
+                            />
+                            <div className="text-[11px] text-amber-100">
+                              <div className="font-black">UPI रिमाइंडर सक्रिय ✅</div>
+                              <div className="text-amber-200/70">आता उधारच्या प्रत्येक WhatsApp मेसेजसोबत थेट पेमेंट लिंक जाईल.</div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Night WhatsApp Report Inline Preview */}
+                    {isOpenNow && pf.key === "nightReport" && (
+                      <div className="pt-2.5 border-t border-amber-400/30 space-y-2 text-xs">
+                        <div className="bg-black/35 p-2.5 rounded-xl text-[11px] text-amber-100 whitespace-pre-line border border-amber-400/20">
+                          {nightReportText}
+                        </div>
+                        <a
+                          href={`https://wa.me/?text=${encodeURIComponent(nightReportText)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block text-center bg-emerald-500 text-slate-950 font-black py-2.5 rounded-xl"
+                        >
+                          📲 WhatsApp वर आजचा रिपोर्ट पाठवा
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

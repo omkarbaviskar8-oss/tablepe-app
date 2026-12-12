@@ -3,6 +3,13 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
+const DIARY_PREMIUM_LIST = [
+  { key: "autoGsheet", label: "📊 Google Sheet ऑटो-सिंक" },
+  { key: "caPdf", label: "📄 CA-Ready मंथली PDF" },
+  { key: "upiReminder", label: "📲 उधार UPI लिंक + QR" },
+  { key: "nightReport", label: "🌙 रात्रीचा WhatsApp रिपोर्ट" },
+];
+
 const PREMIUM_LIST = [
   { key: "photoGallery", label: "📸 डिश फोटो गॅलरी" },
   { key: "auditLog", label: "🛡️ अँटी-चोरी लॉग" },
@@ -72,12 +79,44 @@ export default function HQControlPage() {
 
   async function togglePremiumMaster(h: any) {
     const nextEnabled = !Boolean(h.settings?.premiumEnabled);
+    const isShop = h.settings?.portalType === "shop";
+    const list = isShop ? DIARY_PREMIUM_LIST : PREMIUM_LIST;
     const nextUnlocked: Record<string, boolean> = {};
-    PREMIUM_LIST.forEach((p) => { nextUnlocked[p.key] = nextEnabled; });
-    const nextSettings = { ...(h.settings || {}), premiumEnabled: nextEnabled, premiumUnlocked: nextUnlocked };
+    const nextActive: Record<string, boolean> = { ...(h.settings?.premiumActive || {}) };
+    list.forEach((p) => {
+      nextUnlocked[p.key] = nextEnabled;
+      if (isShop && nextEnabled && typeof nextActive[p.key] !== "boolean") {
+        nextActive[p.key] = true;
+      }
+    });
+    const nextSettings = {
+      ...(h.settings || {}),
+      premiumEnabled: nextEnabled,
+      premiumUnlocked: nextUnlocked,
+      ...(isShop ? { premiumActive: nextActive } : {}),
+    };
+    setHotels((prev) => prev.map((row) => (row.id === h.id ? { ...row, settings: nextSettings } : row)));
     const { error } = await supabase.from("hotels").update({ settings: nextSettings }).eq("id", h.id);
     if (error) setToast("Premium अपडेट एरर ❌");
     else setToast(nextEnabled ? "👑 Premium पॅक चालू केले ✅" : "🔒 Premium पॅक बंद केले");
+    setTimeout(() => setToast(""), 2000);
+    loadHotels();
+  }
+
+  async function toggleShopFeatureHQ(s: any, key: string, label: string) {
+    const cur = Boolean(s.settings?.premiumActive?.[key]);
+    const nextActive = { ...(s.settings?.premiumActive || {}), [key]: !cur };
+    const nextUnlocked = { ...(s.settings?.premiumUnlocked || {}), [key]: true };
+    const nextSettings = {
+      ...(s.settings || {}),
+      premiumEnabled: true,
+      premiumUnlocked: nextUnlocked,
+      premiumActive: nextActive,
+    };
+    setHotels((prev) => prev.map((row) => (row.id === s.id ? { ...row, settings: nextSettings } : row)));
+    const { error } = await supabase.from("hotels").update({ settings: nextSettings }).eq("id", s.id);
+    if (error) setToast("अपडेट एरर ❌");
+    else setToast(`${label}: ${!cur ? "ON ✅" : "OFF"}`);
     setTimeout(() => setToast(""), 2000);
     loadHotels();
   }
@@ -192,11 +231,28 @@ export default function HQControlPage() {
               <div key={s.id} className="bg-white rounded-2xl p-4 border-2 border-lime-200 space-y-2.5 text-xs text-gray-900">
                 <div className="flex justify-between font-black text-sm">
                   <span>📒 {s.name}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] ${s.active_by_admin ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
-                    {s.active_by_admin ? "🟢 चालू" : "🔴 बंद (Locked)"}
-                  </span>
+                  <span className="text-purple-700">{(s.plan || "silver").toUpperCase()}</span>
                 </div>
                 <p className="text-gray-500">दुकानदार: {s.owner_name} • PIN: <b>{s.pin}</b></p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(["silver", "gold", "diamond"] as const).map((p) => (
+                    <button
+                      key={p}
+                      onClick={async () => { await supabase.from("hotels").update({ plan: p }).eq("id", s.id); loadHotels(); }}
+                      className={`px-2.5 py-1 rounded-lg font-bold border ${s.plan === p ? "bg-purple-700 text-white border-purple-700" : "bg-gray-50 text-gray-700"}`}
+                    >
+                      {p.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                  <span className={`px-2 py-0.5 rounded-full ${s.active_by_admin ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
+                    HQ: {s.active_by_admin ? "🟢 ON" : "🔴 LOCKED"}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full ${s.settings?.premiumEnabled ? "bg-amber-100 text-amber-800" : "bg-gray-100 text-gray-600"}`}>
+                    👑 Premium: {s.settings?.premiumEnabled ? "ON ✅" : "OFF 🔒"}
+                  </span>
+                </div>
                 <button onClick={() => copyLink(`${origin}/diary`, "TablePe Diary App लिंक कॉपी झाली ✅")} className="w-full py-2 rounded-xl font-bold bg-lime-50 text-emerald-900 border border-lime-300">
                   📲 Copy Diary App Link (/diary)
                 </button>
@@ -204,19 +260,52 @@ export default function HQControlPage() {
                   <button
                     onClick={async () => {
                       const next = !s.active_by_admin;
-                      await supabase.from("hotels").update({ active_by_admin: next }).eq("id", s.id);
-                      setToast(next ? "दुकान सेवा चालू केली 🟢" : "दुकान सेवा बंद केली 🔴");
+                      const { error } = await supabase.from("hotels").update({ active_by_admin: next }).eq("id", s.id);
+                      if (error) setToast("HQ अपडेट एरर ❌");
+                      else setToast(next ? "HQ कडून दुकान चालू केले 🟢" : "HQ कडून दुकान लॉक केले 🔴");
                       setTimeout(() => setToast(""), 2000);
                       loadHotels();
                     }}
                     className={`flex-1 py-2 rounded-xl font-bold text-white ${s.active_by_admin ? "bg-red-600" : "bg-emerald-700"}`}
                   >
-                    {s.active_by_admin ? "सेवा बंद करा (Lock)" : "सेवा चालू करा"}
+                    {s.active_by_admin ? "HQ बंद करा (Lock)" : "HQ चालू करा"}
                   </button>
                   <button onClick={() => setConfirmDeleteHotel(s)} className="px-3 py-2 rounded-xl font-extrabold bg-red-50 text-red-700 border border-red-200">
                     🗑️ डिलीट
                   </button>
                 </div>
+                <button
+                  onClick={() => togglePremiumMaster(s)}
+                  className={`w-full py-2.5 px-3.5 rounded-xl font-black text-xs border transition-all flex items-center justify-between ${
+                    s.settings?.premiumEnabled
+                      ? "bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-300 text-slate-950 border-amber-500 shadow"
+                      : "bg-slate-900 text-amber-200 border-slate-700"
+                  }`}
+                >
+                  <span>👑 Premium Add-ons (सर्व फीचर्स)</span>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black ${s.settings?.premiumEnabled ? "bg-slate-950 text-amber-300" : "bg-amber-400/20 text-amber-200"}`}>
+                    {s.settings?.premiumEnabled ? "ON ✅" : "OFF 🔒"}
+                  </span>
+                </button>
+                {s.settings?.premiumEnabled && (
+                  <div className="grid grid-cols-2 gap-1.5 pt-1">
+                    {DIARY_PREMIUM_LIST.map((pf) => {
+                      const isOn = Boolean(s.settings?.premiumActive?.[pf.key]);
+                      return (
+                        <button
+                          key={pf.key}
+                          onClick={() => toggleShopFeatureHQ(s, pf.key, pf.label)}
+                          className={`px-2 py-1.5 rounded-lg text-[10px] font-extrabold border text-left flex items-center justify-between gap-1 ${
+                            isOn ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-gray-50 border-gray-200 text-gray-500"
+                          }`}
+                        >
+                          <span className="truncate">{pf.label}</span>
+                          <span>{isOn ? "ON" : "OFF"}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             ))}
           </div>
