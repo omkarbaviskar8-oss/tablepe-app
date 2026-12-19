@@ -184,60 +184,57 @@ button, a, select, input {
 }
 
 @keyframes tpRiftOverlayOut {
-  0%, 84% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  0%, 88% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   100% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.03); }
 }
 
-/* Shot 1: Giant full-height gradient letter sweep */
 @keyframes tpRiftS1 {
-  0% { opacity: 0; transform: translate3d(-14%, 0, 0) scale(1.08); }
-  6% { opacity: 1; }
-  26% { opacity: 1; transform: translate3d(8%, 0, 0) scale(1.0); }
+  0% { opacity: 1; transform: translate3d(-14%, 0, 0) scale(1.08); }
+  25% { opacity: 1; transform: translate3d(8%, 0, 0) scale(1.0); }
   29%, 100% { opacity: 0; transform: translate3d(12%, 0, 0) scale(1.0); }
 }
 
-/* Shot 2: Full-screen gradient with giant dark cutout letters panning smoothly */
 @keyframes tpRiftS2 {
-  0%, 27% { opacity: 0; }
-  30% { opacity: 1; }
-  61% { opacity: 1; }
-  64%, 100% { opacity: 0; }
+  0%, 26% { opacity: 0; }
+  29% { opacity: 1; }
+  62% { opacity: 1; }
+  65%, 100% { opacity: 0; }
 }
 
 @keyframes tpRiftS2Pan {
-  0%, 26% { transform: translate3d(34%, 0, 0) scale(1.05); }
-  63%, 100% { transform: translate3d(-34%, 0, 0) scale(1.0); }
+  0%, 25% { transform: translate3d(34%, 0, 0) scale(1.05); }
+  64%, 100% { transform: translate3d(-34%, 0, 0) scale(1.0); }
 }
 
-/* Shot 3: Crisp Rift-style snap to clean centered wordmark */
 @keyframes tpRiftS3 {
-  0%, 62% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.18); }
+  0%, 62% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.16); }
   68% { opacity: 1; transform: translate3d(0, 0, 0) scale(0.99); }
-  74%, 100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  86% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.96); }
 }
 
 .tp-rift-overlay {
-  animation: tpRiftOverlayOut 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: tpRiftOverlayOut 2.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
   backface-visibility: hidden;
 }
 .tp-rift-s1 {
-  animation: tpRiftS1 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: tpRiftS1 2.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
   backface-visibility: hidden;
 }
 .tp-rift-s2 {
-  animation: tpRiftS2 2.6s linear forwards;
+  animation: tpRiftS2 2.9s linear forwards;
   will-change: opacity;
   backface-visibility: hidden;
 }
 .tp-rift-s2-pan {
-  animation: tpRiftS2Pan 2.6s cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+  animation: tpRiftS2Pan 2.9s cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
   will-change: transform;
   backface-visibility: hidden;
 }
 .tp-rift-s3 {
-  animation: tpRiftS3 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: tpRiftS3 2.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
   backface-visibility: hidden;
 }

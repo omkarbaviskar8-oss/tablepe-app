@@ -799,14 +799,14 @@ export default function HotelDashboardPage() {
     return (
       <>
       <RiftSplash variant="hotel" />
-      <div className="min-h-screen flex items-center justify-center p-4 bg-slate-100">
-        <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-lg border text-center space-y-4">
-          <img src="/logo.jpg" alt="TablePe" className="w-16 h-16 rounded-2xl mx-auto" />
-          <h1 className="text-xl font-extrabold text-gray-900">Hotel Dashboard</h1>
-          <p className="text-sm text-gray-600">तुमचा ४ किंवा ६ अंकी युनिक PIN टाका</p>
-          <input type="password" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value)} placeholder="••••" className="w-full text-center tracking-[0.5em] text-2xl font-bold border-2 rounded-xl py-2.5 text-gray-900 bg-white" />
-          {err && <p className="text-xs text-red-600 font-bold">{err}</p>}
-          <button onClick={() => loginWithPin()} className="w-full bg-emerald-700 text-white font-bold py-3 rounded-xl">अनलॉक करा</button>
+      <div className="min-h-screen flex items-center justify-center p-4 bg-[#060b18] text-white">
+        <div className="bg-slate-900/90 border border-purple-400/30 rounded-3xl p-6 max-w-sm w-full shadow-2xl text-center space-y-4">
+          <img src="/logo.jpg" alt="TablePe" className="w-20 h-20 rounded-2xl mx-auto shadow-lg ring-2 ring-pink-400/50" />
+          <h1 className="text-xl font-black bg-gradient-to-r from-indigo-300 via-pink-300 to-amber-200 bg-clip-text text-transparent">Hotel Dashboard</h1>
+          <p className="text-xs text-slate-300">तुमचा ४ किंवा ६ अंकी युनिक PIN टाका</p>
+          <input type="password" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loginWithPin()} placeholder="••••" className="w-full text-center tracking-[0.5em] text-2xl font-bold border border-slate-700 rounded-2xl py-2.5 text-white bg-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-400" />
+          {err && <p className="text-xs text-red-400 font-bold">{err}</p>}
+          <button onClick={() => loginWithPin()} className="w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white font-black py-3.5 rounded-2xl shadow-lg active:scale-95 transition-transform">अनलॉक करा</button>
         </div>
       </div>
       </>
