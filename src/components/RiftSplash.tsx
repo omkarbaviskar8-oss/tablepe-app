@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { APP_VERSION } from "@/lib/version";
 
 interface RiftSplashProps {
   variant?: "hotel" | "diary";
@@ -24,7 +25,7 @@ export default function RiftSplash({ variant = "hotel", title }: RiftSplashProps
           setPhase("playing");
           endTimer = setTimeout(() => {
             if (!cancelled) setPhase("done");
-          }, 2750);
+          }, 4250);
         });
       });
     };
@@ -63,12 +64,12 @@ export default function RiftSplash({ variant = "hotel", title }: RiftSplashProps
   const playing = phase === "playing";
 
   const fullGradient = isDiary
-    ? "linear-gradient(180deg, #060b18 0%, #065f46 20%, #10b981 52%, #a3e635 84%, #ecfccb 100%)"
-    : "linear-gradient(180deg, #060b18 0%, #3730a3 20%, #9333ea 50%, #ec4899 78%, #fde68a 100%)";
+    ? "linear-gradient(180deg, #060b18 0%, #065f46 18%, #10b981 52%, #a3e635 84%, #ecfccb 100%)"
+    : "linear-gradient(180deg, #060b18 0%, #3730a3 18%, #9333ea 50%, #ec4899 78%, #fde68a 100%)";
 
   const ambientGlow = isDiary
-    ? "radial-gradient(circle at 50% 50%, rgba(132,204,22,0.22) 0%, rgba(16,185,129,0.10) 35%, rgba(6,11,24,0) 70%)"
-    : "radial-gradient(circle at 50% 50%, rgba(236,72,153,0.24) 0%, rgba(139,92,246,0.12) 38%, rgba(6,11,24,0) 72%)";
+    ? "radial-gradient(circle at 50% 50%, rgba(132,204,22,0.26) 0%, rgba(16,185,129,0.12) 38%, rgba(6,11,24,0) 72%)"
+    : "radial-gradient(circle at 50% 50%, rgba(236,72,153,0.26) 0%, rgba(139,92,246,0.14) 38%, rgba(6,11,24,0) 72%)";
 
   const wordmarkClass = isDiary ? "tp-rift-wm-diary" : "tp-rift-wm-hotel";
 
@@ -80,7 +81,7 @@ export default function RiftSplash({ variant = "hotel", title }: RiftSplashProps
     >
       {playing && (
         <>
-          {/* Shot 1 (0.0s – 0.8s): Giant zoomed gradient letters with soft ambient glow */}
+          {/* Shot 1 (0.0s – 1.25s): Clear readable zoomed gradient letters with soft ambient glow */}
           <div
             className="tp-rift-s1 absolute inset-0 flex items-center justify-center overflow-hidden"
             style={{ backgroundColor: "#060b18" }}
@@ -88,13 +89,13 @@ export default function RiftSplash({ variant = "hotel", title }: RiftSplashProps
             <div className="absolute inset-0" style={{ background: ambientGlow }} />
             <span
               className={`${wordmarkClass} relative font-black tracking-tighter whitespace-nowrap leading-none`}
-              style={{ fontSize: "clamp(16rem, 68vh, 42rem)" }}
+              style={{ fontSize: "clamp(10rem, 42vh, 26rem)" }}
             >
               {label}
             </span>
           </div>
 
-          {/* Shot 2 (0.7s – 1.8s): Ultra-smooth full-bleed gradient cutout glide */}
+          {/* Shot 2 (1.15s – 2.75s): Slow, readable full-bleed gradient cutout glide */}
           <div
             className="tp-rift-s2 absolute inset-0 flex items-center justify-center overflow-hidden"
             style={{ background: fullGradient }}
@@ -103,24 +104,34 @@ export default function RiftSplash({ variant = "hotel", title }: RiftSplashProps
               className="tp-rift-s2-pan font-black tracking-tighter whitespace-nowrap leading-none"
               style={{
                 color: "#060b18",
-                fontSize: "clamp(11rem, 42vh, 26rem)",
+                fontSize: "clamp(6.8rem, 26vh, 15rem)",
               }}
             >
               {label}
             </span>
           </div>
 
-          {/* Shot 3 (1.7s – 2.7s): Silky centered wordmark + subtle diagonal sheen sweep */}
+          {/* Shot 3 (2.65s – 4.2s): Holds clearly so text & version shine, diagonal sheen, silky fade */}
           <div
-            className="tp-rift-s3 absolute inset-0 flex items-center justify-center overflow-hidden"
+            className="tp-rift-s3 absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden"
             style={{ backgroundColor: "#060b18" }}
           >
             <div className="tp-rift-glow absolute inset-0" style={{ background: ambientGlow }} />
             <span
               className={`${wordmarkClass} relative font-black tracking-tight whitespace-nowrap leading-none`}
-              style={{ fontSize: "clamp(3.7rem, 16vw, 6.4rem)" }}
+              style={{ fontSize: "clamp(3.6rem, 15vw, 6.2rem)" }}
             >
               {label}
+            </span>
+            <span
+              className="relative text-[11px] font-extrabold tracking-[0.28em] px-3 py-0.5 rounded-full"
+              style={{
+                color: isDiary ? "#bef264" : "#fed7aa",
+                backgroundColor: isDiary ? "rgba(132,204,22,0.14)" : "rgba(236,72,153,0.16)",
+                border: isDiary ? "1px solid rgba(163,230,53,0.35)" : "1px solid rgba(244,114,182,0.35)",
+              }}
+            >
+              {APP_VERSION}
             </span>
             <div className="tp-rift-sheen absolute inset-0 pointer-events-none" />
           </div>
