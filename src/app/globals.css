@@ -169,72 +169,75 @@ button, a, select, input {
   backface-visibility: hidden;
 }
 
-/* === Rift-Style Typography Mask Splash (120 FPS Pure GPU) === */
-.tp-rift-text-hotel {
-  background: linear-gradient(135deg, #6366f1 0%, #a855f7 32%, #ec4899 66%, #fb923c 100%);
+/* === Exact Rift-Style Full-Bleed Typography Splash (120 FPS Pure GPU) === */
+.tp-rift-wm-hotel {
+  background: linear-gradient(180deg, #6366f1 0%, #a855f7 45%, #f472b6 78%, #fed7aa 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
-.tp-rift-text-diary {
-  background: linear-gradient(135deg, #0ea5e9 0%, #10b981 35%, #84cc16 70%, #bef264 100%);
+.tp-rift-wm-diary {
+  background: linear-gradient(180deg, #0ea5e9 0%, #10b981 42%, #84cc16 78%, #ecfccb 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 @keyframes tpRiftOverlayOut {
-  0%, 82% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  100% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.04); }
+  0%, 84% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.03); }
 }
 
-@keyframes tpRiftPhase1 {
-  0% { opacity: 0; transform: translate3d(-18%, 0, 0) scale(1.35); }
-  12% { opacity: 1; transform: translate3d(-6%, 0, 0) scale(1.08); }
-  28% { opacity: 1; transform: translate3d(6%, 0, 0) scale(1.02); }
-  34%, 100% { opacity: 0; transform: translate3d(12%, 0, 0) scale(1.0); }
+/* Shot 1: Giant full-height gradient letter sweep */
+@keyframes tpRiftS1 {
+  0% { opacity: 0; transform: translate3d(-14%, 0, 0) scale(1.08); }
+  6% { opacity: 1; }
+  26% { opacity: 1; transform: translate3d(8%, 0, 0) scale(1.0); }
+  29%, 100% { opacity: 0; transform: translate3d(12%, 0, 0) scale(1.0); }
 }
 
-@keyframes tpRiftPhase2 {
-  0%, 26% { opacity: 0; }
-  31% { opacity: 1; }
-  58% { opacity: 1; }
-  65%, 100% { opacity: 0; }
+/* Shot 2: Full-screen gradient with giant dark cutout letters panning smoothly */
+@keyframes tpRiftS2 {
+  0%, 27% { opacity: 0; }
+  30% { opacity: 1; }
+  61% { opacity: 1; }
+  64%, 100% { opacity: 0; }
 }
 
-@keyframes tpRiftPan {
-  0%, 25% { transform: translate3d(26%, 0, 0); }
-  62%, 100% { transform: translate3d(-26%, 0, 0); }
+@keyframes tpRiftS2Pan {
+  0%, 26% { transform: translate3d(34%, 0, 0) scale(1.05); }
+  63%, 100% { transform: translate3d(-34%, 0, 0) scale(1.0); }
 }
 
-@keyframes tpRiftPhase3 {
-  0%, 58% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.32); }
-  70% { opacity: 1; transform: translate3d(0, 0, 0) scale(0.98); }
-  78%, 100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+/* Shot 3: Crisp Rift-style snap to clean centered wordmark */
+@keyframes tpRiftS3 {
+  0%, 62% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.18); }
+  68% { opacity: 1; transform: translate3d(0, 0, 0) scale(0.99); }
+  74%, 100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 .tp-rift-overlay {
-  animation: tpRiftOverlayOut 2.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: tpRiftOverlayOut 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
   backface-visibility: hidden;
 }
-.tp-rift-phase1 {
-  animation: tpRiftPhase1 2.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.tp-rift-s1 {
+  animation: tpRiftS1 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
   backface-visibility: hidden;
 }
-.tp-rift-phase2 {
-  animation: tpRiftPhase2 2.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.tp-rift-s2 {
+  animation: tpRiftS2 2.6s linear forwards;
   will-change: opacity;
   backface-visibility: hidden;
 }
-.tp-rift-pan {
-  animation: tpRiftPan 2.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+.tp-rift-s2-pan {
+  animation: tpRiftS2Pan 2.6s cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
   will-change: transform;
   backface-visibility: hidden;
 }
-.tp-rift-phase3 {
-  animation: tpRiftPhase3 2.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.tp-rift-s3 {
+  animation: tpRiftS3 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
   backface-visibility: hidden;
 }

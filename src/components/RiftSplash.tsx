@@ -11,7 +11,7 @@ export default function RiftSplash({ variant = "hotel", title }: RiftSplashProps
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
-    const t = setTimeout(() => setVisible(false), 2350);
+    const t = setTimeout(() => setVisible(false), 2600);
     return () => clearTimeout(t);
   }, []);
 
@@ -19,13 +19,13 @@ export default function RiftSplash({ variant = "hotel", title }: RiftSplashProps
 
   const isDiary = variant === "diary";
   const label = title || (isDiary ? "Diary" : "TablePe");
-  const subLabel = isDiary ? "TABLEPE DIARY" : "TABLEPE";
 
-  const gradientBg = isDiary
-    ? "linear-gradient(135deg, #0ea5e9 0%, #10b981 35%, #84cc16 70%, #bef264 100%)"
-    : "linear-gradient(135deg, #6366f1 0%, #a855f7 32%, #ec4899 66%, #fb923c 100%)";
+  // Exact Rift full-bleed vertical gradient matched to each logo's exact theme colors
+  const fullGradient = isDiary
+    ? "linear-gradient(180deg, #060b18 0%, #065f46 22%, #10b981 55%, #a3e635 86%, #ecfccb 100%)"
+    : "linear-gradient(180deg, #060b18 0%, #3730a3 22%, #9333ea 52%, #ec4899 78%, #fde68a 100%)";
 
-  const textGradClass = isDiary ? "tp-rift-text-diary" : "tp-rift-text-hotel";
+  const wordmarkClass = isDiary ? "tp-rift-wm-diary" : "tp-rift-wm-hotel";
 
   return (
     <div
@@ -33,45 +33,39 @@ export default function RiftSplash({ variant = "hotel", title }: RiftSplashProps
       className="tp-rift-overlay fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden select-none pointer-events-none"
       style={{ backgroundColor: "#060b18" }}
     >
-      {/* Phase 1: Giant zoomed-in gradient letters */}
-      <div className="tp-rift-phase1 absolute inset-0 flex items-center justify-center">
+      {/* Shot 1 (0.0s - 0.75s): Massive zoomed gradient letters filling the entire screen height */}
+      <div className="tp-rift-s1 absolute inset-0 flex items-center justify-center overflow-hidden">
         <span
-          className={`${textGradClass} font-black tracking-tighter whitespace-nowrap leading-none`}
-          style={{ fontSize: "clamp(6rem, 32vw, 18rem)" }}
+          className={`${wordmarkClass} font-black tracking-tighter whitespace-nowrap leading-none`}
+          style={{ fontSize: "clamp(16rem, 68vh, 42rem)" }}
         >
           {label}
         </span>
       </div>
 
-      {/* Phase 2: Signature Rift Inverted Gradient Sweep with Dark Cutout Letters */}
+      {/* Shot 2 (0.7s - 1.65s): Exact Rift full-screen gradient with massive dark cutout letters panning */}
       <div
-        className="tp-rift-phase2 absolute inset-0 flex items-center justify-center"
-        style={{ background: gradientBg }}
+        className="tp-rift-s2 absolute inset-0 flex items-center justify-center overflow-hidden"
+        style={{ background: fullGradient }}
       >
         <span
-          className="tp-rift-pan font-black tracking-tighter whitespace-nowrap leading-none"
+          className="tp-rift-s2-pan font-black tracking-tighter whitespace-nowrap leading-none"
           style={{
             color: "#060b18",
-            fontSize: "clamp(7rem, 40vw, 22rem)",
+            fontSize: "clamp(11rem, 42vh, 26rem)",
           }}
         >
           {label}
         </span>
       </div>
 
-      {/* Phase 3: Crisp Centered Gradient Wordmark Reveal */}
-      <div className="tp-rift-phase3 relative flex flex-col items-center justify-center gap-2">
+      {/* Shot 3 (1.6s - 2.6s): Pure clean centered wordmark on deep navy */}
+      <div className="tp-rift-s3 relative flex items-center justify-center">
         <span
-          className={`${textGradClass} font-black tracking-tight leading-none`}
-          style={{ fontSize: "clamp(3rem, 13vw, 5.5rem)" }}
+          className={`${wordmarkClass} font-black tracking-tight whitespace-nowrap leading-none`}
+          style={{ fontSize: "clamp(3.6rem, 16vw, 6.2rem)" }}
         >
           {label}
-        </span>
-        <span
-          className="text-[11px] font-extrabold tracking-[0.38em] uppercase"
-          style={{ color: isDiary ? "rgba(190,242,100,0.72)" : "rgba(251,146,60,0.78)" }}
-        >
-          {subLabel}
         </span>
       </div>
     </div>

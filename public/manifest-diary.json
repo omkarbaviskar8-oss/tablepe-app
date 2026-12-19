@@ -5,8 +5,8 @@
   "start_url": "/diary",
   "scope": "/diary",
   "display": "standalone",
-  "background_color": "#0b132b",
-  "theme_color": "#0b132b",
+  "background_color": "#060b18",
+  "theme_color": "#060b18",
   "icons": [
     {
       "src": "/diary-icon-192.png",
