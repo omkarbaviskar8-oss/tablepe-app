@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_VERSION } from "@/lib/version";
 import RiftSplash from "@/components/RiftSplash";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -685,7 +686,7 @@ function TablePeDiaryInner() {
         <div className="bg-slate-900/90 border border-lime-400/30 rounded-3xl p-6 max-w-sm w-full space-y-4 text-center shadow-2xl">
           <img src="/diary-logo.png" alt="TablePe Diary" className="w-24 h-24 mx-auto rounded-3xl object-cover shadow-lg ring-2 ring-lime-400/60" />
           <div>
-            <h1 className="text-2xl font-black tracking-tight text-lime-300">TablePe Diary</h1>
+            <h1 className="text-2xl font-black tracking-tight text-lime-300">TablePe Diary <span className="text-[10px] font-bold align-middle px-2 py-0.5 rounded-full bg-lime-400/15 border border-lime-400/40 text-lime-200">{APP_VERSION}</span></h1>
             <p className="text-xs text-slate-300 mt-1">दुकानदारांसाठी रोजचा हिशोब, माल व उधार खाते</p>
           </div>
           {err && <p className="bg-red-500/20 border border-red-400/40 text-red-200 text-xs font-bold p-2.5 rounded-xl">{err}</p>}

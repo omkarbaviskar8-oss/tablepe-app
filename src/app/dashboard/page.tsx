@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_VERSION } from "@/lib/version";
 import RiftSplash from "@/components/RiftSplash";
 import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
@@ -807,6 +808,7 @@ export default function HotelDashboardPage() {
           <input type="password" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loginWithPin()} placeholder="••••" className="w-full text-center tracking-[0.5em] text-2xl font-bold border border-slate-700 rounded-2xl py-2.5 text-white bg-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-400" />
           {err && <p className="text-xs text-red-400 font-bold">{err}</p>}
           <button onClick={() => loginWithPin()} className="w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white font-black py-3.5 rounded-2xl shadow-lg active:scale-95 transition-transform">अनलॉक करा</button>
+          <p className="text-[11px] font-bold tracking-widest text-slate-500 pt-1">TablePe • {APP_VERSION}</p>
         </div>
       </div>
       </>
