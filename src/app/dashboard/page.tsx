@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { supabase, PLAN_LIMITS } from "@/lib/supabase";
 
-type TabKey = "live" | "history" | "menu" | "tables" | "settings" | "premium";
+type TabKey = "live" | "history" | "menu" | "tables" | "blocked" | "settings" | "premium";
 
 const PREMIUM_CATALOG = [
   { key: "photoGallery", icon: "📸", title: "डिश फोटो गॅलरी", desc: "एका पदार्थाचे २-३ वेगवेगळे फोटो दाखवा (फक्त फोटोंसाठी)" },
@@ -43,6 +43,13 @@ const OPTIONAL_FEATURES = [
 export default function HotelDashboardPage() {
   const [pin, setPin] = useState("");
   const settingsLockRef = useRef<number>(0);
+  const [gpsDetecting, setGpsDetecting] = useState(false);
+  const [gpsRadiusInput, setGpsRadiusInput] = useState("500");
+  const [largeLimitInput, setLargeLimitInput] = useState("2000");
+  const [blockTarget, setBlockTarget] = useState<{ orderId: string; deviceId: string; custName: string; tableName: string } | null>(null);
+  const [blockDuration, setBlockDuration] = useState<"1h" | "24h" | "7d" | "custom" | "perm">("24h");
+  const [blockCustomDays, setBlockCustomDays] = useState("3");
+  const [blockReason, setBlockReason] = useState("");
   const settingsQueueRef = useRef<Promise<void>>(Promise.resolve());
   const latestSettingsRef = useRef<Record<string, any>>({});
   const [hotel, setHotel] = useState<any>(null);
@@ -161,6 +168,8 @@ export default function HotelDashboardPage() {
     setHotel(data);
     setWifiPass(data.wifi_pass || "");
     setUpiId(data.upi_id || "");
+    setGpsRadiusInput(String(data.settings?.gpsRadius ?? 500));
+    setLargeLimitInput(String(data.settings?.largeOrderLimit ?? 2000));
     setUpiScannerImg(data.settings?.upiScannerImg || "");
     setReviewUrl(data.google_review_url || "");
     setPromoEnabled(Boolean(data.promo_ad?.enabled));
@@ -485,9 +494,82 @@ export default function HotelDashboardPage() {
     showToast(nextPromo.enabled ? "प्रोमो ऑफर ON केली ✅" : "प्रोमो ऑफर OFF केली 🔴");
   }
 
+  function detectHotelGps() {
+    if (!navigator.geolocation) {
+      showToast("तुमच्या फोनमध्ये GPS उपलब्ध नाही ❌");
+      return;
+    }
+    setGpsDetecting(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        const acc = Math.round(pos.coords.accuracy || 0);
+        await updateHotelSettings(
+          {
+            gpsLat: lat,
+            gpsLng: lng,
+            gpsAccuracy: acc,
+            gpsRadius: Number(gpsRadiusInput || 500),
+            gpsGuardEnabled: true,
+          },
+          `📍 GPS लोकेशन सेव्ह झाले (±${acc}m अचूकता) ✅`
+        );
+        setGpsDetecting(false);
+      },
+      () => {
+        setGpsDetecting(false);
+        showToast("लोकेशन परवानगी मिळाली नाही — पुन्हा प्रयत्न करा ⚠️");
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  async function confirmBlockDevice() {
+    if (!blockTarget || !hotel) return;
+    let expiresAt: number | null = null;
+    if (blockDuration === "1h") expiresAt = Date.now() + 3600 * 1000;
+    else if (blockDuration === "24h") expiresAt = Date.now() + 24 * 3600 * 1000;
+    else if (blockDuration === "7d") expiresAt = Date.now() + 7 * 24 * 3600 * 1000;
+    else if (blockDuration === "custom") expiresAt = Date.now() + Math.max(1, Number(blockCustomDays || 1)) * 24 * 3600 * 1000;
+    const prev: any[] = Array.isArray(hotel.settings?.blockedDevices) ? hotel.settings.blockedDevices : [];
+    const entry = {
+      id: "blk-" + Date.now(),
+      deviceId: blockTarget.deviceId,
+      custName: blockTarget.custName || "अज्ञात ग्राहक",
+      tableName: blockTarget.tableName,
+      reason: blockReason.trim() || "फेक / स्पॅम ऑर्डर",
+      blockedAt: Date.now(),
+      expiresAt,
+    };
+    const filtered = prev.filter((b) => b?.deviceId !== blockTarget.deviceId);
+    await updateHotelSettings({ blockedDevices: [entry, ...filtered] }, `🚫 ${entry.custName} ब्लॉक केला`);
+    setBlockTarget(null);
+    setBlockReason("");
+  }
+
+  async function unblockDevice(devId: string) {
+    const prev: any[] = Array.isArray(hotel.settings?.blockedDevices) ? hotel.settings.blockedDevices : [];
+    await updateHotelSettings({ blockedDevices: prev.filter((b) => b?.deviceId !== devId) }, "✅ ग्राहक अनब्लॉक केला");
+  }
+
+  async function verifyLargeOrder(orderId: string) {
+    const prevMeta = hotel.settings?.orderMeta && typeof hotel.settings.orderMeta === "object" ? hotel.settings.orderMeta : {};
+    const cur = prevMeta[orderId] || {};
+    await updateHotelSettings(
+      { orderMeta: { ...prevMeta, [orderId]: { ...cur, verified: true, needsVerify: false } } },
+      "✅ मोठी ऑर्डर मंजूर केली"
+    );
+  }
+
   async function freeTable(tableName: string) {
     await supabase.from("orders").update({ status: "completed", pay_status: "paid", pay_mode: "cash" }).eq("hotel_id", hotel.id).eq("table_name", tableName).neq("pay_status", "paid");
     await supabase.from("hotel_tables").update({ status: "free" }).eq("hotel_id", hotel.id).eq("table_name", tableName);
+    if (hotel.settings?.activeTableLocks?.[tableName]) {
+      const nextLocks = { ...(hotel.settings.activeTableLocks || {}) };
+      delete nextLocks[tableName];
+      await updateHotelSettings({ activeTableLocks: nextLocks });
+    }
     if ((typeof hotel.settings?.premiumEnabled === "boolean" ? hotel.settings.premiumEnabled : Boolean(hotel.settings?.premiumUnlocked?.auditLog)) && hotel.settings?.premiumActive?.auditLog) {
       const logs = [{ time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), date: todayStr, actor: isManagerMode ? "Manager" : "Owner", action: `${tableName} मोकळा / Paid (Cash)` }, ...(hotel.settings?.auditLogs || [])].slice(0, 50);
       await updateHotelSettings({ auditLogs: logs });
@@ -985,6 +1067,7 @@ export default function HotelDashboardPage() {
               ["history", "📅 १ महिना इतिहास (Diamond)"],
               ["menu", "🍽️ मेनू व कॉम्बो"],
               ["tables", "🪑 टेबल्स व QR"],
+              ["blocked", `🚫 ब्लॉक (${(hotel.settings?.blockedDevices || []).length})`],
               ["settings", "⚙️ फीचर्स व सेटिंग्ज"],
               ["premium", "👑 Premium"],
             ] as [TabKey, string][])
@@ -1288,6 +1371,21 @@ export default function HotelDashboardPage() {
                       <span className="text-base font-black">🪑 {t.table_name}</span>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/10">{tBadge}</span>
                     </div>
+                    {hotel.settings?.activeTableLocks?.[t.table_name] && (
+                      <div className="flex items-center justify-between text-[10px] bg-black/10 px-2 py-1 rounded-lg">
+                        <span className="truncate font-bold">📱 {hotel.settings.activeTableLocks[t.table_name].name || "लॉक"}</span>
+                        <button
+                          onClick={async () => {
+                            const nl = { ...(hotel.settings.activeTableLocks || {}) };
+                            delete nl[t.table_name];
+                            await updateHotelSettings({ activeTableLocks: nl }, `🔓 ${t.table_name} अनलॉक केले`);
+                          }}
+                          className="font-black underline ml-1 shrink-0"
+                        >
+                          अनलॉक
+                        </button>
+                      </div>
+                    )}
                     {t.status !== "free" && (
                       <div className="flex gap-1.5">
                         <button onClick={() => freeTable(t.table_name)} className="flex-1 bg-slate-900 text-white py-1.5 rounded-xl text-xs font-extrabold shadow">Free करा</button>
@@ -1363,10 +1461,31 @@ export default function HotelDashboardPage() {
                     const shownItems = isExp ? itemsToShow : itemsToShow.slice(0, 3);
                     return (
                       <div key={o.id} className={`border rounded-xl p-3.5 text-sm space-y-2 ${subCardCls}`}>
-                        <div className="flex justify-between font-extrabold">
-                          <span>{o.table_name} • ₹{o.total} ({o.pay_status === "paid" ? `Paid - ${o.pay_mode}` : "Pending"})</span>
-                          <span className={`text-xs ${mutedCls}`}>{new Date(o.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-                        </div>
+                        {(() => {
+                          const meta = hotel.settings?.orderMeta?.[o.id] || {};
+                          const parsedNameMatch = String(o.cooking_note || "").match(/\[नाव:\s*([^\]]+)\]/);
+                          const displayCust = meta.custName || (parsedNameMatch ? parsedNameMatch[1] : "");
+                          const isLargeUnverified = Boolean(meta.needsVerify && !meta.verified);
+                          return (
+                            <>
+                              <div className="flex justify-between font-extrabold gap-2">
+                                <span>{o.table_name} • ₹{o.total} ({o.pay_status === "paid" ? `Paid - ${o.pay_mode}` : "Pending"})</span>
+                                <span className={`text-xs shrink-0 ${mutedCls}`}>{new Date(o.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                              </div>
+                              {(displayCust || meta.deviceId || isLargeUnverified) && (
+                                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                  {displayCust && <span className="bg-emerald-500/15 text-emerald-700 font-bold px-2 py-0.5 rounded-full">👤 {displayCust}</span>}
+                                  {meta.deviceId && <span className="bg-slate-500/15 text-slate-600 font-mono px-2 py-0.5 rounded-full">{String(meta.deviceId).slice(0, 9)}</span>}
+                                  {isLargeUnverified && (
+                                    <span className="bg-amber-500 text-slate-950 font-black px-2 py-0.5 rounded-full animate-pulse">
+                                      ⚠️ मोठी ऑर्डर — आधी कन्फर्म करा
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
                         <div className="space-y-1 text-xs opacity-90">
                           {shownItems.map((i: any, idx: number) => (
                             <div key={idx} className="flex justify-between">
@@ -1397,6 +1516,26 @@ export default function HotelDashboardPage() {
                           {isDiamond && hotel.settings?.thermalPrint && (
                             <button onClick={() => printThermalReceipt(o)} className="bg-slate-900 text-white font-bold px-3 py-1 rounded-lg text-xs">
                               🖨️ Thermal Print (58mm)
+                            </button>
+                          )}
+                          {hotel.settings?.orderMeta?.[o.id]?.needsVerify && !hotel.settings?.orderMeta?.[o.id]?.verified && (
+                            <button onClick={() => verifyLargeOrder(o.id)} className="bg-amber-400 text-slate-950 font-black px-3 py-1 rounded-lg text-xs">
+                              ✅ मोठी ऑर्डर मंजूर करा
+                            </button>
+                          )}
+                          {hotel.settings?.orderMeta?.[o.id]?.deviceId && (
+                            <button
+                              onClick={() =>
+                                setBlockTarget({
+                                  orderId: o.id,
+                                  deviceId: hotel.settings.orderMeta[o.id].deviceId,
+                                  custName: hotel.settings.orderMeta[o.id].custName || "अज्ञात ग्राहक",
+                                  tableName: o.table_name,
+                                })
+                              }
+                              className="bg-red-600/15 hover:bg-red-600 hover:text-white text-red-700 border border-red-300 font-bold px-3 py-1 rounded-lg text-xs transition"
+                            >
+                              🚫 ब्लॉक करा
                             </button>
                           )}
                         </div>
@@ -1656,8 +1795,158 @@ export default function HotelDashboardPage() {
         </div>
       )}
 
+      {/* Block Customer Duration Modal */}
+      {blockTarget && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setBlockTarget(null)}>
+          <div className="bg-white rounded-3xl p-5 max-w-sm w-full space-y-3 text-gray-900 shadow-2xl border-2 border-red-200" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-black text-base text-red-700">🚫 ग्राहक ब्लॉक करा</h3>
+            <p className="text-xs text-gray-600">
+              <b>{blockTarget.custName}</b> ({blockTarget.tableName}) • ID: <code className="bg-gray-100 px-1 rounded">{blockTarget.deviceId.slice(0, 9)}</code>
+            </p>
+            <div className="grid grid-cols-2 gap-1.5 text-xs font-bold">
+              {[
+                ["1h", "१ तास"],
+                ["24h", "आजचा दिवस (24h)"],
+                ["7d", "७ दिवस"],
+                ["perm", "कायमस्वरूपी"],
+                ["custom", "कस्टम दिवस"],
+              ].map(([k, lbl]) => (
+                <button
+                  key={k}
+                  onClick={() => setBlockDuration(k as any)}
+                  className={`py-2 px-2.5 rounded-xl border ${blockDuration === k ? "bg-red-600 text-white border-red-600" : "bg-gray-50 text-gray-800 border-gray-200"}`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            {blockDuration === "custom" && (
+              <input
+                type="number"
+                min={1}
+                value={blockCustomDays}
+                onChange={(e) => setBlockCustomDays(e.target.value)}
+                placeholder="किती दिवस ब्लॉक करायचे?"
+                className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-gray-50"
+              />
+            )}
+            <input
+              value={blockReason}
+              onChange={(e) => setBlockReason(e.target.value)}
+              placeholder="कारण (उदा. फेक ऑर्डर / त्रास)"
+              className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-gray-50"
+            />
+            <div className="flex gap-2">
+              <button onClick={() => setBlockTarget(null)} className="flex-1 py-2.5 rounded-xl bg-gray-200 text-gray-800 font-bold text-xs">रद्द</button>
+              <button onClick={confirmBlockDevice} className="flex-1 py-2.5 rounded-xl bg-red-600 text-white font-black text-xs">🚫 ब्लॉक पक्के करा</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === "blocked" && (
+        <div className="space-y-3">
+          <div className={`rounded-2xl p-4 border space-y-2 ${cardCls}`}>
+            <h2 className="font-extrabold text-base">🚫 ब्लॉक केलेल्या ग्राहकांची यादी</h2>
+            <p className={`text-xs ${mutedCls}`}>
+              जेव्हा ग्राहक QR स्कॅन करून ऑर्डर करतो, तेव्हा त्याच्या ब्राउझरला एक युनिक ID मिळतो. ब्लॉक केल्यावर तो मोबाईल निवडलेल्या वेळेसाठी (किंवा कायमस्वरूपी) ऑर्डर करू शकत नाही.
+            </p>
+            {(hotel.settings?.blockedDevices || []).length === 0 ? (
+              <p className={`text-xs py-4 text-center ${mutedCls}`}>सध्या कोणीही ग्राहक ब्लॉक नाही ✅</p>
+            ) : (
+              <div className="space-y-2 pt-1">
+                {(hotel.settings.blockedDevices as any[]).map((b) => {
+                  const expired = b.expiresAt && Number(b.expiresAt) < Date.now();
+                  return (
+                    <div key={b.id || b.deviceId} className={`border rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs ${subCardCls}`}>
+                      <div className="space-y-0.5">
+                        <div className="font-black text-sm flex items-center gap-1.5">
+                          <span>👤 {b.custName || "अज्ञात ग्राहक"}</span>
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full ${expired ? "bg-emerald-500/20 text-emerald-700" : "bg-red-500/20 text-red-700"}`}>
+                            {expired ? "वेळ संपली" : b.expiresAt ? `पर्यंत: ${new Date(Number(b.expiresAt)).toLocaleString()}` : "कायमस्वरूपी"}
+                          </span>
+                        </div>
+                        <div className={`text-[11px] ${mutedCls}`}>
+                          🪑 {b.tableName || "-"} • ID: <code>{String(b.deviceId || "").slice(0, 9)}</code> • कारण: {b.reason || "फेक ऑर्डर"}
+                        </div>
+                      </div>
+                      <button onClick={() => unblockDevice(b.deviceId)} className="bg-emerald-600 text-white font-black px-3 py-1.5 rounded-xl text-xs">
+                        ✅ अनब्लॉक करा
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {tab === "settings" && (
         <div className="space-y-4">
+          {/* 🛡️ GPS Guard & Anti-Fake Security (FREE / NORMAL) */}
+          <div className="bg-white rounded-2xl p-4 border-2 border-emerald-300 space-y-3 text-gray-900">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 className="font-extrabold text-base text-emerald-950">🛡️ GPS Guard व अँटी-फेक सुरक्षा (Free)</h2>
+                <p className="text-xs text-gray-600">घरी बसून फेक Dine-in ऑर्डर थांबवा — पार्सल ऑर्डरसाठी सूट राहील.</p>
+              </div>
+              <button
+                onClick={() => updateHotelSettings({ gpsGuardEnabled: !hotel.settings?.gpsGuardEnabled }, !hotel.settings?.gpsGuardEnabled ? "🛡️ GPS Guard चालू केले ✅" : "GPS Guard बंद केले")}
+                className={`px-4 py-2 rounded-xl text-xs font-black ${hotel.settings?.gpsGuardEnabled ? "bg-emerald-600 text-white shadow" : "bg-gray-200 text-gray-800"}`}
+              >
+                {hotel.settings?.gpsGuardEnabled ? "ON ✅" : "OFF"}
+              </button>
+            </div>
+            <div className="grid sm:grid-cols-3 gap-2.5 text-xs">
+              <div className="space-y-1">
+                <label className="font-bold text-gray-700">रेडियस (अंतर मर्यादा)</label>
+                <select value={gpsRadiusInput} onChange={(e) => setGpsRadiusInput(e.target.value)} className="w-full border rounded-xl px-3 py-2 bg-gray-50 text-gray-900 font-bold">
+                  <option value="100">100 मीटर (लहान हॉटेल)</option>
+                  <option value="250">250 मीटर (मध्यम)</option>
+                  <option value="500">500 मीटर (शिफारस)</option>
+                  <option value="1000">1000 मीटर (मोठे कॅम्पस)</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="font-bold text-gray-700">मोठी ऑर्डर अलर्ट मर्यादा (₹)</label>
+                <input type="number" value={largeLimitInput} onChange={(e) => setLargeLimitInput(e.target.value)} placeholder="2000" className="w-full border rounded-xl px-3 py-2 bg-gray-50 text-gray-900 font-bold" />
+              </div>
+              <div className="flex items-end gap-1.5">
+                <button
+                  disabled={gpsDetecting}
+                  onClick={detectHotelGps}
+                  className="flex-1 bg-slate-900 text-lime-300 font-black py-2 rounded-xl"
+                >
+                  {gpsDetecting ? "शोधत आहे..." : "📍 Auto-Detect GPS"}
+                </button>
+                <button
+                  onClick={() => updateHotelSettings({ gpsRadius: Number(gpsRadiusInput || 500), largeOrderLimit: Number(largeLimitInput || 2000) }, "सुरक्षा सेटिंग सेव्ह झाली ✅")}
+                  className="px-3 bg-emerald-700 text-white font-black py-2 rounded-xl"
+                >
+                  सेव्ह
+                </button>
+              </div>
+            </div>
+            {hotel.settings?.gpsLat && hotel.settings?.gpsLng && (
+              <div className="flex flex-wrap items-center gap-2 text-[11px] bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
+                <span className="font-bold text-emerald-900">📍 सेव्ह केलेले लोकेशन: {hotel.settings.gpsLat}, {hotel.settings.gpsLng}</span>
+                {hotel.settings?.gpsAccuracy !== undefined && (
+                  <span
+                    className={`font-black px-2 py-0.5 rounded-full ${
+                      Number(hotel.settings.gpsAccuracy) <= 50
+                        ? "bg-emerald-600 text-white"
+                        : Number(hotel.settings.gpsAccuracy) <= 150
+                        ? "bg-amber-400 text-slate-950"
+                        : "bg-red-600 text-white"
+                    }`}
+                  >
+                    ±{hotel.settings.gpsAccuracy}m अचूकता
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
           <div className="bg-white rounded-2xl p-4 border space-y-3">
             <h2 className="font-extrabold text-base text-gray-900">💳 पेमेंट, UPI Scanner व Google Sheet</h2>
             <div className="grid sm:grid-cols-2 gap-3">

@@ -19,6 +19,13 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const [order, setOrder] = useState<any>(null);
   const [lang, setLang] = useState<Lang>("mr");
   const [langChosen, setLangChosen] = useState(false);
+  const [orderMode, setOrderMode] = useState<"dinein" | "parcel" | null>(null);
+  const [custName, setCustName] = useState("");
+  const [deviceId, setDeviceId] = useState("");
+  const [showVerifyModal, setShowVerifyModal] = useState(false);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyErr, setVerifyErr] = useState("");
+  const [gpsStatusMsg, setGpsStatusMsg] = useState("");
   const [cat, setCat] = useState("all");
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -113,6 +120,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         const saved = JSON.parse(raw);
         if (saved.lang) setLang(saved.lang);
         if (saved.langChosen) setLangChosen(true);
+        if (saved.orderMode === "dinein" || saved.orderMode === "parcel") setOrderMode(saved.orderMode);
         if (saved.cart) setCart(saved.cart);
         if (saved.parcelItems) setParcelItems(saved.parcelItems);
         if (saved.note) setNote(saved.note);
@@ -131,10 +139,10 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       const onlineEndTime = onlineTimer !== null ? Date.now() + onlineTimer * 1000 : null;
       localStorage.setItem(
         storageKey,
-        JSON.stringify({ lang, langChosen, cart, parcelItems, note, splitCount, onlineEndTime })
+        JSON.stringify({ lang, langChosen, orderMode, cart, parcelItems, note, splitCount, onlineEndTime })
       );
     } catch {}
-  }, [hydrated, storageKey, lang, langChosen, cart, parcelItems, note, splitCount, onlineTimer]);
+  }, [hydrated, storageKey, lang, langChosen, orderMode, cart, parcelItems, note, splitCount, onlineTimer]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -340,19 +348,165 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     setCart(updated);
   }
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      let did = localStorage.getItem("tp_device_id");
+      if (!did) {
+        did = "TP-" + Math.random().toString(36).slice(2, 8).toUpperCase() + "-" + Date.now().toString(36).slice(-4).toUpperCase();
+        localStorage.setItem("tp_device_id", did);
+      }
+      setDeviceId(did);
+      const savedName = localStorage.getItem("tp_cust_name");
+      if (savedName) setCustName(savedName);
+    } catch {}
+  }, []);
+
+  function calcDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number) {
+    const R = 6371000;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function getActiveBlock() {
+    const list: any[] = Array.isArray(hotel?.settings?.blockedDevices) ? hotel.settings.blockedDevices : [];
+    const hit = list.find((b) => b?.deviceId && b.deviceId === deviceId);
+    if (!hit) return null;
+    if (hit.expiresAt && Number(hit.expiresAt) < Date.now()) return null;
+    return hit;
+  }
+
+  async function recordOrderMetaAndLock(orderId: string, totalAmt: number, finalName: string, mode: "dinein" | "parcel") {
+    try {
+      const limit = Number(hotel?.settings?.largeOrderLimit ?? 2000);
+      const needsVerify = limit > 0 && totalAmt >= limit;
+      const prevSettings = hotel?.settings || {};
+      const prevMeta = prevSettings.orderMeta && typeof prevSettings.orderMeta === "object" ? prevSettings.orderMeta : {};
+      const nextMeta: Record<string, any> = {
+        ...prevMeta,
+        [orderId]: {
+          deviceId,
+          custName: finalName,
+          mode,
+          needsVerify,
+          verified: false,
+          tableName,
+          createdAt: Date.now(),
+        },
+      };
+      // Keep orderMeta compact (latest 120)
+      const metaKeys = Object.keys(nextMeta);
+      if (metaKeys.length > 120) {
+        metaKeys
+          .sort((a, b) => Number(nextMeta[a]?.createdAt || 0) - Number(nextMeta[b]?.createdAt || 0))
+          .slice(0, metaKeys.length - 120)
+          .forEach((k) => delete nextMeta[k]);
+      }
+      const nextLocks = { ...(prevSettings.activeTableLocks || {}) };
+      if (mode === "dinein" && !isPreOrderMode && deviceId) {
+        nextLocks[tableName] = { deviceId, name: finalName, startedAt: Date.now() };
+      }
+      await supabase.from("hotels").update({ settings: { ...prevSettings, orderMeta: nextMeta, activeTableLocks: nextLocks } }).eq("id", hotelId);
+    } catch {}
+  }
+
+  async function confirmAndPlaceOrder() {
+    setVerifyErr("");
+    setGpsStatusMsg("");
+    const cleanName = custName.trim();
+    if (!cleanName) {
+      setVerifyErr("कृपया तुमचे नाव लिहा (मराठी / हिंदी / English चालेल).");
+      return;
+    }
+    try { localStorage.setItem("tp_cust_name", cleanName); } catch {}
+
+    const activeBlk = getActiveBlock();
+    if (activeBlk) {
+      setVerifyErr("हा मोबाईल सध्या ब्लॉक आहे. कृपया हॉटेल मालकाशी संपर्क साधा.");
+      return;
+    }
+
+    const mode: "dinein" | "parcel" = isPreOrderMode && preBookType === "parcel" ? "parcel" : orderMode || "dinein";
+
+    // Single-device table lock check for Dine-in
+    if (mode === "dinein" && !isPreOrderMode) {
+      const existingLock = hotel?.settings?.activeTableLocks?.[tableName];
+      if (existingLock && existingLock.deviceId && existingLock.deviceId !== deviceId) {
+        setVerifyErr("हा टेबल सध्या दुसऱ्या मोबाईलवरून वापरात आहे. बिल झाल्यावर किंवा वेटरला सांगून अनलॉक करून घ्या.");
+        return;
+      }
+    }
+
+    // Gentle GPS Guard check (Dine-in ONLY; Parcel/Takeaway bypassed)
+    const gpsEnabled = Boolean(hotel?.settings?.gpsGuardEnabled && hotel?.settings?.gpsLat && hotel?.settings?.gpsLng);
+    if (gpsEnabled && mode === "dinein" && !isPreOrderMode) {
+      setVerifyBusy(true);
+      setGpsStatusMsg("📍 तुमची जागा शांतपणे तपासली जात आहे...");
+      try {
+        const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+          if (!navigator.geolocation) return reject(new Error("GPS उपलब्ध नाही"));
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 9000,
+            maximumAge: 15000,
+          });
+        });
+        const dist = calcDistanceMeters(
+          pos.coords.latitude,
+          pos.coords.longitude,
+          Number(hotel.settings.gpsLat),
+          Number(hotel.settings.gpsLng)
+        );
+        const radius = Number(hotel.settings.gpsRadius || 500);
+        if (dist > radius) {
+          setVerifyBusy(false);
+          setGpsStatusMsg("");
+          setVerifyErr(
+            `तुम्ही सध्या हॉटेलपासून सुमारे ${Math.round(dist)} मीटर दूर आहात. Dine-in ऑर्डरसाठी कृपया हॉटेलच्या आत (${radius}m च्या आत) या, किंवा '📦 पार्सल / Takeaway' निवडा.`
+          );
+          return;
+        }
+        setGpsStatusMsg(`✅ लोकेशन खात्री झाली (${Math.round(dist)}m)`);
+      } catch {
+        setVerifyBusy(false);
+        setGpsStatusMsg("");
+        setVerifyErr(
+          "लोकेशन परवानगी मिळाली नाही. काळजी करू नका — तुमच्या ब्राउझरमध्ये Location Allow करा, किंवा घरी बसून ऑर्डरसाठी '📦 पार्सल' निवडा."
+        );
+        return;
+      }
+      setVerifyBusy(false);
+    }
+
+    setShowVerifyModal(false);
+    await executePlaceOrder(true, cleanName, mode);
+  }
+
   async function placeOrder(bypassCode = false) {
     const needCode = Boolean((hotel?.settings?.premiumEnabled || hotel?.settings?.premiumUnlocked?.tablePasscode) && hotel?.settings?.premiumActive?.tablePasscode && hotel?.settings?.tablePasscode);
     if (needCode && !bypassCode && tableCodeInput.trim() !== String(hotel.settings.tablePasscode)) {
       setShowCodeModal(true);
       return;
     }
+    setVerifyErr("");
+    setGpsStatusMsg("");
+    setShowVerifyModal(true);
+  }
+
+  async function executePlaceOrder(verifiedOk: boolean, finalName: string, mode: "dinein" | "parcel") {
+    if (!verifiedOk) return;
     const items: any[] = order?.items ? [...order.items] : [];
+    const forceParcelTag = mode === "parcel" && !isPreOrderMode;
     Object.entries(cart).forEach(([key, qty]) => {
       if (qty <= 0) return;
       if (key.startsWith("combo_")) {
         const cid = key.replace("combo_", "");
         const c = combos.find((x) => x.id === cid);
-        if (c) items.push({ id: key, name: `🍱 ${c.name}`, price: c.price, qty });
+        if (c) items.push({ id: key, name: `🍱 ${c.name}${forceParcelTag ? " [Parcel]" : ""}`, price: c.price, qty });
         return;
       }
       const [id, size] = key.split("_");
@@ -361,24 +515,56 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       const isHalf = size === "half" && m.half_price;
       const price = getPrice(Number(isHalf ? m.half_price : m.full_price));
       const sp = showSpice && spiceItems[id] ? ` [${spiceItems[id]}]` : "";
-      const name = `${dishTitle(m)} (${isHalf ? "Half" : "Full"})${sp}${parcelItems[id] ? " [Parcel]" : ""}`;
+      const name = `${dishTitle(m)} (${isHalf ? "Half" : "Full"})${sp}${(parcelItems[id] || forceParcelTag) ? " [Parcel]" : ""}`;
       items.push({ id: key, name, price, qty });
     });
     const subtotal = items.reduce((s, i) => s + Number(i.price) * Number(i.qty), 0);
     const gst = hotel.settings?.gst ? Math.round(subtotal * 0.05) : 0;
     const total = subtotal + gst;
+    const limit = Number(hotel?.settings?.largeOrderLimit ?? 2000);
+    const isLarge = limit > 0 && total >= limit;
+    const tagPrefix = [
+      `[नाव: ${finalName}]`,
+      mode === "parcel" ? "[📦 पार्सल]" : "[🍽️ Dine-in]",
+      isLarge ? "[⚠️ मोठी ऑर्डर - कन्फर्म करा]" : "",
+    ].filter(Boolean).join(" ");
 
+    let savedOrderId = order?.id || "";
     if (order) {
-      const { data } = await supabase.from("orders").update({ items, subtotal, gst, total, cooking_note: note }).eq("id", order.id).select().single();
-      if (data) setOrder(data);
+      const { data } = await supabase.from("orders").update({ items, subtotal, gst, total, cooking_note: `${tagPrefix} ${note}`.trim() }).eq("id", order.id).select().single();
+      if (data) {
+        setOrder(data);
+        savedOrderId = data.id;
+      }
     } else {
-      const finalNote = isPreOrderMode ? `[${preBookType === "parcel" ? "📦 पार्सल टेक-अवे" : "🪑 टेबल प्री-बुकिंग"} ${preBookTime ? `वेळ: ${preBookTime}` : ""}] ${note}`.trim() : note;
-      const { data } = await supabase.from("orders").insert({ hotel_id: hotelId, table_name: isPreOrderMode ? (preBookType === "parcel" ? "Pre-Order Parcel" : "Table Pre-Book") : tableName, items, subtotal, gst, total, cooking_note: finalNote, is_parcel: isPreOrderMode && preBookType === "parcel" }).select().single();
-      if (data) setOrder(data);
+      const finalNote = isPreOrderMode
+        ? `${tagPrefix} [${preBookType === "parcel" ? "📦 पार्सल टेक-अवे" : "🪑 टेबल प्री-बुकिंग"} ${preBookTime ? `वेळ: ${preBookTime}` : ""}] ${note}`.trim()
+        : `${tagPrefix} ${note}`.trim();
+      const { data } = await supabase
+        .from("orders")
+        .insert({
+          hotel_id: hotelId,
+          table_name: isPreOrderMode ? (preBookType === "parcel" ? "Pre-Order Parcel" : "Table Pre-Book") : mode === "parcel" ? `${tableName} (Parcel)` : tableName,
+          items,
+          subtotal,
+          gst,
+          total,
+          cooking_note: finalNote,
+          is_parcel: mode === "parcel",
+        })
+        .select()
+        .single();
+      if (data) {
+        setOrder(data);
+        savedOrderId = data.id;
+      }
     }
-    await supabase.from("hotel_tables").update({ status: "ordered" }).eq("hotel_id", hotelId).eq("table_name", tableName);
+    if (savedOrderId) await recordOrderMetaAndLock(savedOrderId, total, finalName, mode);
+    if (mode === "dinein" && !isPreOrderMode) {
+      await supabase.from("hotel_tables").update({ status: "ordered" }).eq("hotel_id", hotelId).eq("table_name", tableName);
+    }
     setCart({});
-    setGreenMsg(t.orderOk);
+    setGreenMsg(isLarge ? "ऑर्डर मिळाली! मोठी रक्कम असल्याने मालक आधी कन्फर्म करतील." : t.orderOk);
   }
 
   async function removeOrderItem(idx: number) {
@@ -590,6 +776,21 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       })()}
 
       <div className="relative z-10 max-w-md mx-auto p-3 space-y-4 pb-44">
+        {getActiveBlock() && (
+          <div className="fixed inset-0 z-[70] bg-slate-950/95 text-white flex items-center justify-center p-6 text-center">
+            <div className="bg-slate-900 border-2 border-red-500/60 rounded-3xl p-6 max-w-sm w-full space-y-3 shadow-2xl">
+              <div className="text-5xl">🚫</div>
+              <h2 className="text-xl font-black text-red-400">ऑर्डर सेवा तात्पुरती बंद आहे</h2>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                या मोबाईलवरून सध्या ऑर्डर स्वीकारली जात नाही.
+                {getActiveBlock()?.expiresAt
+                  ? ` कृपया ${new Date(Number(getActiveBlock().expiresAt)).toLocaleString()} नंतर पुन्हा प्रयत्न करा.`
+                  : " अधिक माहितीसाठी कृपया हॉटेल व्यवस्थापनाशी संपर्क साधा."}
+              </p>
+            </div>
+          </div>
+        )}
+
         {!langChosen && (
           <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl p-6 max-w-sm w-full text-center space-y-3 text-gray-900">
@@ -600,6 +801,78 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                   {l === "mr" ? "मराठी" : l === "hi" ? "हिंदी" : "English"}
                 </button>
               ))}
+            </div>
+          </div>
+        )}
+
+        {langChosen && !orderMode && (
+          <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl p-6 max-w-sm w-full text-center space-y-3.5 text-gray-900 shadow-2xl">
+              <h2 className="font-black text-lg">{hotel.name}</h2>
+              <p className="text-xs text-gray-500 font-bold">
+                {lang === "hi" ? "आप कैसे ऑर्डर करना चाहते हैं?" : lang === "en" ? "How would you like to order?" : "तुम्हाला कशी ऑर्डर करायची आहे?"}
+              </p>
+              <button
+                onClick={() => setOrderMode("dinein")}
+                className="w-full py-4 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-base shadow-lg flex items-center justify-center gap-2"
+              >
+                🍽️ {lang === "hi" ? "यहाँ बैठकर खाना (Dine-in)" : lang === "en" ? "Eat Here (Dine-in)" : "इथे बसून खायचंय (Dine-in)"}
+              </button>
+              <button
+                onClick={() => setOrderMode("parcel")}
+                className="w-full py-4 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black text-base shadow-lg flex items-center justify-center gap-2"
+              >
+                📦 {lang === "hi" ? "पार्सल / Takeaway" : lang === "en" ? "Parcel / Takeaway" : "पार्सल / Takeaway"}
+              </button>
+              <button onClick={() => setLangChosen(false)} className="text-xs font-bold text-gray-400 pt-1">
+                ← भाषा बदला
+              </button>
+            </div>
+          </div>
+        )}
+
+        {showVerifyModal && (
+          <div className="fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => !verifyBusy && setShowVerifyModal(false)}>
+            <div className="bg-white rounded-3xl p-5 max-w-sm w-full space-y-3.5 text-gray-900 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="text-center space-y-1">
+                <div className="text-3xl">{orderMode === "parcel" ? "📦" : "🪑"}</div>
+                <h3 className="font-black text-base">
+                  {orderMode === "parcel" ? "पार्सल ऑर्डर कन्फर्म करा" : "मी टेबलवरच बसलोय ✅"}
+                </h3>
+                <p className="text-[11px] text-gray-500 leading-relaxed">
+                  {hotel?.settings?.gpsGuardEnabled && orderMode === "dinein"
+                    ? "📍 तुमची ऑर्डर योग्य टेबलवर पोहोचवण्यासाठी आम्ही फक्त खात्री करून घेतो की तुम्ही हॉटेलमध्ये आहात (तुमचे लोकेशन सेव्ह होत नाही)."
+                    : "कृपया फक्त तुमचे नाव लिहा — लगेच ऑर्डर किचनला जाईल."}
+                </p>
+              </div>
+              <input
+                value={custName}
+                onChange={(e) => setCustName(e.target.value)}
+                placeholder="तुमचे नाव (मराठी / हिंदी / English)"
+                className="w-full border-2 border-gray-200 focus:border-emerald-500 rounded-2xl px-4 py-3 text-sm font-bold text-gray-900 bg-gray-50 outline-none"
+              />
+              {gpsStatusMsg && <p className="text-xs font-bold text-emerald-700 bg-emerald-50 p-2 rounded-xl text-center">{gpsStatusMsg}</p>}
+              {verifyErr && (
+                <div className="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-300 p-2.5 rounded-xl space-y-2">
+                  <p>{verifyErr}</p>
+                  {orderMode === "dinein" && (
+                    <button
+                      onClick={() => { setOrderMode("parcel"); setVerifyErr(""); }}
+                      className="w-full py-2 rounded-xl bg-amber-500 text-white font-black text-xs"
+                    >
+                      📦 पार्सल / Takeaway निवडा
+                    </button>
+                  )}
+                </div>
+              )}
+              <div className="flex gap-2">
+                <button disabled={verifyBusy} onClick={() => setShowVerifyModal(false)} className="flex-1 py-3 rounded-2xl font-bold text-xs bg-gray-200 text-gray-800">
+                  रद्द करा
+                </button>
+                <button disabled={verifyBusy} onClick={confirmAndPlaceOrder} className="flex-[1.6] py-3 rounded-2xl font-black text-xs bg-emerald-600 text-white shadow">
+                  {verifyBusy ? "तपासत आहे..." : "✅ ऑर्डर पक्की करा"}
+                </button>
+              </div>
             </div>
           </div>
         )}
