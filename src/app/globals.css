@@ -169,7 +169,7 @@ button, a, select, input {
   backface-visibility: hidden;
 }
 
-/* === Exact Rift-Style Full-Bleed Typography Splash (120 FPS Pure GPU) === */
+/* === Ultra-Smooth 2.7s Rift Splash v1.6 (120 FPS Pure GPU) === */
 .tp-rift-wm-hotel {
   background: linear-gradient(180deg, #6366f1 0%, #a855f7 45%, #f472b6 78%, #fed7aa 100%);
   -webkit-background-clip: text;
@@ -184,57 +184,83 @@ button, a, select, input {
 }
 
 @keyframes tpRiftOverlayOut {
-  0%, 88% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  0%, 86% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   100% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.03); }
 }
 
 @keyframes tpRiftS1 {
-  0% { opacity: 1; transform: translate3d(-14%, 0, 0) scale(1.08); }
-  25% { opacity: 1; transform: translate3d(8%, 0, 0) scale(1.0); }
-  29%, 100% { opacity: 0; transform: translate3d(12%, 0, 0) scale(1.0); }
+  0% { opacity: 0; transform: translate3d(-16%, 0, 0) scale(1.16); }
+  10% { opacity: 1; transform: translate3d(-8%, 0, 0) scale(1.08); }
+  28% { opacity: 1; transform: translate3d(9%, 0, 0) scale(1.0); }
+  33%, 100% { opacity: 0; transform: translate3d(13%, 0, 0) scale(0.98); }
 }
 
 @keyframes tpRiftS2 {
   0%, 26% { opacity: 0; }
-  29% { opacity: 1; }
-  62% { opacity: 1; }
-  65%, 100% { opacity: 0; }
+  31% { opacity: 1; }
+  63% { opacity: 1; }
+  68%, 100% { opacity: 0; }
 }
 
 @keyframes tpRiftS2Pan {
-  0%, 25% { transform: translate3d(34%, 0, 0) scale(1.05); }
-  64%, 100% { transform: translate3d(-34%, 0, 0) scale(1.0); }
+  0%, 24% { transform: translate3d(38%, 0, 0) scale(1.08); }
+  68%, 100% { transform: translate3d(-38%, 0, 0) scale(1.0); }
 }
 
 @keyframes tpRiftS3 {
-  0%, 62% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.16); }
-  68% { opacity: 1; transform: translate3d(0, 0, 0) scale(0.99); }
-  86% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  100% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.96); }
+  0%, 63% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.22); }
+  72% { opacity: 1; transform: translate3d(0, 0, 0) scale(0.985); }
+  79% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.0); }
+  90% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.0); }
+  100% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.97); }
+}
+
+@keyframes tpRiftGlow {
+  0%, 64% { opacity: 0; transform: scale(0.75); }
+  78% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0.3; transform: scale(1.2); }
+}
+
+@keyframes tpRiftSheen {
+  0%, 70% { opacity: 0; transform: translate3d(-120%, 0, 0) skewX(-22deg); }
+  76% { opacity: 0.55; }
+  88% { opacity: 0.55; transform: translate3d(120%, 0, 0) skewX(-22deg); }
+  92%, 100% { opacity: 0; transform: translate3d(120%, 0, 0) skewX(-22deg); }
 }
 
 .tp-rift-overlay {
-  animation: tpRiftOverlayOut 2.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: tpRiftOverlayOut 2.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
   backface-visibility: hidden;
 }
 .tp-rift-s1 {
-  animation: tpRiftS1 2.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: tpRiftS1 2.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
   backface-visibility: hidden;
 }
 .tp-rift-s2 {
-  animation: tpRiftS2 2.9s linear forwards;
+  animation: tpRiftS2 2.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: opacity;
   backface-visibility: hidden;
 }
 .tp-rift-s2-pan {
-  animation: tpRiftS2Pan 2.9s cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+  animation: tpRiftS2Pan 2.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform;
   backface-visibility: hidden;
 }
 .tp-rift-s3 {
-  animation: tpRiftS3 2.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: tpRiftS3 2.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
   backface-visibility: hidden;
+}
+.tp-rift-glow {
+  animation: tpRiftGlow 2.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+.tp-rift-sheen {
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.22) 50%, transparent 100%);
+  width: 55%;
+  animation: tpRiftSheen 2.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
 }
