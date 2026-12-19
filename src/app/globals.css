@@ -168,3 +168,73 @@ button, a, select, input {
   will-change: transform, opacity;
   backface-visibility: hidden;
 }
+
+/* === Rift-Style Typography Mask Splash (120 FPS Pure GPU) === */
+.tp-rift-text-hotel {
+  background: linear-gradient(135deg, #6366f1 0%, #a855f7 32%, #ec4899 66%, #fb923c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.tp-rift-text-diary {
+  background: linear-gradient(135deg, #0ea5e9 0%, #10b981 35%, #84cc16 70%, #bef264 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes tpRiftOverlayOut {
+  0%, 82% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.04); }
+}
+
+@keyframes tpRiftPhase1 {
+  0% { opacity: 0; transform: translate3d(-18%, 0, 0) scale(1.35); }
+  12% { opacity: 1; transform: translate3d(-6%, 0, 0) scale(1.08); }
+  28% { opacity: 1; transform: translate3d(6%, 0, 0) scale(1.02); }
+  34%, 100% { opacity: 0; transform: translate3d(12%, 0, 0) scale(1.0); }
+}
+
+@keyframes tpRiftPhase2 {
+  0%, 26% { opacity: 0; }
+  31% { opacity: 1; }
+  58% { opacity: 1; }
+  65%, 100% { opacity: 0; }
+}
+
+@keyframes tpRiftPan {
+  0%, 25% { transform: translate3d(26%, 0, 0); }
+  62%, 100% { transform: translate3d(-26%, 0, 0); }
+}
+
+@keyframes tpRiftPhase3 {
+  0%, 58% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.32); }
+  70% { opacity: 1; transform: translate3d(0, 0, 0) scale(0.98); }
+  78%, 100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.tp-rift-overlay {
+  animation: tpRiftOverlayOut 2.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+.tp-rift-phase1 {
+  animation: tpRiftPhase1 2.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+.tp-rift-phase2 {
+  animation: tpRiftPhase2 2.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: opacity;
+  backface-visibility: hidden;
+}
+.tp-rift-pan {
+  animation: tpRiftPan 2.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+.tp-rift-phase3 {
+  animation: tpRiftPhase3 2.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}

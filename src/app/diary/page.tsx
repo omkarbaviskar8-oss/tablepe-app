@@ -1,5 +1,6 @@
 "use client";
 
+import RiftSplash from "@/components/RiftSplash";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -678,6 +679,8 @@ function TablePeDiaryInner() {
 
   if (!shop) {
     return (
+      <>
+      <RiftSplash variant="diary" title="Diary" />
       <div className="min-h-screen bg-gradient-to-br from-[#070d1f] via-[#0b1736] to-[#0f291e] text-white flex items-center justify-center p-4">
         <div className="bg-slate-900/90 border border-lime-400/30 rounded-3xl p-6 max-w-sm w-full space-y-4 text-center shadow-2xl">
           <img src="/diary-logo.png" alt="TablePe Diary" className="w-24 h-24 mx-auto rounded-3xl object-cover shadow-lg ring-2 ring-lime-400/60" />
@@ -716,6 +719,7 @@ function TablePeDiaryInner() {
           )}
         </div>
       </div>
+      </>
     );
   }
 

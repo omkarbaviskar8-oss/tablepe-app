@@ -1,5 +1,6 @@
 "use client";
 
+import RiftSplash from "@/components/RiftSplash";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -123,6 +124,8 @@ export default function HQControlPage() {
 
   if (!auth) {
     return (
+      <>
+      <RiftSplash variant="hotel" />
       <div className="min-h-screen flex items-center justify-center p-4 bg-slate-950 text-white">
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-sm w-full space-y-4 text-center">
           <h1 className="text-xl font-extrabold">⚙️ HQ Control</h1>
@@ -130,6 +133,7 @@ export default function HQControlPage() {
           <button onClick={() => setAuth(code === (process.env.NEXT_PUBLIC_HQ_MASTER_CODE || "OMKAR2026"))} className="w-full bg-amber-400 text-slate-950 font-extrabold py-2.5 rounded-xl">Unlock HQ</button>
         </div>
       </div>
+      </>
     );
   }
 

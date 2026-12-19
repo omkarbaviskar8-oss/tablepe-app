@@ -1,5 +1,6 @@
 "use client";
 
+import RiftSplash from "@/components/RiftSplash";
 import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { supabase, PLAN_LIMITS } from "@/lib/supabase";
@@ -796,6 +797,8 @@ export default function HotelDashboardPage() {
 
   if (!hotel) {
     return (
+      <>
+      <RiftSplash variant="hotel" />
       <div className="min-h-screen flex items-center justify-center p-4 bg-slate-100">
         <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-lg border text-center space-y-4">
           <img src="/logo.jpg" alt="TablePe" className="w-16 h-16 rounded-2xl mx-auto" />
@@ -806,6 +809,7 @@ export default function HotelDashboardPage() {
           <button onClick={() => loginWithPin()} className="w-full bg-emerald-700 text-white font-bold py-3 rounded-xl">अनलॉक करा</button>
         </div>
       </div>
+      </>
     );
   }
 

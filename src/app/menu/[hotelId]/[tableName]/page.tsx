@@ -1,5 +1,6 @@
 "use client";
 
+import RiftSplash from "@/components/RiftSplash";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { supabase, THEME_GRADIENTS } from "@/lib/supabase";
@@ -775,6 +776,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         );
       })()}
 
+      <RiftSplash variant="hotel" />
       <div className="relative z-10 max-w-md mx-auto p-3 space-y-4 pb-44">
         {getActiveBlock() && (
           <div className="fixed inset-0 z-[70] bg-slate-950/95 text-white flex items-center justify-center p-6 text-center">
