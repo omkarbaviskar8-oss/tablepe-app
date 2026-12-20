@@ -569,11 +569,10 @@ export default function HotelDashboardPage() {
   async function freeTable(tableName: string) {
     await supabase.from("orders").update({ status: "completed", pay_status: "paid", pay_mode: "cash" }).eq("hotel_id", hotel.id).eq("table_name", tableName).neq("pay_status", "paid");
     await supabase.from("hotel_tables").update({ status: "free" }).eq("hotel_id", hotel.id).eq("table_name", tableName);
-    if (hotel.settings?.activeTableLocks?.[tableName]) {
-      const nextLocks = { ...(hotel.settings.activeTableLocks || {}) };
-      delete nextLocks[tableName];
-      await updateHotelSettings({ activeTableLocks: nextLocks });
-    }
+    const nextLocks = { ...(hotel.settings?.activeTableLocks || {}) };
+    if (nextLocks[tableName]) delete nextLocks[tableName];
+    const nextResetAt = { ...(hotel.settings?.tableResetAt || {}), [tableName]: Date.now() };
+    await updateHotelSettings({ activeTableLocks: nextLocks, tableResetAt: nextResetAt });
     if ((typeof hotel.settings?.premiumEnabled === "boolean" ? hotel.settings.premiumEnabled : Boolean(hotel.settings?.premiumUnlocked?.auditLog)) && hotel.settings?.premiumActive?.auditLog) {
       const logs = [{ time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), date: todayStr, actor: isManagerMode ? "Manager" : "Owner", action: `${tableName} मोकळा / Paid (Cash)` }, ...(hotel.settings?.auditLogs || [])].slice(0, 50);
       await updateHotelSettings({ auditLogs: logs });
@@ -2193,6 +2192,7 @@ export default function HotelDashboardPage() {
                   {[
                     { key: "none", label: "🚫 बंद (Normal)" },
                     { key: "diwali", label: "🪔 दिवाळी" },
+                    { key: "winter", label: "❄️ थंडी (Winter)" },
                     { key: "ganesh", label: "🌺 गणेशोत्सव" },
                     { key: "christmas", label: "❄️ ख्रिसमस" },
                     { key: "newyear", label: "✨ न्यू इयर" },

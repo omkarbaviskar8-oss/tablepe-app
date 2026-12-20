@@ -1,7 +1,7 @@
 "use client";
 
 import RiftSplash from "@/components/RiftSplash";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { supabase, THEME_GRADIENTS } from "@/lib/supabase";
 import { I18N, Lang } from "@/lib/i18n";
@@ -113,6 +113,30 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const [freeTables, setFreeTables] = useState<string[]>([]);
   const [showPublicShift, setShowPublicShift] = useState(false);
   const [publicShiftTarget, setPublicShiftTarget] = useState("");
+  const [tableFreedNotice, setTableFreedNotice] = useState(false);
+  const initialResetSeenRef = useRef<number | null>(null);
+  const lastHandledResetRef = useRef<number>(0);
+
+  function resetMenuSession() {
+    setCart({});
+    setParcelItems({});
+    setSpiceItems({});
+    setNote("");
+    setOrder(null);
+    setCartSheetOpen(false);
+    setShowVerifyModal(false);
+    setOnlineTimer(null);
+    setCashTimer(null);
+    setOrderMode(null);
+    setLangChosen(false);
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setSplitCount(1);
+    setRatingStars(0);
+    setRatingComment("");
+    setRatingSent(false);
+    setTableFreedNotice(true);
+  }
 
   useEffect(() => {
     try {
@@ -220,6 +244,12 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       .on("postgres_changes", { event: "*", schema: "public", table: "menu_items", filter: `hotel_id=eq.${hotelId}` }, () => {
         supabase.from("menu_items").select("*").eq("hotel_id", hotelId).then(({ data }) => data && setMenu(data));
       })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "hotel_tables", filter: `hotel_id=eq.${hotelId}` }, (p) => {
+        const row = p.new as any;
+        if (row && row.table_name === tableName && row.status === "free") {
+          resetMenuSession();
+        }
+      })
       .subscribe();
 
     const onVisible = () => {
@@ -279,6 +309,20 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       if (savedName) setCustName(savedName);
     } catch {}
   }, []);
+
+  useEffect(() => {
+    if (!hotel) return;
+    const ts = Number(hotel.settings?.tableResetAt?.[tableName] || 0);
+    if (initialResetSeenRef.current === null) {
+      initialResetSeenRef.current = ts;
+      lastHandledResetRef.current = ts;
+      return;
+    }
+    if (ts > lastHandledResetRef.current) {
+      lastHandledResetRef.current = ts;
+      resetMenuSession();
+    }
+  }, [hotel?.settings?.tableResetAt?.[tableName], hotel, tableName]);
 
   if (hotelNotFound) {
     return (
@@ -729,46 +773,25 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
         </>
       )}
 
-      {hotel.settings?.festivalTheme && hotel.settings.festivalTheme !== "none" && (() => {
-        const ft = hotel.settings.festivalTheme;
-        const isRise = ft === "diwali";
-        const icons =
-          ft === "diwali"
-            ? ["🪔", "✨", "🌟", "💫"]
-            : ft === "ganesh"
-            ? ["🌺", "🌼", "🌸", "✨"]
-            : ft === "christmas"
-            ? ["❄️", "❅", "✨", "❄️"]
-            : ["✨", "🎊", "⭐", "🎉"];
-        const tint =
-          ft === "diwali"
-            ? "from-amber-500/15 via-orange-500/5 to-yellow-500/15"
-            : ft === "ganesh"
-            ? "from-orange-500/15 via-pink-500/5 to-amber-500/15"
-            : ft === "christmas"
-            ? "from-sky-400/15 via-cyan-300/5 to-indigo-500/15"
-            : "from-purple-500/15 via-fuchsia-500/5 to-amber-400/15";
+      {!order && onlineTimer === null && cashTimer === null && !cartSheetOpen && (() => {
         const particles = [
-          { left: "6%", dur: "8.5s", delay: "0s", size: "text-lg" },
-          { left: "16%", dur: "11s", delay: "1.4s", size: "text-sm" },
-          { left: "27%", dur: "9.5s", delay: "0.7s", size: "text-xl" },
-          { left: "38%", dur: "12s", delay: "2.3s", size: "text-base" },
-          { left: "49%", dur: "8.8s", delay: "0.4s", size: "text-lg" },
-          { left: "61%", dur: "10.5s", delay: "1.9s", size: "text-sm" },
-          { left: "72%", dur: "9.2s", delay: "0.9s", size: "text-xl" },
-          { left: "83%", dur: "11.5s", delay: "2.6s", size: "text-base" },
-          { left: "92%", dur: "9.8s", delay: "1.1s", size: "text-lg" },
-          { left: "22%", dur: "13s", delay: "3.2s", size: "text-sm" },
-          { left: "55%", dur: "10.2s", delay: "2.8s", size: "text-base" },
-          { left: "78%", dur: "12.4s", delay: "0.2s", size: "text-sm" },
+          { left: "5%", dur: "11s", delay: "0s", size: "text-sm" },
+          { left: "16%", dur: "14s", delay: "1.6s", size: "text-xs" },
+          { left: "28%", dur: "12.5s", delay: "0.8s", size: "text-base" },
+          { left: "41%", dur: "15s", delay: "2.4s", size: "text-xs" },
+          { left: "54%", dur: "11.8s", delay: "0.5s", size: "text-sm" },
+          { left: "67%", dur: "13.5s", delay: "2.1s", size: "text-xs" },
+          { left: "79%", dur: "12.2s", delay: "1.0s", size: "text-base" },
+          { left: "90%", dur: "14.5s", delay: "2.9s", size: "text-sm" },
         ];
+        const icons = ["❄️", "❅", "❄️", "·"];
         return (
-          <div className={`fixed inset-0 z-20 pointer-events-none overflow-hidden bg-gradient-to-b ${tint}`}>
+          <div className="fixed inset-0 z-[5] pointer-events-none overflow-hidden bg-gradient-to-b from-sky-300/10 via-cyan-200/5 to-blue-400/10">
             {particles.map((p, idx) => (
               <span
                 key={idx}
-                className={`absolute select-none opacity-70 ${p.size} ${isRise ? "tp-fest-rise" : "tp-fest-fall"}`}
-                style={{ left: p.left, top: isRise ? "0" : "-6vh", animationDuration: p.dur, animationDelay: p.delay }}
+                className={`absolute select-none opacity-45 text-sky-100 ${p.size} tp-fest-fall`}
+                style={{ left: p.left, top: "-6vh", animationDuration: p.dur, animationDelay: p.delay }}
               >
                 {icons[idx % icons.length]}
               </span>
@@ -778,6 +801,23 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       })()}
 
       <RiftSplash variant="hotel" />
+      {tableFreedNotice && (
+        <div className="fixed inset-0 z-[75] bg-slate-950/90 backdrop-blur-md text-white flex items-center justify-center p-6 text-center">
+          <div className="bg-slate-900 border border-sky-400/40 rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
+            <div className="text-4xl">🔄</div>
+            <h2 className="text-lg font-black text-sky-200">हे टेबल मोकळे झाले आहे</h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              अ‍ॅडमिनने हे टेबल फ्री केल्यामुळे जुना मेनू व कार्ट रीसेट झाले आहे.
+            </p>
+            <button
+              onClick={() => setTableFreedNotice(false)}
+              className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black py-3 rounded-2xl text-sm shadow-lg"
+            >
+              नवीन ऑर्डर सुरू करा
+            </button>
+          </div>
+        </div>
+      )}
       <div className="relative z-10 max-w-md mx-auto p-3 space-y-4 pb-44">
         {getActiveBlock() && (
           <div className="fixed inset-0 z-[70] bg-slate-950/95 text-white flex items-center justify-center p-6 text-center">
@@ -1576,21 +1616,25 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               </div>
             )}
 
-            <div key={`cart-dock-${cartCount}`} className="tp-cart-pop fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md bg-slate-950/75 backdrop-blur-xl text-white rounded-3xl px-4 py-3 shadow-2xl border border-white/25 flex items-center justify-between gap-2 z-40">
-              <button onClick={() => setCartSheetOpen(true)} className="flex items-center gap-2.5 text-left min-w-0 flex-1">
-                <span className="bg-emerald-500 text-slate-950 font-black text-xs px-2.5 py-1 rounded-xl shrink-0">🛒 {cartCount}</span>
-                <div className="min-w-0">
-                  <div className="text-sm font-black text-white truncate">₹{cartTotal}</div>
-                  <div className="text-[10px] text-amber-300 font-bold">ऑर्डर पहा ↑</div>
+            {!cartSheetOpen && (
+              <div className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md z-40">
+                <div key={`cart-dock-${cartCount}`} className="tp-cart-pop w-full bg-slate-950/80 backdrop-blur-xl text-white rounded-3xl px-4 py-3 shadow-2xl border border-white/25 flex items-center justify-between gap-2">
+                  <button onClick={() => setCartSheetOpen(true)} className="flex items-center gap-2.5 text-left min-w-0 flex-1">
+                    <span className="bg-emerald-500 text-slate-950 font-black text-xs px-2.5 py-1 rounded-xl shrink-0">🛒 {cartCount}</span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-black text-white truncate">₹{cartTotal}</div>
+                      <div className="text-[10px] text-amber-300 font-bold">ऑर्डर पहा ↑</div>
+                    </div>
+                  </button>
+                  <button
+                    onClick={() => placeOrder(false)}
+                    className="shrink-0 bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 font-black px-4 py-2.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-transform"
+                  >
+                    {t.bookOrder} →
+                  </button>
                 </div>
-              </button>
-              <button
-                onClick={() => placeOrder(false)}
-                className="shrink-0 bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 font-black px-4 py-2.5 rounded-2xl text-xs shadow-lg active:scale-95 transition-transform"
-              >
-                {t.bookOrder} →
-              </button>
-            </div>
+              </div>
+            )}
           </>
         )}
       </div>
