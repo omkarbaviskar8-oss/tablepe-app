@@ -800,49 +800,49 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
 
       <RiftSplash variant="hotel" />
       {showMenuInfo && (() => {
-        const items: [string, string, string, string][] = [
-          ["🍽️", "ऑर्डर कशी करावी?", "आवडत्या डिशवर + Full किंवा + Half दाबून कार्टमध्ये जोडा. खालील कार्ट बारवर टॅप करून 'ऑर्डर बुक करा' दाबा.", "from-emerald-500/20 to-teal-500/20 border-emerald-400/40"],
-          ["💧", "पाणी व वेटर सर्व्हिस", "वरच्या बॉक्समधून आवाज न देता एका टॅपवर पाणी, नॅपकिन, चमचा किंवा बिल मागवता येते.", "from-sky-500/20 to-blue-500/20 border-sky-400/40"],
-          ["🌶️", "तिखट व पार्सल", "प्रत्येक डिशवर कमी/मध्यम/झणझणीत तिखट आणि वेगळे पार्सल (📦) पर्याय निवडता येतो.", "from-orange-500/20 to-red-500/20 border-orange-400/40"],
-          ["🎟️", "कूपन व बिल स्प्लिट", "ऑर्डर कन्फर्म झाल्यावर डिस्काउंट कूपन लावा किंवा १ ते ८ जणांमध्ये बिल समान वाटून पहा.", "from-purple-500/20 to-fuchsia-500/20 border-purple-400/40"],
-          ["💳", "Cash / Online पेमेंट", "तुम्ही रोख (Cash) किंवा UPI (PhonePe / GPay / QR) ने थेट मोबाईलवरून पेमेंट करू शकता.", "from-cyan-500/20 to-indigo-500/20 border-cyan-400/40"],
-          ["⭐", "WhatsApp बिल व रेटिंग", "पेमेंटनंतर WhatsApp नंबर टाकून Bill PDF घ्या आणि स्टार रेटिंग द्या.", "from-amber-500/20 to-yellow-500/20 border-amber-400/40"],
+        const items: [string, string, string, string, string][] = [
+          ["🍽️", "ऑर्डर कशी करावी?", "आवडत्या डिशवर + Full किंवा + Half दाबून कार्टमध्ये जोडा. खालील कार्ट बारवर टॅप करून 'ऑर्डर बुक करा' दाबा.", "from-emerald-500/35 via-teal-900/60 to-slate-900 border-emerald-400/70", "bg-emerald-500/30 border-emerald-300/50"],
+          ["💧", "पाणी व वेटर सर्व्हिस", "वरच्या बॉक्समधून आवाज न देता एका टॅपवर पाणी, नॅपकिन, चमचा किंवा बिल मागवता येते.", "from-sky-500/35 via-blue-900/60 to-slate-900 border-sky-400/70", "bg-sky-500/30 border-sky-300/50"],
+          ["🌶️", "तिखट व पार्सल", "प्रत्येक डिशवर कमी/मध्यम/झणझणीत तिखट आणि वेगळे पार्सल (📦) पर्याय निवडता येतो.", "from-orange-500/35 via-red-900/60 to-slate-900 border-orange-400/70", "bg-orange-500/30 border-orange-300/50"],
+          ["🎟️", "कूपन व बिल स्प्लिट", "ऑर्डर कन्फर्म झाल्यावर डिस्काउंट कूपन लावा किंवा १ ते ८ जणांमध्ये बिल समान वाटून पहा.", "from-purple-500/35 via-fuchsia-900/60 to-slate-900 border-purple-400/70", "bg-purple-500/30 border-purple-300/50"],
+          ["💳", "Cash / Online पेमेंट", "तुम्ही रोख (Cash) किंवा UPI (PhonePe / GPay / QR) ने थेट मोबाईलवरून पेमेंट करू शकता.", "from-cyan-500/35 via-indigo-900/60 to-slate-900 border-cyan-400/70", "bg-cyan-500/30 border-cyan-300/50"],
+          ["⭐", "WhatsApp बिल व रेटिंग", "पेमेंटनंतर WhatsApp नंबर टाकून Bill PDF घ्या आणि स्टार रेटिंग द्या.", "from-amber-500/35 via-yellow-900/60 to-slate-900 border-amber-400/70", "bg-amber-500/30 border-amber-300/50"],
         ];
         const sel = openMenuInfoIdx !== null ? items[openMenuInfoIdx] : null;
         return (
-          <div className="fixed inset-0 z-[72] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3.5" onClick={() => setShowMenuInfo(false)}>
-            <div className={`rounded-3xl max-w-sm w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border ${isDark ? "bg-slate-950 border-sky-400/35 text-white" : "bg-slate-50 border-purple-200 text-gray-900"}`} onClick={(e) => e.stopPropagation()}>
+          <div className="fixed inset-0 z-[72] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3.5" onClick={() => { if (sel) setOpenMenuInfoIdx(null); else setShowMenuInfo(false); }}>
+            <div className="rounded-3xl max-w-sm w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-purple-400/40 bg-slate-950 text-white" onClick={(e) => e.stopPropagation()}>
               <div className={`bg-gradient-to-r ${THEME_GRADIENTS[hotel.theme] || THEME_GRADIENTS.emerald} text-white p-4 flex items-center justify-between`}>
                 <div>
-                  <h2 className="font-black text-base">ℹ️ मेनू कसा वापरायचा?</h2>
-                  <p className="text-[11px] text-white/85">कोणत्याही चौकोनी बॉक्सवर टॅप करा</p>
+                  <h2 className="font-black text-base">{sel ? `${sel[0]} ${sel[1]}` : "ℹ️ मेनू कसा वापरायचा?"}</h2>
+                  <p className="text-[11px] text-white/85">{sel ? "मागे जाण्यासाठी ← दाबा" : "कोणत्याही चौकोनी बॉक्सवर टॅप करा"}</p>
                 </div>
-                <button onClick={() => setShowMenuInfo(false)} className="bg-white/20 text-white font-black px-2.5 py-1 rounded-xl text-xs">✕</button>
+                <button onClick={() => { if (sel) setOpenMenuInfoIdx(null); else setShowMenuInfo(false); }} className="bg-white/20 text-white font-black px-2.5 py-1 rounded-xl text-xs">{sel ? "←" : "✕"}</button>
               </div>
               <div className="p-3.5 overflow-y-auto">
                 {sel ? (
-                  <div className={`rounded-3xl p-5 border-2 bg-gradient-to-br ${sel[3]} space-y-3 shadow-lg`}>
+                  <div className={`rounded-3xl p-5 border-2 bg-gradient-to-br ${sel[3]} text-white space-y-3 shadow-xl`}>
                     <div className="flex items-center justify-between">
-                      <span className="text-4xl">{sel[0]}</span>
-                      <button type="button" onClick={() => setOpenMenuInfoIdx(null)} className={`px-3 py-1 rounded-xl text-xs font-black ${isDark ? "bg-slate-900 text-white border border-white/20" : "bg-white text-gray-900 border border-gray-300"}`}>
+                      <span className={`w-14 h-14 rounded-2xl border flex items-center justify-center text-3xl ${sel[4]}`}>{sel[0]}</span>
+                      <button type="button" onClick={() => setOpenMenuInfoIdx(null)} className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-white/15 text-white border border-white/25">
                         ← मागे
                       </button>
                     </div>
                     <h3 className="font-black text-base">{sel[1]}</h3>
-                    <p className={`text-xs leading-relaxed ${isDark ? "text-slate-100" : "text-gray-800"}`}>{sel[2]}</p>
+                    <p className="text-xs leading-relaxed text-white/95">{sel[2]}</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 gap-2.5">
-                    {items.map(([ico, ttl, , grad], idx) => (
+                    {items.map(([ico, ttl, , grad, iconBg], idx) => (
                       <button
                         key={ttl}
                         type="button"
                         onClick={() => setOpenMenuInfoIdx(idx)}
-                        className={`rounded-2xl p-4 border-2 bg-gradient-to-br ${grad} flex flex-col items-center justify-center text-center gap-2 min-h-[108px] shadow-md active:scale-95 transition-transform ${isDark ? "text-white" : "text-gray-900 bg-white"}`}
+                        className={`rounded-2xl p-4 border-2 bg-gradient-to-br ${grad} text-white flex flex-col items-center justify-center text-center gap-2 min-h-[114px] shadow-lg active:scale-95 transition-transform`}
                       >
-                        <span className="text-3xl">{ico}</span>
-                        <span className="font-extrabold text-xs leading-snug">{ttl}</span>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isDark ? "bg-white/15 text-white" : "bg-white/80 text-gray-800"}`}>पहा →</span>
+                        <span className={`w-11 h-11 rounded-2xl border flex items-center justify-center text-2xl ${iconBg}`}>{ico}</span>
+                        <span className="font-extrabold text-xs leading-snug text-white">{ttl}</span>
+                        <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-white/20 text-white border border-white/20">पहा →</span>
                       </button>
                     ))}
                   </div>
