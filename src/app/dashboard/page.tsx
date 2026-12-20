@@ -1,5 +1,6 @@
 "use client";
 
+import CountUp from "@/components/CountUp";
 import { APP_VERSION } from "@/lib/version";
 import RiftSplash from "@/components/RiftSplash";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -806,7 +807,7 @@ export default function HotelDashboardPage() {
           <img src="/logo.jpg" alt="TablePe" className="w-20 h-20 rounded-2xl mx-auto shadow-lg ring-2 ring-pink-400/50" />
           <h1 className="text-xl font-black bg-gradient-to-r from-indigo-300 via-pink-300 to-amber-200 bg-clip-text text-transparent">Hotel Dashboard</h1>
           <p className="text-xs text-slate-300">तुमचा ४ किंवा ६ अंकी युनिक PIN टाका</p>
-          <input type="password" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loginWithPin()} placeholder="••••" className="w-full text-center tracking-[0.5em] text-2xl font-bold border border-slate-700 rounded-2xl py-2.5 text-white bg-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-400" />
+          <input key={err ? `err-${err}` : "ok"} type="password" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loginWithPin()} placeholder="••••" className={`${err ? "tp-pin-shake border-red-500" : "border-slate-700"} w-full text-center tracking-[0.5em] text-2xl font-bold border border-slate-700 rounded-2xl py-2.5 text-white bg-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-400`} />
           {err && <p className="text-xs text-red-400 font-bold">{err}</p>}
           <button onClick={() => loginWithPin()} className="w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white font-black py-3.5 rounded-2xl shadow-lg active:scale-95 transition-transform">अनलॉक करा</button>
           <p className="text-[11px] font-bold tracking-widest text-slate-500 pt-1">TablePe • {APP_VERSION}</p>
@@ -1100,7 +1101,7 @@ export default function HotelDashboardPage() {
       </div>
 
       {tab === "live" && (
-        <div className="space-y-4">
+        <div key="tab-live" className="tp-tab-enter space-y-4">
           {isManagerMode && (
             <div className="bg-amber-100 border border-amber-400 text-amber-950 rounded-2xl px-4 py-2.5 text-xs font-extrabold">
               🔑 मॅनेजर मोड सुरू आहे — तुम्ही फक्त लाईव्ह ऑर्डर्स व टेबल्स सांभाळू शकता.
@@ -1111,7 +1112,7 @@ export default function HotelDashboardPage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="bg-gradient-to-br from-emerald-500 to-teal-700 text-white rounded-2xl p-4 shadow-md">
               <p className="text-sm text-emerald-100 font-extrabold">💰 आजची एकूण कमाई</p>
-              <p className="text-3xl font-black mt-1">₹{totalRev}</p>
+              <p className="text-3xl font-black mt-1"><CountUp value={totalRev} /></p>
             </div>
             <div className="bg-gradient-to-br from-sky-500 to-indigo-700 text-white rounded-2xl p-4 shadow-md">
               <p className="text-sm text-sky-100 font-extrabold">💵 Cash / 📱 Online</p>
@@ -1467,7 +1468,7 @@ export default function HotelDashboardPage() {
                     const isExp = Boolean(expandedOrderIds[o.id]);
                     const shownItems = isExp ? itemsToShow : itemsToShow.slice(0, 3);
                     return (
-                      <div key={o.id} className={`border rounded-xl p-3.5 text-sm space-y-2 ${subCardCls}`}>
+                      <div key={o.id} className={`tp-order-in border rounded-xl p-3.5 text-sm space-y-2 ${subCardCls}`}>
                         {(() => {
                           const meta = hotel.settings?.orderMeta?.[o.id] || {};
                           const parsedNameMatch = String(o.cooking_note || "").match(/\[नाव:\s*([^\]]+)\]/);
@@ -1852,7 +1853,7 @@ export default function HotelDashboardPage() {
       )}
 
       {tab === "blocked" && (
-        <div className="space-y-3">
+        <div key="tab-blocked" className="tp-tab-enter space-y-3">
           <div className={`rounded-2xl p-4 border space-y-2 ${cardCls}`}>
             <h2 className="font-extrabold text-base">🚫 ब्लॉक केलेल्या ग्राहकांची यादी</h2>
             <p className={`text-xs ${mutedCls}`}>
@@ -1890,7 +1891,7 @@ export default function HotelDashboardPage() {
       )}
 
       {tab === "settings" && (
-        <div className="space-y-4">
+        <div key="tab-settings" className="tp-tab-enter space-y-4">
           {/* 🛡️ GPS Guard & Anti-Fake Security (FREE / NORMAL) */}
           <div className="bg-white rounded-2xl p-4 border-2 border-emerald-300 space-y-3 text-gray-900">
             <div className="flex items-center justify-between gap-2 flex-wrap">

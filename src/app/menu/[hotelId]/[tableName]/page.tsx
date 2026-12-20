@@ -1575,7 +1575,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               </div>
             )}
 
-            <div className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md bg-slate-950/75 backdrop-blur-xl text-white rounded-3xl px-4 py-3 shadow-2xl border border-white/25 flex items-center justify-between gap-2 z-40">
+            <div key={`cart-dock-${cartCount}`} className="tp-cart-pop fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md bg-slate-950/75 backdrop-blur-xl text-white rounded-3xl px-4 py-3 shadow-2xl border border-white/25 flex items-center justify-between gap-2 z-40">
               <button onClick={() => setCartSheetOpen(true)} className="flex items-center gap-2.5 text-left min-w-0 flex-1">
                 <span className="bg-emerald-500 text-slate-950 font-black text-xs px-2.5 py-1 rounded-xl shrink-0">🛒 {cartCount}</span>
                 <div className="min-w-0">

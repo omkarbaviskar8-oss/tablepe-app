@@ -1,5 +1,6 @@
 "use client";
 
+import CountUp from "@/components/CountUp";
 import { APP_VERSION } from "@/lib/version";
 import RiftSplash from "@/components/RiftSplash";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -698,7 +699,7 @@ function TablePeDiaryInner() {
             onChange={(e) => setPin(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && loginWithPin()}
             placeholder="तुमचा दुकान PIN टाका"
-            className="w-full bg-slate-800 border border-slate-700 rounded-2xl px-4 py-3 text-center text-lg font-bold tracking-widest text-white focus:outline-none focus:ring-2 focus:ring-lime-400"
+            key={err ? `derr-${err}` : "dok"} className={`${err ? "tp-pin-shake border-red-500" : "border-slate-700"} w-full bg-slate-800 border rounded-2xl px-4 py-3 text-center text-lg font-bold tracking-widest text-white focus:outline-none focus:ring-2 focus:ring-lime-400`}
           />
           <button
             disabled={loading}
@@ -1018,7 +1019,7 @@ function TablePeDiaryInner() {
             </div>
             <div className="bg-white/10 rounded-2xl p-2.5 border border-white/10">
               <div className="text-[10px] text-slate-300">🤝 उधार बाकी</div>
-              <div className="text-base font-black text-amber-300">₹{totalUdharPending}</div>
+              <div className="text-base font-black text-amber-300"><CountUp value={totalUdharPending} /></div>
             </div>
           </div>
         </div>
@@ -1057,7 +1058,7 @@ function TablePeDiaryInner() {
         </div>
 
         {tab === "hisob" && (
-          <div className="space-y-4">
+          <div key="dtab-hisob" className="tp-tab-enter space-y-4">
             <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-black text-sm">✍️ नवीन हिशोब नोंदवा</h2>
@@ -1152,7 +1153,7 @@ function TablePeDiaryInner() {
         )}
 
         {tab === "udhar" && (
-          <div className="space-y-4">
+          <div key="dtab-udhar" className="tp-tab-enter space-y-4">
             <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
               <div className="flex items-center justify-between">
                 <h2 className="font-black text-sm">🤝 उधार / जमा नोंदवा</h2>
@@ -1269,7 +1270,7 @@ function TablePeDiaryInner() {
 
         {/* #1 Supplier / Wholesaler Ledger */}
         {tab === "supplier" && (
-          <div className="space-y-4">
+          <div key="dtab-supplier" className="tp-tab-enter space-y-4">
             <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
               <h2 className="font-black text-sm">🏭 होलसेलर / सप्लायर खाते</h2>
               <div className="grid grid-cols-2 gap-2">
@@ -1379,7 +1380,7 @@ function TablePeDiaryInner() {
 
         {/* Reports, Weekly Profit Chart (#3), Night WhatsApp Report (#14), PDF (#12), Google Sheet */}
         {tab === "backup" && (
-          <div className="space-y-4">
+          <div key="dtab-backup" className="tp-tab-enter space-y-4">
             {/* #3 Visual Profit Bar Chart */}
             <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
               <h2 className="font-black text-sm">📈 ७ दिवसांचा आवक vs खर्च ग्राफ</h2>
