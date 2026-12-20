@@ -799,60 +799,59 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       })()}
 
       <RiftSplash variant="hotel" />
-      {showMenuInfo && (
-        <div className="fixed inset-0 z-[72] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3.5" onClick={() => setShowMenuInfo(false)}>
-          <div className={`rounded-3xl max-w-sm w-full max-h-[82vh] flex flex-col overflow-hidden shadow-2xl border ${isDark ? "bg-slate-950 border-sky-400/35 text-white" : "bg-slate-50 border-purple-200 text-gray-900"}`} onClick={(e) => e.stopPropagation()}>
-            <div className={`bg-gradient-to-r ${THEME_GRADIENTS[hotel.theme] || THEME_GRADIENTS.emerald} text-white p-4 flex items-center justify-between`}>
-              <div>
-                <h2 className="font-black text-base">ℹ️ मेनू कसा वापरायचा?</h2>
-                <p className="text-[11px] text-white/85">प्रत्येक बॉक्सवर टॅप करून माहिती पहा</p>
+      {showMenuInfo && (() => {
+        const items: [string, string, string, string][] = [
+          ["🍽️", "ऑर्डर कशी करावी?", "आवडत्या डिशवर + Full किंवा + Half दाबून कार्टमध्ये जोडा. खालील कार्ट बारवर टॅप करून 'ऑर्डर बुक करा' दाबा.", "from-emerald-500/20 to-teal-500/20 border-emerald-400/40"],
+          ["💧", "पाणी व वेटर सर्व्हिस", "वरच्या बॉक्समधून आवाज न देता एका टॅपवर पाणी, नॅपकिन, चमचा किंवा बिल मागवता येते.", "from-sky-500/20 to-blue-500/20 border-sky-400/40"],
+          ["🌶️", "तिखट व पार्सल", "प्रत्येक डिशवर कमी/मध्यम/झणझणीत तिखट आणि वेगळे पार्सल (📦) पर्याय निवडता येतो.", "from-orange-500/20 to-red-500/20 border-orange-400/40"],
+          ["🎟️", "कूपन व बिल स्प्लिट", "ऑर्डर कन्फर्म झाल्यावर डिस्काउंट कूपन लावा किंवा १ ते ८ जणांमध्ये बिल समान वाटून पहा.", "from-purple-500/20 to-fuchsia-500/20 border-purple-400/40"],
+          ["💳", "Cash / Online पेमेंट", "तुम्ही रोख (Cash) किंवा UPI (PhonePe / GPay / QR) ने थेट मोबाईलवरून पेमेंट करू शकता.", "from-cyan-500/20 to-indigo-500/20 border-cyan-400/40"],
+          ["⭐", "WhatsApp बिल व रेटिंग", "पेमेंटनंतर WhatsApp नंबर टाकून Bill PDF घ्या आणि स्टार रेटिंग द्या.", "from-amber-500/20 to-yellow-500/20 border-amber-400/40"],
+        ];
+        const sel = openMenuInfoIdx !== null ? items[openMenuInfoIdx] : null;
+        return (
+          <div className="fixed inset-0 z-[72] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3.5" onClick={() => setShowMenuInfo(false)}>
+            <div className={`rounded-3xl max-w-sm w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border ${isDark ? "bg-slate-950 border-sky-400/35 text-white" : "bg-slate-50 border-purple-200 text-gray-900"}`} onClick={(e) => e.stopPropagation()}>
+              <div className={`bg-gradient-to-r ${THEME_GRADIENTS[hotel.theme] || THEME_GRADIENTS.emerald} text-white p-4 flex items-center justify-between`}>
+                <div>
+                  <h2 className="font-black text-base">ℹ️ मेनू कसा वापरायचा?</h2>
+                  <p className="text-[11px] text-white/85">कोणत्याही चौकोनी बॉक्सवर टॅप करा</p>
+                </div>
+                <button onClick={() => setShowMenuInfo(false)} className="bg-white/20 text-white font-black px-2.5 py-1 rounded-xl text-xs">✕</button>
               </div>
-              <button onClick={() => setShowMenuInfo(false)} className="bg-white/20 text-white font-black px-2.5 py-1 rounded-xl text-xs">✕</button>
-            </div>
-            <div className="p-3.5 overflow-y-auto space-y-2 text-xs">
-              {[
-                ["🍽️", "ऑर्डर कशी करावी?", "आवडत्या डिशवर + Full किंवा + Half दाबून कार्टमध्ये जोडा. खालील कार्ट बारवर टॅप करून 'ऑर्डर बुक करा' दाबा."],
-                ["💧", "पाणी व वेटर सर्व्हिस", "वरच्या बॉक्समधून आवाज न देता एका टॅपवर पाणी, नॅपकिन, चमचा किंवा बिल मागवता येते."],
-                ["🌶️", "तिखट लेव्हल व पार्सल", "प्रत्येक डिशवर कमी/मध्यम/झणझणीत तिखट आणि वेगळे पार्सल (📦) पर्याय निवडता येतो."],
-                ["🎟️", "कूपन व बिल स्प्लिट", "ऑर्डर कन्फर्म झाल्यावर डिस्काउंट कूपन लावा किंवा १ ते ८ जणांमध्ये बिल समान वाटून पहा."],
-                ["💳", "Cash / Online पेमेंट", "तुम्ही रोख (Cash) किंवा UPI (PhonePe / GPay / QR) ने थेट मोबाईलवरून पेमेंट करू शकता."],
-                ["⭐", "WhatsApp बिल व रेटिंग", "पेमेंटनंतर WhatsApp नंबर टाकून Bill PDF घ्या आणि स्टार रेटिंग द्या."],
-              ].map(([ico, ttl, desc], idx) => {
-                const open = openMenuInfoIdx === idx;
-                return (
-                  <button
-                    key={ttl}
-                    type="button"
-                    onClick={() => setOpenMenuInfoIdx(open ? null : idx)}
-                    className={`w-full text-left rounded-2xl border overflow-hidden transition-all ${
-                      open
-                        ? isDark
-                          ? "bg-slate-900 border-sky-400/60 shadow-lg"
-                          : "bg-gradient-to-br from-purple-50 to-white border-purple-400 shadow"
-                        : isDark
-                        ? "bg-slate-900/70 border-slate-700"
-                        : "bg-white border-gray-200"
-                    }`}
-                  >
-                    <div className="px-3 py-2.5 flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-2 font-extrabold text-xs">
-                        <span className="text-base">{ico}</span>
-                        {ttl}
-                      </span>
-                      <span className={`text-[10px] font-black transition-transform ${open ? "rotate-180 text-purple-500" : "opacity-60"}`}>▾</span>
+              <div className="p-3.5 overflow-y-auto">
+                {sel ? (
+                  <div className={`rounded-3xl p-5 border-2 bg-gradient-to-br ${sel[3]} space-y-3 shadow-lg`}>
+                    <div className="flex items-center justify-between">
+                      <span className="text-4xl">{sel[0]}</span>
+                      <button type="button" onClick={() => setOpenMenuInfoIdx(null)} className={`px-3 py-1 rounded-xl text-xs font-black ${isDark ? "bg-slate-900 text-white border border-white/20" : "bg-white text-gray-900 border border-gray-300"}`}>
+                        ← मागे
+                      </button>
                     </div>
-                    {open && (
-                      <div className={`px-3 pb-3 pt-1 text-[11px] leading-relaxed border-t ${isDark ? "border-slate-800 text-slate-300" : "border-purple-100 text-gray-700"}`}>
-                        {desc}
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
+                    <h3 className="font-black text-base">{sel[1]}</h3>
+                    <p className={`text-xs leading-relaxed ${isDark ? "text-slate-100" : "text-gray-800"}`}>{sel[2]}</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {items.map(([ico, ttl, , grad], idx) => (
+                      <button
+                        key={ttl}
+                        type="button"
+                        onClick={() => setOpenMenuInfoIdx(idx)}
+                        className={`rounded-2xl p-4 border-2 bg-gradient-to-br ${grad} flex flex-col items-center justify-center text-center gap-2 min-h-[108px] shadow-md active:scale-95 transition-transform ${isDark ? "text-white" : "text-gray-900 bg-white"}`}
+                      >
+                        <span className="text-3xl">{ico}</span>
+                        <span className="font-extrabold text-xs leading-snug">{ttl}</span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isDark ? "bg-white/15 text-white" : "bg-white/80 text-gray-800"}`}>पहा →</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
             {tableFreedNotice && (
         <div className="fixed inset-0 z-[75] bg-slate-950/90 backdrop-blur-md text-white flex items-center justify-center p-6 text-center">
           <div className="bg-slate-900 border border-sky-400/40 rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
@@ -1084,7 +1083,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               <span className="bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 font-black px-3.5 py-1 rounded-2xl text-xs shadow-md">🪑 {tableName}</span>
               <button
                 type="button"
-                onClick={() => { setOpenMenuInfoIdx(0); setShowMenuInfo(true); }}
+                onClick={() => { setOpenMenuInfoIdx(null); setShowMenuInfo(true); }}
                 className="bg-white/20 hover:bg-white/30 text-white border border-white/30 font-extrabold px-2.5 py-0.5 rounded-xl text-[10px] backdrop-blur-sm"
               >
                 ℹ️ माहिती

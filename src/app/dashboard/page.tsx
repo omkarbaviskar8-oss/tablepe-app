@@ -75,7 +75,7 @@ export default function HotelDashboardPage() {
   const [darkMode, setDarkMode] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [guideTab, setGuideTab] = useState<"admin" | "menu">("admin");
-  const [openGuideIdx, setOpenGuideIdx] = useState<number | null>(0);
+  const [openGuideIdx, setOpenGuideIdx] = useState<number | null>(null);
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportCategory, setReportCategory] = useState("ऑर्डर अडचण");
   const [reportText, setReportText] = useState("");
@@ -916,143 +916,145 @@ export default function HotelDashboardPage() {
         </div>
       )}
 
-      {/* AI Help Guide Modal (Accordion Boxes + Report Form) */}
-      {showGuide && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onClick={() => setShowGuide(false)}>
-          <div className={`rounded-3xl max-w-lg w-full max-h-[88vh] flex flex-col shadow-2xl border overflow-hidden ${darkMode ? "bg-slate-950 border-purple-500/35 text-white" : "bg-slate-50 border-purple-200 text-gray-900"}`} onClick={(e) => e.stopPropagation()}>
-            <div className="bg-gradient-to-r from-indigo-900 via-purple-900 to-slate-900 text-white p-4 flex items-center justify-between">
-              <div>
-                <h2 className="font-extrabold text-base">ℹ️ TablePe Information</h2>
-                <p className="text-xs text-purple-200">कोणत्याही बॉक्सवर टॅप करा आणि त्याची माहिती पहा</p>
+      {/* AI Help Guide Modal (2-Column Square Tile Grid + Big Report Box) */}
+      {showGuide && (() => {
+        const guideItems: [string, string, string, string][] = guideTab === "admin"
+          ? [
+              ["🔐", "PIN लॉगिन व स्विचर", "तुमच्या ४ किंवा ६ अंकी PIN ने डॅशबोर्ड उघडतो आणि काम झाल्यावर 'लॉक' बटणाने सुरक्षित बंद करता येतो. Diamond प्लॅन असल्यास वरच्या '▾ स्विच' बटनावर टॅप करून तुमची इतर हॉटेल्स एका क्लिकवर बदलता येतात.", "from-indigo-500/20 to-purple-500/20 border-indigo-400/40"],
+              ["🎛️", "वरचे कंट्रोल बटन्स", "रात्री डोळ्यांना त्रास होऊ नये म्हणून '🌙 Dark' मोड वापरा. हॉटेल बंद असल्यास 'हॉटेल चालू/बंद' बटणाने ऑर्डर्स थांबवा आणि 'अलर्ट ON/OFF' ने रिंगटोन नियंत्रित करा.", "from-sky-500/20 to-cyan-500/20 border-sky-400/40"],
+              ["💰", "कमाई व WhatsApp हिशोब", "वरती आजची एकूण कमाई, Cash vs Online रक्कम आणि आज सर्वात जास्त विकलेली डिश (Best-Seller) दिसते. '📲 आजचा हिशोब WhatsApp वर पाठवा' दाबून संपूर्ण हिशोब पाठवता येतो.", "from-emerald-500/20 to-teal-500/20 border-emerald-400/40"],
+              ["📒", "खर्च वही व नफा", "आज भाजी, दूध, गॅस किंवा किराण्यावर झालेला खर्च टाका — लगेच तुमचा खरा निव्वळ नफा (कमाई − खर्च) आपोआप दिसतो.", "from-amber-500/20 to-yellow-500/20 border-amber-400/40"],
+              ["🔔", "बाकी बिले व अलर्ट", "ज्या टेबल्सचे पैसे बाकी आहेत ते वरच्या पट्टीत दिसतात ('✅ Paid' दाबून क्लिअर करा). ग्राहकांचे पाणी/चमचा/बिल किंवा कमी स्टार तक्रार अलर्ट 'पूर्ण ✅' दाबून बंद करा.", "from-rose-500/20 to-pink-500/20 border-rose-400/40"],
+              ["🪑", "टेबल नकाशा व शिफ्ट", "हिरवा = मोकळा, पिवळा = ग्राहक बसलेले, लाल = ऑर्डर चालू. ग्राहक दुसऱ्या टेबलवर बसल्यास '🔄 शिफ्ट' ने ऑर्डर ट्रान्सफर करा. टेबल फ्री करताच त्या ग्राहकाच्या फोनवरील मेनूही आपोआप रीसेट होतो.", "from-orange-500/20 to-amber-500/20 border-orange-400/40"],
+              ["🔊", "आवाज, इतिहास व प्रिंट", "नवीन ऑर्डर आल्यावर मराठीत आवाज येतो. Diamond मध्ये '📅 १ महिना इतिहास' टॅबवर ३० दिवसांचा डेटा, Google Sheet CSV आणि 58mm थर्मल प्रिंट मिळते.", "from-violet-500/20 to-fuchsia-500/20 border-violet-400/40"],
+              ["🍽️", "मेनू व कॉम्बो बिल्डर", "'🍽️ मेनू व कॉम्बो' टॅबमधून फोटोसह नवीन डिश जोडा, Full/Half दर बदला, एका क्लिकवर 'Out of Stock' करा आणि खास कॉम्बो पॅक बनवा.", "from-teal-500/20 to-emerald-500/20 border-teal-400/40"],
+              ["📱", "टेबल्स व QR कोड", "'🪑 टेबल्स व QR' टॅबमध्ये नवीन टेबल नंबर जोडून प्रत्येक टेबलचा QR कोड PNG मध्ये डाउनलोड करा आणि टेबलवर लावा.", "from-blue-500/20 to-indigo-500/20 border-blue-400/40"],
+              ["🚫", "GPS गार्ड व ब्लॉक", "फेक ऑर्डर्स रोखण्यासाठी '🚫 ब्लॉक' टॅबमधून चुकीच्या डिव्हाइसला १ तास / २४ तास / ७ दिवस किंवा कायमचे ब्लॉक करा.", "from-red-500/20 to-orange-500/20 border-red-400/40"],
+              ["⚙️", "सेटिंग्ज, कूपन व थीम", "'⚙️ फीचर्स व सेटिंग्ज' मध्ये मेनू टायमिंग, डिस्काउंट कूपन, WiFi, UPI ID, Google Review लिंक आणि थीम (Winter इ.) बदला.", "from-slate-500/20 to-zinc-500/20 border-slate-400/40"],
+            ]
+          : [
+              ["📲", "QR स्कॅन व भाषा", "ग्राहक कोणतेही अ‍ॅप डाउनलोड न करता QR स्कॅन करून मराठी, हिंदी किंवा English भाषा निवडतो आणि Dine-in किंवा Parcel निवडतो.", "from-purple-500/20 to-indigo-500/20 border-purple-400/40"],
+              ["📶", "WiFi व सर्व्हिस बटणे", "मेनूच्या वरच हॉटेलचा WiFi पासवर्ड, आजची ऑफर आणि १-टॅपने पाणी, नॅपकिन, चमचा किंवा बिल मागवायची बटणे दिसतात.", "from-sky-500/20 to-blue-500/20 border-sky-400/40"],
+              ["⚡", "१-टॅप Extra व कॉम्बो", "रोटी, भात किंवा ताक हवे असल्यास वरच्या 'झटपट Extra' पट्टीतून १ क्लिकमध्ये जोडता येते. त्याखाली खास कॉम्बो पॅक दिसतात.", "from-amber-500/20 to-orange-500/20 border-amber-400/40"],
+              ["🔍", "सर्च व फिल्टर", "नाव सर्च करून किंवा Veg / Non-Veg / थंडा फिल्टरने डिश शोधा. प्रत्येक डिशवर Full/Half किंमत, वेळ, तिखट लेव्हल व पार्सल पर्याय असतो.", "from-emerald-500/20 to-teal-500/20 border-emerald-400/40"],
+              ["🛒", "कार्ट व कुकिंग नोट", "खालील कार्ट बारवर टॅप करून कार्ट पहा, कुकिंग नोट लिहा आणि 'ऑर्डर बुक करा' दाबा. नंतरही डिश काढता किंवा ऑर्डर कॅन्सल करता येते.", "from-fuchsia-500/20 to-pink-500/20 border-fuchsia-400/40"],
+              ["🎟️", "कूपन व बिल स्प्लिट", "बिल भरताना डिस्काउंट कूपन कोड लावा किंवा १ ते ८ मित्रांमध्ये बिल वाटून प्रत्येकाचा वाटा लगेच पहा.", "from-violet-500/20 to-purple-500/20 border-violet-400/40"],
+              ["💳", "Cash / Online पेमेंट", "Cash किंवा Online निवडा. Online मध्ये UPI QR स्कॅन किंवा PhonePe/GPay थेट बटणाने पेमेंट पूर्ण करा.", "from-cyan-500/20 to-teal-500/20 border-cyan-400/40"],
+              ["⭐", "WhatsApp बिल व रिव्ह्यू", "पेमेंटनंतर WhatsApp बिल व PDF घ्या आणि १ ते ५ स्टार रेटिंग द्या — चांगल्या रेटिंगवर Google Review लिंक दिसते.", "from-yellow-500/20 to-amber-500/20 border-yellow-400/40"],
+            ];
+        const selected = openGuideIdx !== null ? guideItems[openGuideIdx] : null;
+        return (
+          <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onClick={() => setShowGuide(false)}>
+            <div className={`rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border overflow-hidden ${darkMode ? "bg-slate-950 border-purple-500/35 text-white" : "bg-slate-50 border-purple-200 text-gray-900"}`} onClick={(e) => e.stopPropagation()}>
+              <div className="bg-gradient-to-r from-indigo-900 via-purple-900 to-slate-900 text-white p-4 flex items-center justify-between">
+                <div>
+                  <h2 className="font-extrabold text-base">ℹ️ TablePe Information</h2>
+                  <p className="text-xs text-purple-200">कोणत्याही चौकोनी बॉक्सवर टॅप करा</p>
+                </div>
+                <button onClick={() => setShowGuide(false)} className="bg-white/15 hover:bg-white/25 text-white font-black px-3 py-1 rounded-xl text-sm">✕</button>
               </div>
-              <button onClick={() => setShowGuide(false)} className="bg-white/15 hover:bg-white/25 text-white font-black px-3 py-1 rounded-xl text-sm">✕</button>
-            </div>
 
-            <div className={`grid grid-cols-2 gap-2 p-3 border-b ${darkMode ? "border-slate-800 bg-slate-900" : "border-purple-100 bg-white"}`}>
-              <button
-                onClick={() => { setGuideTab("admin"); setOpenGuideIdx(0); }}
-                className={`py-2.5 rounded-xl text-sm font-extrabold transition ${guideTab === "admin" ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow" : darkMode ? "bg-slate-800 text-slate-300" : "bg-gray-100 text-gray-700"}`}
-              >
-                📊 अ‍ॅडमिन गाईड
-              </button>
-              <button
-                onClick={() => { setGuideTab("menu"); setOpenGuideIdx(0); }}
-                className={`py-2.5 rounded-xl text-sm font-extrabold transition ${guideTab === "menu" ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow" : darkMode ? "bg-slate-800 text-slate-300" : "bg-gray-100 text-gray-700"}`}
-              >
-                🍽️ ऑर्डर मेनू गाईड
-              </button>
-            </div>
-
-            <div className="p-3.5 overflow-y-auto space-y-2.5 text-sm">
-              {(guideTab === "admin"
-                ? [
-                    ["🔐", "PIN लॉगिन, लॉक व स्विचर", "तुमच्या ४ किंवा ६ अंकी PIN ने डॅशबोर्ड उघडतो आणि काम झाल्यावर 'लॉक' बटणाने सुरक्षित बंद करता येतो. Diamond प्लॅन असल्यास वरच्या '▾ स्विच' बटनावर टॅप करून तुमची इतर हॉटेल्स एका क्लिकवर बदलता येतात."],
-                    ["🎛️", "वरचे कंट्रोल (Dark/Light, चालू/बंद, अलर्ट)", "रात्री डोळ्यांना त्रास होऊ नये म्हणून '🌙 Dark' मोड वापरा. हॉटेल बंद असल्यास 'हॉटेल चालू/बंद' बटणाने ऑर्डर्स थांबवा आणि 'अलर्ट ON/OFF' ने रिंगटोन नियंत्रित करा."],
-                    ["💰", "कमाई कार्ड्स व WhatsApp हिशोब", "वरती आजची एकूण कमाई, Cash vs Online रक्कम आणि आज सर्वात जास्त विकलेली डिश (Best-Seller) दिसते. '📲 आजचा हिशोब WhatsApp वर पाठवा' दाबून संपूर्ण हिशोब पाठवता येतो."],
-                    ["📒", "दैनिक खर्च वही व निव्वळ नफा", "आज भाजी, दूध, गॅस किंवा किराण्यावर झालेला खर्च टाका — लगेच तुमचा खरा निव्वळ नफा (कमाई − खर्च) आपोआप दिसतो."],
-                    ["🔔", "बाकी बिले व सर्व्हिस/तक्रार अलर्ट", "ज्या टेबल्सचे पैसे बाकी आहेत ते वरच्या पट्टीत दिसतात ('✅ Paid' दाबून क्लिअर करा). ग्राहकांचे पाणी/चमचा/बिल किंवा कमी स्टार तक्रार अलर्ट 'पूर्ण ✅' दाबून बंद करा."],
-                    ["🪑", "कलर-कोडेड टेबल नकाशा व शिफ्ट", "हिरवा = मोकळा, पिवळा = ग्राहक बसलेले, लाल = ऑर्डर चालू. ग्राहक दुसऱ्या टेबलवर बसल्यास '🔄 शिफ्ट' ने ऑर्डर ट्रान्सफर करा. टेबल फ्री करताच त्या ग्राहकाच्या फोनवरील मेनूही आपोआप रीसेट होतो."],
-                    ["🔊", "बोलणारा अलर्ट, इतिहास व प्रिंट", "नवीन ऑर्डर आल्यावर मराठीत आवाज येतो. Diamond मध्ये '📅 १ महिना इतिहास' टॅबवर ३० दिवसांचा डेटा, Google Sheet CSV आणि 58mm थर्मल प्रिंट मिळते."],
-                    ["🍽️", "मेनू व कॉम्बो बिल्डर", "'🍽️ मेनू व कॉम्बो' टॅबमधून फोटोसह नवीन डिश जोडा, Full/Half दर बदला, एका क्लिकवर 'Out of Stock' करा आणि खास कॉम्बो पॅक बनवा."],
-                    ["📱", "टेबल्स व QR कोड डाउनलोड", "'🪑 टेबल्स व QR' टॅबमध्ये नवीन टेबल नंबर जोडून प्रत्येक टेबलचा QR कोड PNG मध्ये डाउनलोड करा आणि टेबलवर लावा."],
-                    ["🚫", "GPS गार्ड व डिव्हाइस ब्लॉक", "फेक ऑर्डर्स रोखण्यासाठी '🚫 ब्लॉक' टॅबमधून चुकीच्या डिव्हाइसला १ तास / २४ तास / ७ दिवस किंवा कायमचे ब्लॉक करा."],
-                    ["⚙️", "सेटिंग्ज, कूपन व WhatsApp डेटा", "'⚙️ फीचर्स व सेटिंग्ज' मध्ये मेनू टायमिंग, डिस्काउंट कूपन, WiFi, UPI ID, Google Review लिंक आणि थीम (Winter इ.) बदला."],
-                  ]
-                : [
-                    ["📲", "QR स्कॅन व ३ भाषा निवड", "ग्राहक कोणतेही अ‍ॅप डाउनलोड न करता QR स्कॅन करून मराठी, हिंदी किंवा English भाषा निवडतो आणि Dine-in किंवा Parcel निवडतो."],
-                    ["📶", "WiFi, ऑफर, पाणी व सर्व्हिस", "मेनूच्या वरच हॉटेलचा WiFi पासवर्ड, आजची ऑफर आणि १-टॅपने पाणी, नॅपकिन, चमचा किंवा बिल मागवायची बटणे दिसतात."],
-                    ["⚡", "१-टॅप Extra व कॉम्बो/थाळी", "रोटी, भात किंवा ताक हवे असल्यास वरच्या 'झटपट Extra' पट्टीतून १ क्लिकमध्ये जोडता येते. त्याखाली खास कॉम्बो पॅक दिसतात."],
-                    ["🔍", "सर्च, फिल्टर व डिश तपशील", "नाव सर्च करून किंवा Veg / Non-Veg / थंडा फिल्टरने डिश शोधा. प्रत्येक डिशवर Full/Half किंमत, वेळ, तिखट लेव्हल व पार्सल पर्याय असतो."],
-                    ["🛒", "कार्ट, कुकिंग नोट व कॅन्सल", "खालील कार्ट बारवर टॅप करून कार्ट पहा, कुकिंग नोट लिहा आणि 'ऑर्डर बुक करा' दाबा. नंतरही डिश काढता किंवा ऑर्डर कॅन्सल करता येते."],
-                    ["🎟️", "कूपन सूट व बिल स्प्लिट", "बिल भरताना डिस्काउंट कूपन कोड लावा किंवा १ ते ८ मित्रांमध्ये बिल वाटून प्रत्येकाचा वाटा लगेच पहा."],
-                    ["💳", "Cash किंवा Online (UPI) पेमेंट", "Cash किंवा Online निवडा. Online मध्ये UPI QR स्कॅन किंवा PhonePe/GPay थेट बटणाने पेमेंट पूर्ण करा."],
-                    ["⭐", "WhatsApp बिल, PDF व रेटिंग", "पेमेंटनंतर WhatsApp बिल व PDF घ्या आणि १ ते ५ स्टार रेटिंग द्या — चांगल्या रेटिंगवर Google Review लिंक दिसते."],
-                  ]
-              ).map(([ico, title, body], idx) => {
-                const isOpen = openGuideIdx === idx;
-                return (
-                  <button
-                    key={title}
-                    type="button"
-                    onClick={() => setOpenGuideIdx(isOpen ? null : idx)}
-                    className={`w-full text-left rounded-2xl border transition-all overflow-hidden ${
-                      isOpen
-                        ? darkMode
-                          ? "bg-gradient-to-br from-purple-950/90 to-slate-900 border-purple-400/60 shadow-lg shadow-purple-900/20"
-                          : "bg-gradient-to-br from-purple-50 to-white border-purple-400 shadow-md"
-                        : darkMode
-                        ? "bg-slate-900/90 border-slate-700/80 hover:border-purple-500/50"
-                        : "bg-white border-gray-200 hover:border-purple-300 shadow-sm"
-                    }`}
-                  >
-                    <div className="px-3.5 py-3 flex items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className={`w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0 ${darkMode ? "bg-white/10" : "bg-purple-100"}`}>{ico}</span>
-                        <span className="font-extrabold text-sm leading-snug">{title}</span>
-                      </div>
-                      <span className={`text-xs font-black px-2 py-0.5 rounded-lg shrink-0 transition-transform ${isOpen ? "rotate-180 bg-purple-600 text-white" : darkMode ? "bg-slate-800 text-slate-300" : "bg-gray-100 text-gray-600"}`}>▾</span>
-                    </div>
-                    {isOpen && (
-                      <div className={`px-3.5 pb-3.5 pt-1 text-xs leading-relaxed border-t ${darkMode ? "border-purple-500/20 text-slate-200" : "border-purple-100 text-gray-700"}`}>
-                        {body}
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-
-              {/* Report / Contact Support Box below all info boxes */}
-              <div className={`mt-3 rounded-2xl p-4 border-2 space-y-2.5 ${darkMode ? "bg-amber-950/35 border-amber-500/50" : "bg-amber-50 border-amber-300"}`}>
-                <div className="flex items-center gap-2">
-                  <span className="text-lg">⚠️</span>
-                  <div>
-                    <h3 className={`font-black text-sm ${darkMode ? "text-amber-300" : "text-amber-900"}`}>अडचण आहे का? रिपोर्ट करा</h3>
-                    <p className={`text-[11px] ${darkMode ? "text-amber-200/80" : "text-amber-800/85"}`}>तुमचा मेसेज थेट मुख्य अ‍ॅडमिनकडे (HQ) जाईल</p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {["ऑर्डर अडचण", "QR / मेनू एरर", "पेमेंट / बिल", "इतर"].map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setReportCategory(cat)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
-                        reportCategory === cat
-                          ? "bg-amber-500 text-slate-950 border-amber-400"
-                          : darkMode
-                          ? "bg-slate-900 text-slate-300 border-slate-700"
-                          : "bg-white text-gray-700 border-amber-200"
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-                <textarea
-                  value={reportText}
-                  onChange={(e) => setReportText(e.target.value)}
-                  rows={3}
-                  placeholder="तुम्हाला येणारी अडचण किंवा तक्रार येथे लिहा..."
-                  className={`w-full rounded-xl p-2.5 text-xs border focus:outline-none focus:ring-2 focus:ring-amber-400 ${darkMode ? "bg-slate-900 text-white border-slate-700 placeholder:text-slate-500" : "bg-white text-gray-900 border-amber-200"}`}
-                />
+              <div className={`grid grid-cols-2 gap-2 p-3 border-b ${darkMode ? "border-slate-800 bg-slate-900" : "border-purple-100 bg-white"}`}>
                 <button
-                  type="button"
-                  disabled={reportBusy || !reportText.trim()}
-                  onClick={submitHotelReport}
-                  className="w-full py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow disabled:opacity-50"
+                  onClick={() => { setGuideTab("admin"); setOpenGuideIdx(null); }}
+                  className={`py-2.5 rounded-xl text-sm font-extrabold transition ${guideTab === "admin" ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow" : darkMode ? "bg-slate-800 text-slate-300" : "bg-gray-100 text-gray-700"}`}
                 >
-                  {reportBusy ? "पाठवत आहे..." : "📩 मुख्य अ‍ॅडमिनला रिपोर्ट पाठवा"}
+                  📊 अ‍ॅडमिन गाईड
                 </button>
+                <button
+                  onClick={() => { setGuideTab("menu"); setOpenGuideIdx(null); }}
+                  className={`py-2.5 rounded-xl text-sm font-extrabold transition ${guideTab === "menu" ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow" : darkMode ? "bg-slate-800 text-slate-300" : "bg-gray-100 text-gray-700"}`}
+                >
+                  🍽️ ऑर्डर मेनू गाईड
+                </button>
+              </div>
+
+              <div className="p-3.5 overflow-y-auto space-y-4">
+                {selected ? (
+                  <div className={`rounded-3xl p-5 border-2 bg-gradient-to-br ${selected[3]} space-y-3 shadow-xl`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-4xl">{selected[0]}</span>
+                      <button
+                        type="button"
+                        onClick={() => setOpenGuideIdx(null)}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-black ${darkMode ? "bg-slate-900 text-white border border-white/20" : "bg-white text-gray-900 border border-gray-300 shadow-sm"}`}
+                      >
+                        ← सर्व बॉक्सेस पहा
+                      </button>
+                    </div>
+                    <h3 className="font-black text-lg">{selected[1]}</h3>
+                    <p className={`text-sm leading-relaxed ${darkMode ? "text-slate-100" : "text-gray-800"}`}>{selected[2]}</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {guideItems.map(([ico, title, , grad], idx) => (
+                      <button
+                        key={title}
+                        type="button"
+                        onClick={() => setOpenGuideIdx(idx)}
+                        className={`rounded-2xl p-4 border-2 bg-gradient-to-br ${grad} flex flex-col items-center justify-center text-center gap-2 min-h-[112px] shadow-md active:scale-95 transition-transform ${darkMode ? "text-white" : "text-gray-900 bg-white"}`}
+                      >
+                        <span className="text-3xl">{ico}</span>
+                        <span className="font-extrabold text-xs leading-snug">{title}</span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${darkMode ? "bg-white/15 text-purple-100" : "bg-white/80 text-purple-800"}`}>माहिती पहा →</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* BIG Prominent Report / Support Box */}
+                <div className={`rounded-3xl p-5 border-2 space-y-3 shadow-lg ${darkMode ? "bg-gradient-to-br from-amber-950/60 to-orange-950/40 border-amber-400/70" : "bg-gradient-to-br from-amber-50 to-orange-50 border-amber-400"}`}>
+                  <div className="flex items-center gap-3">
+                    <span className="w-12 h-12 rounded-2xl bg-amber-400/25 border border-amber-400/60 flex items-center justify-center text-2xl shrink-0">⚠️</span>
+                    <div>
+                      <h3 className={`font-black text-base ${darkMode ? "text-amber-300" : "text-amber-950"}`}>अडचण आहे का? रिपोर्ट करा</h3>
+                      <p className={`text-xs ${darkMode ? "text-amber-200/85" : "text-amber-900/80"}`}>येथे लिहिलेला मेसेज थेट मुख्य अ‍ॅडमिनकडे (HQ) जाईल</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {["ऑर्डर अडचण", "QR / मेनू एरर", "पेमेंट / बिल", "इतर"].map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setReportCategory(cat)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                          reportCategory === cat
+                            ? "bg-amber-400 text-slate-950 border-amber-300 shadow"
+                            : darkMode
+                            ? "bg-slate-900/80 text-slate-200 border-slate-700"
+                            : "bg-white text-gray-800 border-amber-200"
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                  <textarea
+                    value={reportText}
+                    onChange={(e) => setReportText(e.target.value)}
+                    rows={4}
+                    placeholder="तुम्हाला येणारी अडचण किंवा तक्रार येथे सविस्तर लिहा..."
+                    className={`w-full rounded-2xl p-3.5 text-sm border-2 focus:outline-none focus:ring-2 focus:ring-amber-400 ${darkMode ? "bg-slate-900 text-white border-amber-500/40 placeholder:text-slate-400" : "bg-white text-gray-900 border-amber-300"}`}
+                  />
+                  <button
+                    type="button"
+                    disabled={reportBusy || !reportText.trim()}
+                    onClick={submitHotelReport}
+                    className="w-full py-3.5 rounded-2xl text-sm font-black bg-gradient-to-r from-amber-400 via-orange-400 to-orange-500 text-slate-950 shadow-lg disabled:opacity-50 active:scale-[0.98] transition-transform"
+                  >
+                    {reportBusy ? "पाठवत आहे..." : "📩 मुख्य अ‍ॅडमिनला रिपोर्ट पाठवा"}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
-      {/* Quick ⚠️ Report Modal accessible from main Dashboard header */}
+            {/* Quick ⚠️ Report Modal accessible from main Dashboard header */}
       {showReportModal && (
         <div className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => !reportBusy && setShowReportModal(false)}>
-          <div className={`rounded-3xl max-w-sm w-full p-5 space-y-3 shadow-2xl border-2 ${darkMode ? "bg-slate-950 border-amber-500/50 text-white" : "bg-white border-amber-300 text-gray-900"}`} onClick={(e) => e.stopPropagation()}>
+          <div className={`rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border-2 ${darkMode ? "bg-slate-950 border-amber-400/70 text-white" : "bg-white border-amber-400 text-gray-900"}`} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h2 className="font-black text-base flex items-center gap-2">⚠️ अडचण रिपोर्ट करा</h2>
               <button onClick={() => setShowReportModal(false)} className={`px-2.5 py-1 rounded-xl text-xs font-black ${darkMode ? "bg-slate-800 text-slate-200" : "bg-gray-100 text-gray-700"}`}>✕</button>
@@ -1155,14 +1157,13 @@ export default function HotelDashboardPage() {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setShowReportModal(true)}
-                title="अडचण रिपोर्ट करा"
-                className="px-2.5 py-1.5 rounded-xl text-xs font-black bg-amber-400/20 hover:bg-amber-400/35 text-amber-200 border border-amber-400/50 shadow"
+                className="px-3.5 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-lg border border-amber-200 active:scale-95 transition-transform"
               >
-                ⚠️
+                ⚠️ रिपोर्ट
               </button>
               <button
                 onClick={() => setShowGuide(true)}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-lg border border-white/30"
+                className="px-3.5 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-lg border border-white/30 active:scale-95 transition-transform"
               >
                 ℹ️ Information
               </button>
