@@ -136,6 +136,7 @@ function TablePeDiaryInner() {
   const [exportRange, setExportRange] = useState<"today" | "month" | "year" | "all">("month");
   const [limitInput, setLimitInput] = useState("2000");
   const [sweepKey, setSweepKey] = useState(0);
+  const [premSplashKey, setPremSplashKey] = useState(0);
   const [shopUpiId, setShopUpiId] = useState("");
   const [shopUpiName, setShopUpiName] = useState("");
   const [caMonth, setCaMonth] = useState(() => new Date().toLocaleDateString("en-CA").slice(0, 7));
@@ -1038,7 +1039,7 @@ function TablePeDiaryInner() {
               key={k}
               onClick={() => {
                 setTab(k as DiaryTab);
-                if (k === "premium") setSweepKey((n) => n + 1);
+                if (k === "premium") { setSweepKey((n) => n + 1); setPremSplashKey((n) => n + 1); }
               }}
               className={`flex-1 min-w-[78px] py-2.5 px-2 rounded-xl text-xs font-black whitespace-nowrap transition ${
                 k === "premium"
@@ -1436,7 +1437,7 @@ function TablePeDiaryInner() {
                   </div>
                 </>
               ) : (
-                <button onClick={() => { setTab("premium"); setSweepKey((n) => n + 1); }} className="w-full py-2.5 rounded-xl font-black text-xs bg-amber-400 text-slate-950">
+                <button onClick={() => { setTab("premium"); setSweepKey((n) => n + 1); setPremSplashKey((n) => n + 1); }} className="w-full py-2.5 rounded-xl font-black text-xs bg-amber-400 text-slate-950">
                   👑 Premium टॅबमध्ये जाऊन चालू करा →
                 </button>
               )}
@@ -1460,6 +1461,8 @@ function TablePeDiaryInner() {
 
         {/* 👑 Premium Add-ons Tab (Exact Hotel Premium Experience) */}
         {tab === "premium" && (
+          <>
+          {premSplashKey > 0 && <RiftSplash key={`diary-prem-${premSplashKey}`} variant="premium" title="Premium" />}
           <div className="space-y-4">
             <div className="rounded-3xl p-5 bg-gradient-to-r from-amber-500/25 via-yellow-400/20 to-amber-500/25 border-2 border-amber-300/60 shadow-2xl space-y-1.5">
               <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1633,6 +1636,7 @@ function TablePeDiaryInner() {
               })}
             </div>
           </div>
+          </>
         )}
       </div>
     </div>

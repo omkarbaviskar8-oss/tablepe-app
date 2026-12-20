@@ -77,6 +77,7 @@ export default function HotelDashboardPage() {
   const [waLoading, setWaLoading] = useState(false);
   const [isManagerMode, setIsManagerMode] = useState(false);
   const [sweepKey, setSweepKey] = useState(0);
+  const [premSplashKey, setPremSplashKey] = useState(0);
   const [mgrPinInput, setMgrPinInput] = useState("");
   const [tblPassInput, setTblPassInput] = useState("");
   const [brandLogoInput, setBrandLogoInput] = useState("");
@@ -1080,7 +1081,7 @@ export default function HotelDashboardPage() {
         ).map(([k, lbl]) => (
           <button
             key={k}
-            onClick={() => { setTab(k); if (k === "premium") setSweepKey((n) => n + 1); }}
+            onClick={() => { setTab(k); if (k === "premium") { setSweepKey((n) => n + 1); setPremSplashKey((n) => n + 1); } }}
             className={`px-4 py-2.5 rounded-xl text-sm font-extrabold whitespace-nowrap border transition-all ${
               k === "premium"
                 ? tab === "premium"
@@ -2262,6 +2263,8 @@ export default function HotelDashboardPage() {
       )}
 
       {tab === "premium" && !isManagerMode && (
+        <>
+        {premSplashKey > 0 && <RiftSplash key={`prem-${premSplashKey}`} variant="premium" title="Premium" />}
         <div className="space-y-4">
           <div className="rounded-3xl p-5 bg-gradient-to-r from-amber-500/25 via-yellow-400/20 to-amber-500/25 border-2 border-amber-300/60 shadow-2xl space-y-1.5">
             <div className="flex items-center justify-between flex-wrap gap-2">
@@ -2552,6 +2555,7 @@ export default function HotelDashboardPage() {
             })}
           </div>
         </div>
+        </>
       )}
     </div>
     </div>

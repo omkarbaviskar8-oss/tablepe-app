@@ -176,6 +176,12 @@ button, a, select, input {
   background-clip: text;
   color: transparent;
 }
+.tp-rift-wm-premium {
+  background: linear-gradient(180deg, #b45309 0%, #f59e0b 38%, #fde047 72%, #fefce8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
 .tp-rift-wm-diary {
   background: linear-gradient(180deg, #0ea5e9 0%, #10b981 42%, #84cc16 78%, #ecfccb 100%);
   -webkit-background-clip: text;
