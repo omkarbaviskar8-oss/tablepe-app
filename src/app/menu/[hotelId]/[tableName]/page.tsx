@@ -246,12 +246,6 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       .on("postgres_changes", { event: "*", schema: "public", table: "menu_items", filter: `hotel_id=eq.${hotelId}` }, () => {
         supabase.from("menu_items").select("*").eq("hotel_id", hotelId).then(({ data }) => data && setMenu(data));
       })
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "hotel_tables", filter: `hotel_id=eq.${hotelId}` }, (p) => {
-        const row = p.new as any;
-        if (row && row.table_name === tableName && row.status === "free") {
-          resetMenuSession();
-        }
-      })
       .subscribe();
 
     const onVisible = () => {
@@ -322,7 +316,9 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     }
     if (ts > lastHandledResetRef.current) {
       lastHandledResetRef.current = ts;
-      resetMenuSession();
+      if (order?.pay_status !== "paid") {
+        resetMenuSession();
+      }
     }
   }, [hotel?.settings?.tableResetAt?.[tableName], hotel, tableName]);
 
