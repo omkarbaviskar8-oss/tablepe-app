@@ -266,6 +266,20 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     QRCode.toDataURL(upiUri, { width: 260, margin: 1 }).then(setUpiQr);
   }, [onlineTimer, perPerson, hotel, order]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      let did = localStorage.getItem("tp_device_id");
+      if (!did) {
+        did = "TP-" + Math.random().toString(36).slice(2, 8).toUpperCase() + "-" + Date.now().toString(36).slice(-4).toUpperCase();
+        localStorage.setItem("tp_device_id", did);
+      }
+      setDeviceId(did);
+      const savedName = localStorage.getItem("tp_cust_name");
+      if (savedName) setCustName(savedName);
+    } catch {}
+  }, []);
+
   if (hotelNotFound) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
@@ -349,19 +363,6 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     setCart(updated);
   }
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      let did = localStorage.getItem("tp_device_id");
-      if (!did) {
-        did = "TP-" + Math.random().toString(36).slice(2, 8).toUpperCase() + "-" + Date.now().toString(36).slice(-4).toUpperCase();
-        localStorage.setItem("tp_device_id", did);
-      }
-      setDeviceId(did);
-      const savedName = localStorage.getItem("tp_cust_name");
-      if (savedName) setCustName(savedName);
-    } catch {}
-  }, []);
 
   function calcDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number) {
     const R = 6371000;
