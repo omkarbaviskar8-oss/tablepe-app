@@ -114,6 +114,8 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const [showPublicShift, setShowPublicShift] = useState(false);
   const [publicShiftTarget, setPublicShiftTarget] = useState("");
   const [tableFreedNotice, setTableFreedNotice] = useState(false);
+  const [showMenuInfo, setShowMenuInfo] = useState(false);
+  const [openMenuInfoIdx, setOpenMenuInfoIdx] = useState<number | null>(0);
   const initialResetSeenRef = useRef<number | null>(null);
   const lastHandledResetRef = useRef<number>(0);
 
@@ -801,7 +803,61 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       })()}
 
       <RiftSplash variant="hotel" />
-      {tableFreedNotice && (
+      {showMenuInfo && (
+        <div className="fixed inset-0 z-[72] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3.5" onClick={() => setShowMenuInfo(false)}>
+          <div className={`rounded-3xl max-w-sm w-full max-h-[82vh] flex flex-col overflow-hidden shadow-2xl border ${isDark ? "bg-slate-950 border-sky-400/35 text-white" : "bg-slate-50 border-purple-200 text-gray-900"}`} onClick={(e) => e.stopPropagation()}>
+            <div className={`bg-gradient-to-r ${THEME_GRADIENTS[hotel.theme] || THEME_GRADIENTS.emerald} text-white p-4 flex items-center justify-between`}>
+              <div>
+                <h2 className="font-black text-base">ℹ️ मेनू कसा वापरायचा?</h2>
+                <p className="text-[11px] text-white/85">प्रत्येक बॉक्सवर टॅप करून माहिती पहा</p>
+              </div>
+              <button onClick={() => setShowMenuInfo(false)} className="bg-white/20 text-white font-black px-2.5 py-1 rounded-xl text-xs">✕</button>
+            </div>
+            <div className="p-3.5 overflow-y-auto space-y-2 text-xs">
+              {[
+                ["🍽️", "ऑर्डर कशी करावी?", "आवडत्या डिशवर + Full किंवा + Half दाबून कार्टमध्ये जोडा. खालील कार्ट बारवर टॅप करून 'ऑर्डर बुक करा' दाबा."],
+                ["💧", "पाणी व वेटर सर्व्हिस", "वरच्या बॉक्समधून आवाज न देता एका टॅपवर पाणी, नॅपकिन, चमचा किंवा बिल मागवता येते."],
+                ["🌶️", "तिखट लेव्हल व पार्सल", "प्रत्येक डिशवर कमी/मध्यम/झणझणीत तिखट आणि वेगळे पार्सल (📦) पर्याय निवडता येतो."],
+                ["🎟️", "कूपन व बिल स्प्लिट", "ऑर्डर कन्फर्म झाल्यावर डिस्काउंट कूपन लावा किंवा १ ते ८ जणांमध्ये बिल समान वाटून पहा."],
+                ["💳", "Cash / Online पेमेंट", "तुम्ही रोख (Cash) किंवा UPI (PhonePe / GPay / QR) ने थेट मोबाईलवरून पेमेंट करू शकता."],
+                ["⭐", "WhatsApp बिल व रेटिंग", "पेमेंटनंतर WhatsApp नंबर टाकून Bill PDF घ्या आणि स्टार रेटिंग द्या."],
+              ].map(([ico, ttl, desc], idx) => {
+                const open = openMenuInfoIdx === idx;
+                return (
+                  <button
+                    key={ttl}
+                    type="button"
+                    onClick={() => setOpenMenuInfoIdx(open ? null : idx)}
+                    className={`w-full text-left rounded-2xl border overflow-hidden transition-all ${
+                      open
+                        ? isDark
+                          ? "bg-slate-900 border-sky-400/60 shadow-lg"
+                          : "bg-gradient-to-br from-purple-50 to-white border-purple-400 shadow"
+                        : isDark
+                        ? "bg-slate-900/70 border-slate-700"
+                        : "bg-white border-gray-200"
+                    }`}
+                  >
+                    <div className="px-3 py-2.5 flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 font-extrabold text-xs">
+                        <span className="text-base">{ico}</span>
+                        {ttl}
+                      </span>
+                      <span className={`text-[10px] font-black transition-transform ${open ? "rotate-180 text-purple-500" : "opacity-60"}`}>▾</span>
+                    </div>
+                    {open && (
+                      <div className={`px-3 pb-3 pt-1 text-[11px] leading-relaxed border-t ${isDark ? "border-slate-800 text-slate-300" : "border-purple-100 text-gray-700"}`}>
+                        {desc}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+            {tableFreedNotice && (
         <div className="fixed inset-0 z-[75] bg-slate-950/90 backdrop-blur-md text-white flex items-center justify-center p-6 text-center">
           <div className="bg-slate-900 border border-sky-400/40 rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
             <div className="text-4xl">🔄</div>
@@ -1028,7 +1084,16 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                 <p className="text-[11px] text-white/85">{t.scanSub}</p>
               </div>
             </div>
-            <span className="shrink-0 bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 font-black px-3.5 py-1.5 rounded-2xl text-xs shadow-md">🪑 {tableName}</span>
+            <div className="flex flex-col items-end gap-1.5 shrink-0">
+              <span className="bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 font-black px-3.5 py-1 rounded-2xl text-xs shadow-md">🪑 {tableName}</span>
+              <button
+                type="button"
+                onClick={() => { setOpenMenuInfoIdx(0); setShowMenuInfo(true); }}
+                className="bg-white/20 hover:bg-white/30 text-white border border-white/30 font-extrabold px-2.5 py-0.5 rounded-xl text-[10px] backdrop-blur-sm"
+              >
+                ℹ️ माहिती
+              </button>
+            </div>
           </div>
           {vipActive && <p className="text-xs font-extrabold text-amber-200 mt-1">🥂 VIP / AC केबिन मेनू {vipPct > 0 ? `(+${vipPct}% AC दर)` : ""}</p>}
           {isPreOrderMode && (

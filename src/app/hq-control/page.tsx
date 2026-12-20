@@ -35,7 +35,7 @@ export default function HQControlPage() {
   const [plan, setPlan] = useState("silver");
   const [theme, setTheme] = useState("slate");
   const [toast, setToast] = useState("");
-  const [hqTab, setHqTab] = useState<"hotels" | "shops">("hotels");
+  const [hqTab, setHqTab] = useState<"hotels" | "shops" | "notifications">("hotels");
   const [shopName, setShopName] = useState("");
   const [shopOwner, setShopOwner] = useState("");
   const [shopPin, setShopPin] = useState("");
@@ -167,6 +167,30 @@ export default function HQControlPage() {
 
   const hotelList = hotels.filter((h) => h.settings?.portalType !== "shop");
   const shopList = hotels.filter((h) => h.settings?.portalType === "shop");
+  const allReports = hotels
+    .flatMap((h) =>
+      ((h.settings?.reports || []) as any[]).map((r: any) => ({
+        ...r,
+        _hotelId: h.id,
+        _hotelName: r.hotelName || h.name,
+      }))
+    )
+    .sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0));
+  const unreadReportsCount = allReports.filter((r) => r.status !== "resolved").length;
+
+  async function updateReportStatus(hotelId: string, reportId: string, nextStatus: "new" | "resolved" | "delete") {
+    const target = hotels.find((x) => x.id === hotelId);
+    if (!target) return;
+    const prev = (target.settings?.reports || []) as any[];
+    const nextReports =
+      nextStatus === "delete"
+        ? prev.filter((r: any) => r.id !== reportId)
+        : prev.map((r: any) => (r.id === reportId ? { ...r, status: nextStatus } : r));
+    await supabase.from("hotels").update({ settings: { ...(target.settings || {}), reports: nextReports } }).eq("id", hotelId);
+    setToast(nextStatus === "delete" ? "नोटिफिकेशन डिलीट केले 🗑️" : nextStatus === "resolved" ? "तक्रार पूर्ण (Resolved) केली ✅" : "पुन्हा उघडली 🔄");
+    setTimeout(() => setToast(""), 2000);
+    loadHotels();
+  }
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
 
@@ -207,7 +231,7 @@ export default function HQControlPage() {
           <h1 className="text-xl font-extrabold">⚙️ HQ Control (Hidden Founder Panel)</h1>
           <p className="text-xs text-slate-300">हॉटेल्स व दुकान डायरी — स्वतंत्र On/Off चावी आणि PIN कंट्रोल</p>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           <button
             onClick={() => setHqTab("hotels")}
             className={`py-2.5 rounded-xl text-xs font-black transition ${hqTab === "hotels" ? "bg-amber-400 text-slate-950 shadow" : "bg-white/10 text-white"}`}
@@ -218,12 +242,74 @@ export default function HQControlPage() {
             onClick={() => setHqTab("shops")}
             className={`py-2.5 rounded-xl text-xs font-black transition ${hqTab === "shops" ? "bg-lime-400 text-slate-950 shadow" : "bg-white/10 text-white"}`}
           >
-            📒 दुकान डायरी ({shopList.length})
+            📒 दुकान ({shopList.length})
+          </button>
+          <button
+            onClick={() => setHqTab("notifications")}
+            className={`py-2.5 rounded-xl text-xs font-black transition relative ${hqTab === "notifications" ? "bg-rose-500 text-white shadow" : "bg-white/10 text-white"}`}
+          >
+            🔔 नोटिफिकेशन {unreadReportsCount > 0 && <span className="ml-1 inline-block bg-red-600 text-white text-[10px] px-1.5 py-0.2 rounded-full border border-white/40">{unreadReportsCount}</span>}
           </button>
         </div>
       </div>
 
-      {hqTab === "shops" ? (
+      {hqTab === "notifications" ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between bg-white rounded-2xl p-3.5 border text-gray-900">
+            <div>
+              <h2 className="font-black text-sm">🔔 आलेल्या तक्रारी व रिपोर्ट्स</h2>
+              <p className="text-[11px] text-gray-500">हॉटेलचे नाव, तक्रार, दिवस, तारीख व वेळेसह</p>
+            </div>
+            <button onClick={loadHotels} className="bg-slate-900 text-white text-xs font-bold px-3 py-1.5 rounded-xl">🔄 रिफ्रेश</button>
+          </div>
+          {allReports.length === 0 ? (
+            <div className="bg-white rounded-2xl p-8 border text-center text-gray-500 text-sm font-bold">
+              ✅ सध्या कोणतीही नवीन तक्रार किंवा रिपोर्ट नाही.
+            </div>
+          ) : (
+            allReports.map((r) => (
+              <div
+                key={r.id}
+                className={`rounded-2xl p-4 border-2 space-y-2.5 shadow-sm ${
+                  r.status === "resolved"
+                    ? "bg-gray-50 border-gray-200 opacity-80"
+                    : "bg-white border-amber-300"
+                }`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-black text-sm text-gray-900">🏨 {r._hotelName}</span>
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200">{r.category || "तक्रार"}</span>
+                    </div>
+                    <p className="text-[11px] text-gray-500 mt-0.5">
+                      📅 {r.day ? `${r.day}, ` : ""}{r.date || "—"} • ⏰ {r.time || "—"}
+                    </p>
+                  </div>
+                  <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full ${r.status === "resolved" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"}`}>
+                    {r.status === "resolved" ? "✅ पूर्ण झाले" : "⚠️ नवीन"}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-800 bg-slate-50 border rounded-xl p-3 leading-relaxed whitespace-pre-wrap">{r.text}</p>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => updateReportStatus(r._hotelId, r.id, r.status === "resolved" ? "new" : "resolved")}
+                    className={`flex-1 py-2 rounded-xl text-xs font-extrabold ${r.status === "resolved" ? "bg-amber-100 text-amber-900" : "bg-emerald-600 text-white"}`}
+                  >
+                    {r.status === "resolved" ? "🔄 पुन्हा उघडा" : "✅ पूर्ण झाले (Resolve)"}
+                  </button>
+                  <button
+                    onClick={() => updateReportStatus(r._hotelId, r.id, "delete")}
+                    className="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-red-50 text-red-700 border border-red-200"
+                  >
+                    🗑️
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : hqTab === "shops" ? (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl p-4 border grid grid-cols-1 sm:grid-cols-4 gap-2 text-gray-900">
             <input value={shopName} onChange={(e) => setShopName(e.target.value)} placeholder="दुकानाचे नाव" className="border rounded-xl px-3 py-2 text-xs bg-white text-gray-900" />
