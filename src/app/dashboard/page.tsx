@@ -62,6 +62,8 @@ export default function HotelDashboardPage() {
 
   const [tab, setTab] = useState<TabKey>("live");
   const [orderSubTab, setOrderSubTab] = useState<"menu" | "parcel">("menu");
+  const [orderViewMode, setOrderViewMode] = useState<"list" | "kitchen">("list");
+  const [settingsSubTab, setSettingsSubTab] = useState<"security" | "payment" | "features" | "offers" | "staff">("security");
   const [showAllOrders, setShowAllOrders] = useState(false);
   const [expandedOrderIds, setExpandedOrderIds] = useState<Record<string, boolean>>({});
   const [orders, setOrders] = useState<any[]>([]);
@@ -642,8 +644,10 @@ export default function HotelDashboardPage() {
     await supabase.from("hotel_tables").update({ status: "free" }).eq("hotel_id", hotel.id).eq("table_name", tableName);
     const nextLocks = { ...(hotel.settings?.activeTableLocks || {}) };
     if (nextLocks[tableName]) delete nextLocks[tableName];
+    const nextSharedCarts = { ...(hotel.settings?.sharedCarts || {}) };
+    if (nextSharedCarts[tableName]) delete nextSharedCarts[tableName];
     const nextResetAt = { ...(hotel.settings?.tableResetAt || {}), [tableName]: Date.now() };
-    await updateHotelSettings({ activeTableLocks: nextLocks, tableResetAt: nextResetAt });
+    await updateHotelSettings({ activeTableLocks: nextLocks, sharedCarts: nextSharedCarts, tableResetAt: nextResetAt });
     if ((typeof hotel.settings?.premiumEnabled === "boolean" ? hotel.settings.premiumEnabled : Boolean(hotel.settings?.premiumUnlocked?.auditLog)) && hotel.settings?.premiumActive?.auditLog) {
       const logs = [{ time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), date: todayStr, actor: isManagerMode ? "Manager" : "Owner", action: `${tableName} मोकळा / Paid (Cash)` }, ...(hotel.settings?.auditLogs || [])].slice(0, 50);
       await updateHotelSettings({ auditLogs: logs });
@@ -1623,7 +1627,96 @@ export default function HotelDashboardPage() {
               <div className={`rounded-2xl p-4 border space-y-3 ${cardCls}`}>
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <h2 className="font-extrabold text-base">आजच्या ऑर्डर्स ({todayOrders.length})</h2>
+                  <div className="flex bg-slate-100 rounded-xl p-1 gap-1 border">
+                    <button
+                      onClick={() => setOrderViewMode("list")}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all ${
+                        orderViewMode === "list" ? "bg-slate-900 text-white shadow" : "text-gray-700 hover:bg-white"
+                      }`}
+                    >
+                      📋 लिस्ट
+                    </button>
+                    <button
+                      onClick={() => setOrderViewMode("kitchen")}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all ${
+                        orderViewMode === "kitchen" ? "bg-orange-500 text-white shadow" : "text-gray-700 hover:bg-white"
+                      }`}
+                    >
+                      🍳 किचन बोर्ड (Live)
+                    </button>
+                  </div>
                 </div>
+                {orderViewMode === "kitchen" && (() => {
+                  const roundMap: Record<string, number> = {};
+                  const tableCounters: Record<string, number> = {};
+                  [...todayOrders].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()).forEach((ord) => {
+                    const tn = ord.table_name || "Table";
+                    tableCounters[tn] = (tableCounters[tn] || 0) + 1;
+                    roundMap[ord.id] = tableCounters[tn];
+                  });
+                  const liveActive = activeOrders.filter((o) => o.status !== "cancelled" && o.status !== "completed");
+                  const cols = [
+                    { key: "pending", title: "1️⃣ नवीन (New)", bg: "bg-amber-50 border-amber-300", badge: "bg-amber-500 text-slate-950", next: "preparing", nextLabel: "बनवायला सुरू करा →" },
+                    { key: "preparing", title: "2️⃣ बनत आहे (Cooking)", bg: "bg-sky-50 border-sky-300", badge: "bg-sky-600 text-white", next: "ready", nextLabel: "तयार आहे ✅" },
+                    { key: "ready", title: "3️⃣ तयार (Ready)", bg: "bg-emerald-50 border-emerald-300", badge: "bg-emerald-600 text-white", next: "completed", nextLabel: "Serve / पूर्ण ✓" },
+                  ];
+                  return (
+                    <div className="grid md:grid-cols-3 gap-3 pt-1">
+                      {cols.map((col) => {
+                        const colOrders = liveActive.filter((o) => (o.status || "pending") === col.key);
+                        return (
+                          <div key={col.key} className={`rounded-2xl p-3 border-2 space-y-2.5 ${col.bg}`}>
+                            <div className="flex items-center justify-between">
+                              <span className="font-black text-xs text-gray-900">{col.title}</span>
+                              <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${col.badge}`}>{colOrders.length}</span>
+                            </div>
+                            {colOrders.length === 0 && (
+                              <p className="text-[11px] text-gray-500 italic py-4 text-center">कोणतीही ऑर्डर नाही</p>
+                            )}
+                            {colOrders.map((ko) => {
+                              const mins = Math.max(0, Math.floor((Date.now() - new Date(ko.created_at).getTime()) / 60000));
+                              return (
+                                <div key={ko.id} className="bg-white rounded-xl p-3 border shadow-sm space-y-2 text-gray-900">
+                                  <div className="flex items-center justify-between gap-1">
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                      <span className="font-black text-sm truncate">{ko.table_name}</span>
+                                      <span className="text-[10px] font-black bg-slate-900 text-amber-300 px-1.5 py-0.5 rounded-md shrink-0">
+                                        Round {roundMap[ko.id] || 1}
+                                      </span>
+                                    </div>
+                                    <span className="text-[10px] font-bold text-gray-500 shrink-0">{mins}m</span>
+                                  </div>
+                                  <div className="space-y-0.5 text-xs">
+                                    {(ko.items || []).map((it: any, ii: number) => (
+                                      <div key={ii} className="flex items-start justify-between gap-1">
+                                        <span className="font-bold">{it.qty}× {it.name}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                  {ko.cooking_note && (
+                                    <p className="text-[10px] bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 text-amber-900 font-semibold truncate">
+                                      {ko.cooking_note}
+                                    </p>
+                                  )}
+                                  <button
+                                    onClick={async () => {
+                                      await supabase.from("orders").update({ status: col.next }).eq("id", ko.id);
+                                      refreshAll(hotel.id);
+                                      showToast(`${ko.table_name} → ${col.next.toUpperCase()} ✅`);
+                                    }}
+                                    className="w-full bg-slate-900 hover:bg-emerald-700 text-white font-black text-xs py-2 rounded-xl transition-colors"
+                                  >
+                                    {col.nextLabel}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     onClick={() => { setOrderSubTab("menu"); setShowAllOrders(false); }}
@@ -1647,6 +1740,8 @@ export default function HotelDashboardPage() {
                   </button>
                 </div>
 
+                {orderViewMode === "list" && (
+                <>
                 {activeOrders.length === 0 && (
                   <p className={`text-sm ${mutedCls}`}>
                     {orderSubTab === "parcel" ? "आज अजून पार्सल ऑर्डर आलेली नाही." : "आज अजून टेबल मेनू ऑर्डर आलेली नाही."}
@@ -1747,7 +1842,9 @@ export default function HotelDashboardPage() {
                   })}
                 </div>
 
-                {activeOrders.length > 5 && (
+                </>
+                )}
+                {orderViewMode === "list" && activeOrders.length > 5 && (
                   <button
                     onClick={() => setShowAllOrders((v) => !v)}
                     className={`w-full py-2 rounded-xl text-xs font-black border ${darkMode ? "bg-slate-800 text-amber-300 border-slate-700" : "bg-gray-100 text-gray-800 border-gray-300"}`}
@@ -2085,379 +2182,508 @@ export default function HotelDashboardPage() {
         </div>
       )}
 
-      {tab === "settings" && (
-        <div key="tab-settings" className="tp-tab-enter space-y-4">
-          {/* 🛡️ GPS Guard & Anti-Fake Security (FREE / NORMAL) */}
-          <div className="bg-white rounded-2xl p-4 border-2 border-emerald-300 space-y-3 text-gray-900">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div>
-                <h2 className="font-extrabold text-base text-emerald-950">🛡️ GPS Guard व अँटी-फेक सुरक्षा (Free)</h2>
-                <p className="text-xs text-gray-600">घरी बसून फेक Dine-in ऑर्डर थांबवा — पार्सल ऑर्डरसाठी सूट राहील.</p>
+      {tab === "settings" && (() => {
+        const sCard = darkMode
+          ? "bg-slate-900/95 border border-slate-800 text-slate-100"
+          : "bg-white border border-slate-200 text-slate-900 shadow-sm";
+        const sRow = darkMode
+          ? "bg-slate-900/90 hover:bg-slate-800/60"
+          : "bg-white hover:bg-slate-50/80";
+        const sDivider = darkMode ? "divide-slate-800" : "divide-slate-100";
+        const sTitle = darkMode ? "text-white" : "text-slate-900";
+        const sMuted = darkMode ? "text-slate-400" : "text-slate-500";
+        const sInput = darkMode
+          ? "bg-slate-950 border-slate-700 text-white placeholder-slate-500 focus:border-emerald-500"
+          : "bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400 focus:border-emerald-600";
+        const sInlineBox = darkMode
+          ? "bg-slate-950/70 border border-slate-800"
+          : "bg-slate-50 border border-slate-200/80";
+        const sIconBg = darkMode
+          ? "bg-slate-800 border border-slate-700/80"
+          : "bg-slate-100 border border-slate-200/70";
+        const sSegWrap = darkMode
+          ? "bg-slate-900 border border-slate-800"
+          : "bg-slate-100 border border-slate-200";
+
+        const Toggle = ({ on, onClick }: { on: boolean; onClick: () => void }) => (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={on}
+            onClick={onClick}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 focus:outline-none ${
+              on ? "bg-emerald-500" : darkMode ? "bg-slate-700" : "bg-slate-300"
+            }`}
+          >
+            <span
+              className={`inline-block h-4.5 w-4.5 h-[18px] w-[18px] transform rounded-full bg-white shadow transition-transform duration-200 ${
+                on ? "translate-x-[22px]" : "translate-x-[3px]"
+              }`}
+            />
+          </button>
+        );
+
+        return (
+          <div key="tab-settings" className="tp-tab-enter space-y-3.5 pb-6">
+            {/* Sleek Segmented Sub-Tab Bar */}
+            <div className={`rounded-2xl p-1.5 ${sSegWrap}`}>
+              <div className="flex gap-1 overflow-x-auto no-scrollbar">
+                {[
+                  { key: "security", label: "🛡️ सुरक्षा" },
+                  { key: "payment", label: "💳 पेमेंट" },
+                  { key: "features", label: "⚙️ फीचर्स" },
+                  { key: "offers", label: "🎁 ऑफर्स" },
+                  { key: "staff", label: "👨‍🍳 स्टाफ" },
+                ].map((st) => {
+                  const active = settingsSubTab === st.key;
+                  return (
+                    <button
+                      key={st.key}
+                      onClick={() => setSettingsSubTab(st.key as any)}
+                      className={`shrink-0 flex-1 min-w-[76px] py-2 px-2.5 rounded-xl text-xs font-bold transition-all ${
+                        active
+                          ? darkMode
+                            ? "bg-emerald-500 text-slate-950 shadow-sm font-extrabold"
+                            : "bg-slate-900 text-white shadow-sm font-extrabold"
+                          : darkMode
+                          ? "text-slate-400 hover:text-white"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  );
+                })}
               </div>
-              <button
-                onClick={() => updateHotelSettings({ gpsGuardEnabled: !hotel.settings?.gpsGuardEnabled }, !hotel.settings?.gpsGuardEnabled ? "🛡️ GPS Guard चालू केले ✅" : "GPS Guard बंद केले")}
-                className={`px-4 py-2 rounded-xl text-xs font-black ${hotel.settings?.gpsGuardEnabled ? "bg-emerald-600 text-white shadow" : "bg-gray-200 text-gray-800"}`}
-              >
-                {hotel.settings?.gpsGuardEnabled ? "ON ✅" : "OFF"}
-              </button>
             </div>
-            <div className="grid sm:grid-cols-3 gap-2.5 text-xs">
-              <div className="space-y-1">
-                <label className="font-bold text-gray-700">रेडियस (अंतर मर्यादा)</label>
-                <select value={gpsRadiusInput} onChange={(e) => setGpsRadiusInput(e.target.value)} className="w-full border rounded-xl px-3 py-2 bg-gray-50 text-gray-900 font-bold">
-                  <option value="100">100 मीटर (लहान हॉटेल)</option>
-                  <option value="250">250 मीटर (मध्यम)</option>
-                  <option value="500">500 मीटर (शिफारस)</option>
-                  <option value="1000">1000 मीटर (मोठे कॅम्पस)</option>
-                </select>
+
+            {/* 1. सुरक्षा */}
+            {settingsSubTab === "security" && (
+              <div className="space-y-3">
+                <div className={`rounded-2xl overflow-hidden ${sCard}`}>
+                  <div className={`p-4 flex items-center justify-between gap-3 ${sRow}`}>
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0 ${sIconBg}`}>🤝</div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className={`text-sm font-extrabold ${sTitle}`}>Shared Table Cart & 4-Digit Code</h3>
+                          <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400">NEW</span>
+                        </div>
+                        <p className={`text-xs mt-0.5 leading-relaxed ${sMuted}`}>
+                          उशिरा आलेला मित्र 4-अंकी कोड टाकून त्याच टेबलच्या कार्टमध्ये जॉइन होतो व फेक ऑर्डर बंद होतात.
+                        </p>
+                      </div>
+                    </div>
+                    <Toggle
+                      on={hotel.settings?.sharedCartEnabled !== false}
+                      onClick={() => {
+                        const nextVal = hotel.settings?.sharedCartEnabled === false;
+                        updateHotelSettings({ sharedCartEnabled: nextVal }, nextVal ? "Shared Table Cart चालू ✅" : "Shared Table Cart बंद");
+                      }}
+                    />
+                  </div>
+                  <div className={`px-4 py-2.5 border-t text-[11px] font-semibold flex items-center justify-between ${darkMode ? "border-slate-800 bg-slate-950/50 text-slate-400" : "border-slate-100 bg-slate-50 text-slate-600"}`}>
+                    <span>सक्रिय शेअर्ड टेबल्स</span>
+                    <span className="font-extrabold text-emerald-500">{Object.keys(hotel.settings?.sharedCarts || {}).length} Active</span>
+                  </div>
+                </div>
+
+                <div className={`rounded-2xl p-4 space-y-3.5 ${sCard}`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0 ${sIconBg}`}>🛡️</div>
+                      <div className="min-w-0">
+                        <h3 className={`text-sm font-extrabold ${sTitle}`}>GPS Guard (Anti-Fake)</h3>
+                        <p className={`text-xs mt-0.5 ${sMuted}`}>घरी बसून फेक Dine-in ऑर्डर थांबवा. पार्सलसाठी सूट राहील.</p>
+                      </div>
+                    </div>
+                    <Toggle
+                      on={Boolean(hotel.settings?.gpsGuardEnabled)}
+                      onClick={() => updateHotelSettings({ gpsGuardEnabled: !hotel.settings?.gpsGuardEnabled }, !hotel.settings?.gpsGuardEnabled ? "GPS Guard चालू ✅" : "GPS Guard बंद")}
+                    />
+                  </div>
+
+                  <div className={`rounded-xl p-3 space-y-3 ${sInlineBox}`}>
+                    <div className="grid sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className={`text-[11px] font-bold block mb-1 ${sMuted}`}>रेडियस (अंतर मर्यादा)</label>
+                        <select value={gpsRadiusInput} onChange={(e) => setGpsRadiusInput(e.target.value)} className={`w-full border rounded-xl px-3 py-2 text-xs font-bold outline-none ${sInput}`}>
+                          <option value="100">100 मीटर (लहान हॉटेल)</option>
+                          <option value="250">250 मीटर (मध्यम)</option>
+                          <option value="500">500 मीटर (शिफारस)</option>
+                          <option value="1000">1000 मीटर (मोठे कॅम्पस)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className={`text-[11px] font-bold block mb-1 ${sMuted}`}>मोठी ऑर्डर अलर्ट मर्यादा (₹)</label>
+                        <input type="number" value={largeLimitInput} onChange={(e) => setLargeLimitInput(e.target.value)} placeholder="2000" className={`w-full border rounded-xl px-3 py-2 text-xs font-bold outline-none ${sInput}`} />
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <button disabled={gpsDetecting} onClick={detectHotelGps} className={`flex-1 text-xs font-bold py-2.5 rounded-xl border transition ${darkMode ? "bg-slate-800 border-slate-700 text-emerald-400 hover:bg-slate-700" : "bg-slate-900 border-slate-900 text-white hover:bg-slate-800"}`}>
+                        {gpsDetecting ? "लोकेशन शोधत आहे..." : "📍 Auto-Detect GPS"}
+                      </button>
+                      <button
+                        onClick={() => updateHotelSettings({ gpsRadius: Number(gpsRadiusInput || 500), largeOrderLimit: Number(largeLimitInput || 2000) }, "सुरक्षा सेटिंग सेव्ह झाली ✅")}
+                        className="px-5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold py-2.5 rounded-xl transition"
+                      >
+                        सेव्ह
+                      </button>
+                    </div>
+                    {hotel.settings?.gpsLat && hotel.settings?.gpsLng && (
+                      <div className={`flex flex-wrap items-center justify-between gap-2 text-[11px] pt-1 border-t ${darkMode ? "border-slate-800 text-slate-300" : "border-slate-200 text-slate-700"}`}>
+                        <span className="font-mono">📍 {hotel.settings.gpsLat}, {hotel.settings.gpsLng}</span>
+                        {hotel.settings?.gpsAccuracy !== undefined && (
+                          <span className={`font-bold px-2 py-0.5 rounded-full text-[10px] ${Number(hotel.settings.gpsAccuracy) <= 50 ? "bg-emerald-500/20 text-emerald-400" : Number(hotel.settings.gpsAccuracy) <= 150 ? "bg-amber-500/20 text-amber-400" : "bg-red-500/20 text-red-400"}`}>
+                            ±{hotel.settings.gpsAccuracy}m
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
-              <div className="space-y-1">
-                <label className="font-bold text-gray-700">मोठी ऑर्डर अलर्ट मर्यादा (₹)</label>
-                <input type="number" value={largeLimitInput} onChange={(e) => setLargeLimitInput(e.target.value)} placeholder="2000" className="w-full border rounded-xl px-3 py-2 bg-gray-50 text-gray-900 font-bold" />
+            )}
+
+            {/* 2. पेमेंट */}
+            {settingsSubTab === "payment" && (
+              <div className={`rounded-2xl p-4 space-y-4 ${sCard}`}>
+                <div>
+                  <h3 className={`text-sm font-extrabold ${sTitle}`}>💳 पेमेंट, UPI QR व Google Sheet</h3>
+                  <p className={`text-xs mt-0.5 ${sMuted}`}>ऑनलाइन पेमेंट आणि रिपोर्ट सिंकची सेटिंग.</p>
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <label className={`text-[11px] font-bold block mb-1 ${sMuted}`}>UPI ID</label>
+                    <input value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="उदा. 9876543210@ybl" className={`w-full border rounded-xl px-3 py-2.5 text-xs font-semibold outline-none ${sInput}`} />
+                  </div>
+                  <div>
+                    <label className={`text-[11px] font-bold block mb-1 ${sMuted}`}>Google Sheet Auto-Sync URL</label>
+                    <input value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="https://script.google.com/macros/s/..." className={`w-full border rounded-xl px-3 py-2.5 text-xs font-semibold outline-none ${sInput}`} />
+                  </div>
+                  <div className={`rounded-xl p-3 space-y-2 ${sInlineBox}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`text-xs font-bold ${sTitle}`}>📸 हॉटेलचा UPI Scanner QR</span>
+                      {upiScannerImg && (
+                        <button type="button" onClick={() => setUpiScannerImg("")} className="text-[11px] font-bold text-red-400 hover:text-red-300">
+                          काढा
+                        </button>
+                      )}
+                    </div>
+                    <p className={`text-[11px] ${sMuted}`}>PhonePe / GPay / Paytm बिझनेस QR फोटो अपलोड करा.</p>
+                    <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && handleUpiScannerUpload(e.target.files[0])} className={`w-full border rounded-xl px-3 py-2 text-xs ${sInput}`} />
+                    {upiScannerImg && (
+                      <img src={upiScannerImg} alt="Hotel UPI Scanner" className="w-32 h-32 object-contain rounded-xl border border-slate-200 bg-white p-1.5" />
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex gap-2 pt-1">
+                  <button onClick={saveSettings} className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-2.5 rounded-xl text-xs transition">सेव्ह करा</button>
+                  <button onClick={() => exportCsv(true)} className={`px-4 font-bold py-2.5 rounded-xl text-xs border transition ${darkMode ? "bg-slate-800 border-slate-700 text-white hover:bg-slate-700" : "bg-slate-100 border-slate-200 text-slate-900 hover:bg-slate-200"}`}>
+                    📥 CSV रिपोर्ट
+                  </button>
+                </div>
               </div>
-              <div className="flex items-end gap-1.5">
-                <button
-                  disabled={gpsDetecting}
-                  onClick={detectHotelGps}
-                  className="flex-1 bg-slate-900 text-lime-300 font-black py-2 rounded-xl"
-                >
-                  {gpsDetecting ? "शोधत आहे..." : "📍 Auto-Detect GPS"}
-                </button>
-                <button
-                  onClick={() => updateHotelSettings({ gpsRadius: Number(gpsRadiusInput || 500), largeOrderLimit: Number(largeLimitInput || 2000) }, "सुरक्षा सेटिंग सेव्ह झाली ✅")}
-                  className="px-3 bg-emerald-700 text-white font-black py-2 rounded-xl"
-                >
-                  सेव्ह
-                </button>
+            )}
+
+            {/* 3. फीचर्स (Clean Grouped List — Apple / Linear Style) */}
+            {settingsSubTab === "features" && (
+              <div className="space-y-3">
+                <div className={`rounded-2xl overflow-hidden ${sCard}`}>
+                  <div className={`px-4 py-3 border-b ${darkMode ? "border-slate-800" : "border-slate-100"}`}>
+                    <h3 className={`text-sm font-extrabold ${sTitle}`}>मेनू व ऑर्डरिंग फीचर्स</h3>
+                    <p className={`text-[11px] mt-0.5 ${sMuted}`}>हवं ते फीचर चालू किंवा बंद करा — सेटिंग खाली लगेच उघडेल.</p>
+                  </div>
+
+                  <div className={`divide-y ${sDivider}`}>
+                    {OPTIONAL_FEATURES.filter((f) => f.plans.includes(hotel.plan || "silver") && f.key !== "couponsEnabled" && f.key !== "waiterLog").map((f) => {
+                      const defaultOn = ["waterService", "serviceBtns", "cookingNote", "upiLink", "wifi"].includes(f.key);
+                      const isOn = hotel.settings?.[f.key] !== undefined ? Boolean(hotel.settings[f.key]) : defaultOn;
+                      return (
+                        <div key={f.key} className={`px-4 py-3.5 transition-colors ${sRow}`}>
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-start gap-3 min-w-0">
+                              <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0 mt-0.5 ${sIconBg}`}>
+                                {f.icon}
+                              </div>
+                              <div className="min-w-0">
+                                <h4 className={`text-[13px] font-bold leading-snug ${sTitle}`}>{f.title}</h4>
+                                <p className={`text-[11px] mt-0.5 leading-snug ${sMuted}`}>{f.desc}</p>
+                              </div>
+                            </div>
+                            <Toggle on={isOn} onClick={() => toggleOptionalFeature(f.key)} />
+                          </div>
+
+                          {isOn && f.key === "wifi" && (
+                            <div className={`mt-3 ml-12 rounded-xl p-2.5 flex gap-2 items-center ${sInlineBox}`}>
+                              <input value={wifiPass} onChange={(e) => setWifiPass(e.target.value)} placeholder="WiFi पासवर्ड" className={`flex-1 min-w-0 border rounded-lg px-3 py-1.5 text-xs font-semibold outline-none ${sInput}`} />
+                              <button onClick={saveSettings} className="shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs">सेव्ह</button>
+                            </div>
+                          )}
+
+                          {isOn && f.key === "review" && (
+                            <div className={`mt-3 ml-12 rounded-xl p-2.5 flex gap-2 items-center ${sInlineBox}`}>
+                              <input value={reviewUrl} onChange={(e) => setReviewUrl(e.target.value)} placeholder="Google Review लिंक" className={`flex-1 min-w-0 border rounded-lg px-3 py-1.5 text-xs font-semibold outline-none ${sInput}`} />
+                              <button onClick={saveSettings} className="shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs">सेव्ह</button>
+                            </div>
+                          )}
+
+                          {isOn && f.key === "timeMenu" && (
+                            <div className={`mt-3 ml-12 rounded-xl p-2.5 space-y-2 ${sInlineBox}`}>
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className={`font-bold ${sTitle}`}>🌅 सकाळ</span>
+                                  <div className="flex gap-1 items-center">
+                                    <input type="time" value={slotMorningStart} onChange={(e) => setSlotMorningStart(e.target.value)} className={`border rounded px-1 py-0.5 text-[10px] ${sInput}`} />
+                                    <input type="time" value={slotMorningEnd} onChange={(e) => setSlotMorningEnd(e.target.value)} className={`border rounded px-1 py-0.5 text-[10px] ${sInput}`} />
+                                  </div>
+                                </div>
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className={`font-bold ${sTitle}`}>☀️ दुपार</span>
+                                  <div className="flex gap-1 items-center">
+                                    <input type="time" value={slotNoonStart} onChange={(e) => setSlotNoonStart(e.target.value)} className={`border rounded px-1 py-0.5 text-[10px] ${sInput}`} />
+                                    <input type="time" value={slotNoonEnd} onChange={(e) => setSlotNoonEnd(e.target.value)} className={`border rounded px-1 py-0.5 text-[10px] ${sInput}`} />
+                                  </div>
+                                </div>
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className={`font-bold ${sTitle}`}>🌙 रात्र</span>
+                                  <div className="flex gap-1 items-center">
+                                    <input type="time" value={slotNightStart} onChange={(e) => setSlotNightStart(e.target.value)} className={`border rounded px-1 py-0.5 text-[10px] ${sInput}`} />
+                                    <input type="time" value={slotNightEnd} onChange={(e) => setSlotNightEnd(e.target.value)} className={`border rounded px-1 py-0.5 text-[10px] ${sInput}`} />
+                                  </div>
+                                </div>
+                              </div>
+                              <button onClick={saveSettings} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-1.5 rounded-lg text-xs">टायमिंग सेव्ह करा</button>
+                            </div>
+                          )}
+
+                          {isOn && f.key === "tableTransfer" && (
+                            <div className={`mt-3 ml-12 rounded-xl px-3 py-2 flex items-center justify-between gap-2 ${sInlineBox}`}>
+                              <span className={`text-[11px] font-semibold ${sTitle}`}>ग्राहकांना मेनूवर टेबल बदलण्याची परवानगी</span>
+                              <Toggle
+                                on={Boolean(hotel.settings?.tableTransferPublic)}
+                                onClick={() => updateHotelSettings({ tableTransferPublic: !hotel.settings?.tableTransferPublic }, !hotel.settings?.tableTransferPublic ? "पब्लिक टेबल शिफ्ट चालू ✅" : "पब्लिक टेबल शिफ्ट बंद")}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Festival Theme Selector */}
+                <div className={`rounded-2xl p-4 space-y-3 ${sCard}`}>
+                  <div>
+                    <h3 className={`text-sm font-extrabold ${sTitle}`}>🎊 सण थीम (Festival Ambience)</h3>
+                    <p className={`text-[11px] mt-0.5 ${sMuted}`}>मेनूवर सणाचे अ‍ॅनिमेटेड इफेक्ट्स निवडा.</p>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { key: "none", label: "बंद" },
+                      { key: "diwali", label: "🪔 दिवाळी" },
+                      { key: "winter", label: "❄️ थंडी" },
+                      { key: "ganesh", label: "🌺 गणेशोत्सव" },
+                      { key: "christmas", label: "🎄 ख्रिसमस" },
+                      { key: "newyear", label: "✨ न्यू इयर" },
+                    ].map((ft) => {
+                      const active = (hotel.settings?.festivalTheme || "none") === ft.key;
+                      return (
+                        <button
+                          key={ft.key}
+                          onClick={() => updateHotelSettings({ festivalTheme: ft.key }, ft.key === "none" ? "सण थीम बंद केली" : `${ft.label} थीम चालू ✅`)}
+                          className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all ${
+                            active
+                              ? "bg-emerald-600 text-white border-emerald-500 shadow-sm"
+                              : darkMode
+                              ? "bg-slate-800/70 text-slate-300 border-slate-700 hover:bg-slate-800"
+                              : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                          }`}
+                        >
+                          {ft.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
-            </div>
-            {hotel.settings?.gpsLat && hotel.settings?.gpsLng && (
-              <div className="flex flex-wrap items-center gap-2 text-[11px] bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
-                <span className="font-bold text-emerald-900">📍 सेव्ह केलेले लोकेशन: {hotel.settings.gpsLat}, {hotel.settings.gpsLng}</span>
-                {hotel.settings?.gpsAccuracy !== undefined && (
-                  <span
-                    className={`font-black px-2 py-0.5 rounded-full ${
-                      Number(hotel.settings.gpsAccuracy) <= 50
-                        ? "bg-emerald-600 text-white"
-                        : Number(hotel.settings.gpsAccuracy) <= 150
-                        ? "bg-amber-400 text-slate-950"
-                        : "bg-red-600 text-white"
-                    }`}
-                  >
-                    ±{hotel.settings.gpsAccuracy}m अचूकता
-                  </span>
+            )}
+
+            {/* 4. ऑफर्स */}
+            {settingsSubTab === "offers" && (
+              <div className="space-y-3">
+                <div className={`rounded-2xl p-4 space-y-3 ${sCard}`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0 ${sIconBg}`}>✨</div>
+                      <div>
+                        <h3 className={`text-sm font-extrabold ${sTitle}`}>आजची खास ऑफर (Promo)</h3>
+                        <p className={`text-[11px] mt-0.5 ${sMuted}`}>मेनूवर ऑफर बॅनर दाखवा.</p>
+                      </div>
+                    </div>
+                    <Toggle on={Boolean(hotel.promo_ad?.enabled)} onClick={togglePromoFeature} />
+                  </div>
+                  {Boolean(hotel.promo_ad?.enabled) && (
+                    <div className={`rounded-xl p-2.5 flex gap-2 items-center ${sInlineBox}`}>
+                      <input value={promoText} onChange={(e) => setPromoText(e.target.value)} placeholder="उदा. आजच्या थाळीवर 10% सूट!" className={`flex-1 min-w-0 border rounded-lg px-3 py-1.5 text-xs font-semibold outline-none ${sInput}`} />
+                      <button onClick={saveSettings} className="shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs">सेव्ह</button>
+                    </div>
+                  )}
+                </div>
+
+                {OPTIONAL_FEATURES.filter((f) => f.key === "couponsEnabled" && f.plans.includes(hotel.plan || "silver")).map((f) => {
+                  const isOn = Boolean(hotel.settings?.couponsEnabled);
+                  return (
+                    <div key={f.key} className={`rounded-2xl p-4 space-y-3 ${sCard}`}>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0 ${sIconBg}`}>{f.icon}</div>
+                          <div>
+                            <h3 className={`text-sm font-extrabold ${sTitle}`}>{f.title}</h3>
+                            <p className={`text-[11px] mt-0.5 ${sMuted}`}>{f.desc}</p>
+                          </div>
+                        </div>
+                        <Toggle on={isOn} onClick={() => toggleOptionalFeature("couponsEnabled")} />
+                      </div>
+                      {isOn && (
+                        <div className={`rounded-xl p-3 space-y-2.5 ${sInlineBox}`}>
+                          <div className="flex gap-2">
+                            <input value={cpCode} onChange={(e) => setCpCode(e.target.value.toUpperCase())} placeholder="कोड (SAVE10)" className={`flex-1 min-w-0 border rounded-lg px-3 py-1.5 text-xs font-bold outline-none ${sInput}`} />
+                            <input type="number" value={cpPct} onChange={(e) => setCpPct(e.target.value)} placeholder="%" className={`w-16 border rounded-lg px-2 py-1.5 text-xs font-bold outline-none ${sInput}`} />
+                            <button
+                              onClick={async () => {
+                                if (!cpCode.trim() || !cpPct) return;
+                                const nextCoupons = [...coupons, { code: cpCode.trim().toUpperCase(), percent: Number(cpPct) }];
+                                await updateHotelSettings({ coupons: nextCoupons }, "कूपन कोड जोडला ✅");
+                                setCpCode(""); setCpPct("");
+                              }}
+                              className="shrink-0 bg-purple-600 hover:bg-purple-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs"
+                            >
+                              + जोडा
+                            </button>
+                          </div>
+                          {coupons.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {coupons.map((cp: any) => (
+                                <span key={cp.code} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${darkMode ? "bg-purple-950/50 border-purple-700 text-purple-200" : "bg-purple-50 border-purple-200 text-purple-900"}`}>
+                                  {cp.code} ({cp.percent}%)
+                                  <button onClick={() => updateHotelSettings({ coupons: coupons.filter((x: any) => x.code !== cp.code) }, "कूपन काढला")} className="text-red-400 font-black">✕</button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {isGoldOrDiamond && (
+                  <div className={`rounded-2xl p-4 space-y-3 ${sCard}`}>
+                    <div>
+                      <h3 className={`text-sm font-extrabold ${sTitle}`}>📲 WhatsApp ग्राहक यादी ({crmCustomers.length})</h3>
+                      <p className={`text-[11px] mt-0.5 ${sMuted}`}>थेट ग्राहकांना ऑफर मेसेज पाठवा.</p>
+                    </div>
+                    {crmCustomers.length === 0 ? (
+                      <p className={`text-xs ${sMuted}`}>अजून कोणताही WhatsApp नंबर सेव्ह नाही.</p>
+                    ) : (
+                      <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                        {crmCustomers.map((c) => (
+                          <div key={c.phone} className={`rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-2 ${sInlineBox}`}>
+                            <div className="min-w-0">
+                              <span className={`font-bold ${sTitle}`}>📞 {c.phone}</span>
+                              <span className={`ml-2 text-[11px] ${sMuted}`}>{c.visits}× • ₹{c.spent}</span>
+                            </div>
+                            <a
+                              href={`https://wa.me/91${c.phone}?text=${encodeURIComponent(`नमस्कार! ${hotel.name} कडून खास ऑफर — पुन्हा नक्की भेट द्या!`)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="shrink-0 bg-emerald-600 text-white font-bold px-2.5 py-1 rounded-lg text-[11px]"
+                            >
+                              पाठवा
+                            </a>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             )}
-          </div>
-          <div className="bg-white rounded-2xl p-4 border space-y-3">
-            <h2 className="font-extrabold text-base text-gray-900">💳 पेमेंट, UPI Scanner व Google Sheet</h2>
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-sm font-bold text-gray-700">UPI ID (ऑनलाइन पेमेंटसाठी)</label>
-                <input value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="उदा. 9876543210@ybl" className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white mt-1" />
-              </div>
-              <div>
-                <label className="text-sm font-bold text-gray-700">📊 Google Sheet Auto-Sync URL</label>
-                <input value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="https://script.google.com/macros/s/..." className="w-full border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white mt-1" />
-              </div>
-              <div className="sm:col-span-2 bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="text-sm font-bold text-emerald-950">📸 हॉटेलचा UPI Scanner (QR फोटो अपलोड करा)</label>
-                  {upiScannerImg && (
-                    <button type="button" onClick={() => setUpiScannerImg("")} className="text-[11px] font-bold bg-red-100 text-red-700 px-2.5 py-1 rounded-lg">
-                      🗑️ फोटो काढा
-                    </button>
+
+            {/* 5. स्टाफ */}
+            {settingsSubTab === "staff" && (
+              <div className="space-y-3">
+                {OPTIONAL_FEATURES.filter((f) => f.key === "waiterLog" && f.plans.includes(hotel.plan || "silver")).map((f) => {
+                  const isOn = Boolean(hotel.settings?.waiterLog);
+                  return (
+                    <div key={f.key} className={`rounded-2xl p-4 space-y-3 ${sCard}`}>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0 ${sIconBg}`}>{f.icon}</div>
+                          <div>
+                            <h3 className={`text-sm font-extrabold ${sTitle}`}>{f.title}</h3>
+                            <p className={`text-[11px] mt-0.5 ${sMuted}`}>{f.desc}</p>
+                          </div>
+                        </div>
+                        <Toggle on={isOn} onClick={() => toggleOptionalFeature("waiterLog")} />
+                      </div>
+                      {isOn && (
+                        <div className={`rounded-xl p-3 space-y-2.5 ${sInlineBox}`}>
+                          <div className="flex flex-wrap gap-2">
+                            <input value={wName} onChange={(e) => setWName(e.target.value)} placeholder="वेटरचे नाव" className={`flex-1 min-w-[120px] border rounded-lg px-3 py-1.5 text-xs font-semibold outline-none ${sInput}`} />
+                            <input value={wTables} onChange={(e) => setWTables(e.target.value)} placeholder="टेबल (उदा. 1 ते 4)" className={`flex-1 min-w-[120px] border rounded-lg px-3 py-1.5 text-xs font-semibold outline-none ${sInput}`} />
+                            <button
+                              onClick={async () => {
+                                if (!wName.trim()) return;
+                                const nextW = [...waiters, { id: Date.now().toString(), name: wName.trim(), tables: wTables.trim() || "सर्व टेबल्स" }];
+                                await updateHotelSettings({ waiters: nextW }, "वेटर जोडला ✅");
+                                setWName(""); setWTables("");
+                              }}
+                              className="shrink-0 bg-emerald-600 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs"
+                            >
+                              + जोडा
+                            </button>
+                          </div>
+                          {waiters.length > 0 && (
+                            <div className="space-y-1.5">
+                              {waiters.map((w: any) => (
+                                <div key={w.id} className={`rounded-lg px-3 py-1.5 text-xs flex items-center justify-between border ${darkMode ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-white"}`}>
+                                  <span className={`font-semibold ${sTitle}`}>👨‍🍳 {w.name} <span className={sMuted}>• {w.tables}</span></span>
+                                  <button onClick={() => updateHotelSettings({ waiters: waiters.filter((x: any) => x.id !== w.id) }, "वेटर काढला")} className="text-red-400 font-black">✕</button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                <div className={`rounded-2xl p-4 space-y-2.5 ${sCard}`}>
+                  <div>
+                    <h3 className={`text-sm font-extrabold ${sTitle}`}>📱 कनेक्टेड किचन डिव्हाइस ({devices.length})</h3>
+                    <p className={`text-[11px] mt-0.5 ${sMuted}`}>नवीन ऑर्डर थेट किचन बोर्डवर लाईव्ह जातात.</p>
+                  </div>
+                  {devices.length === 0 ? (
+                    <p className={`text-xs ${sMuted}`}>अजून कोणतेही डिव्हाइस जोडलेले नाही.</p>
+                  ) : (
+                    devices.map((d) => (
+                      <div key={d.id} className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs ${sInlineBox}`}>
+                        <span className={`font-semibold ${sTitle}`}>{d.device_name} <span className={sMuted}>({d.device_type})</span></span>
+                        <button onClick={() => supabase.from("kitchen_devices").delete().eq("id", d.id).then(() => refreshAll(hotel.id))} className="text-red-400 font-bold text-[11px] hover:text-red-300">Disconnect</button>
+                      </div>
+                    ))
                   )}
                 </div>
-                <p className="text-[11px] text-emerald-800">PhonePe / GPay / Paytm बिझनेस QR फोटो अपलोड करा — ग्राहक बिल भरताना हाच फोटो दिसेल (नंतर खाली &apos;सेव्ह करा&apos; दाबा).</p>
-                <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && handleUpiScannerUpload(e.target.files[0])} className="w-full border rounded-xl px-3 py-1.5 text-xs text-gray-900 bg-white" />
-                {upiScannerImg && (
-                  <img src={upiScannerImg} alt="Hotel UPI Scanner" className="w-36 h-36 object-contain rounded-xl border bg-white p-1.5 shadow-sm" />
-                )}
               </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button onClick={saveSettings} className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs">सेव्ह करा ✅</button>
-              <button onClick={() => exportCsv(true)} className="bg-slate-900 text-white font-bold px-4 py-2 rounded-xl text-xs">📥 आजचा रिपोर्ट (CSV)</button>
-            </div>
+            )}
           </div>
-
-          <div className={`rounded-2xl p-4 sm:p-5 border space-y-3 ${cardCls}`}>
-            <div>
-              <h2 className="font-extrabold text-base text-gray-900">🎛️ नॉर्मल फीचर्स व इनलाइन सेटिंग्ज</h2>
-              <p className="text-sm text-gray-500">फीचर ON करा आणि त्याची सेटिंग तिथेच कार्डमध्ये बदला — वेगळ्या टॅबची गरज नाही.</p>
-            </div>
-
-            <div className="space-y-3">
-              {OPTIONAL_FEATURES.filter((f) => f.plans.includes(hotel.plan || "silver")).map((f) => {
-                const defaultOn = ["waterService", "serviceBtns", "cookingNote", "upiLink", "wifi"].includes(f.key);
-                const isOn = hotel.settings?.[f.key] !== undefined ? Boolean(hotel.settings[f.key]) : defaultOn;
-
-                return (
-                  <div key={f.key} className="border rounded-2xl p-3.5 space-y-3 bg-gray-50/70">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="space-y-0.5">
-                        <h3 className="font-extrabold text-base text-gray-900">{f.icon} {f.title}</h3>
-                        <p className="text-sm text-gray-600">{f.desc}</p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className={`text-sm font-extrabold ${isOn ? "text-emerald-700" : "text-red-600"}`}>
-                          {isOn ? "ON" : "OFF"}
-                        </span>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={isOn}
-                          onClick={() => toggleOptionalFeature(f.key)}
-                          className={`w-16 h-9 rounded-full p-1 transition-colors duration-300 ease-in-out flex items-center cursor-pointer shadow-inner ${
-                            isOn ? "bg-emerald-500" : "bg-red-500"
-                          }`}
-                        >
-                          <span
-                            className={`w-7 h-7 bg-white rounded-full shadow-md transform transition-transform duration-300 ease-in-out ${
-                              isOn ? "translate-x-7" : "translate-x-0"
-                            }`}
-                          />
-                        </button>
-                      </div>
-                    </div>
-
-                    {isOn && f.key === "wifi" && (
-                      <div className="pt-2.5 border-t border-gray-200 flex flex-wrap gap-2 items-center">
-                        <input value={wifiPass} onChange={(e) => setWifiPass(e.target.value)} placeholder="WiFi पासवर्ड (उदा. Hotel123)" className="flex-1 min-w-[180px] border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white" />
-                        <button onClick={saveSettings} className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs">WiFi सेव्ह करा ✅</button>
-                      </div>
-                    )}
-
-                    {isOn && f.key === "review" && (
-                      <div className="pt-2.5 border-t border-gray-200 flex flex-wrap gap-2 items-center">
-                        <input value={reviewUrl} onChange={(e) => setReviewUrl(e.target.value)} placeholder="Google Review लिंक (https://g.page/...)" className="flex-1 min-w-[180px] border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white" />
-                        <button onClick={saveSettings} className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs">लिंक सेव्ह करा ✅</button>
-                      </div>
-                    )}
-
-                    {isOn && f.key === "timeMenu" && (
-                      <div className="pt-2.5 border-t border-gray-200 space-y-2.5">
-                        <div className="grid sm:grid-cols-3 gap-2.5 text-xs">
-                          <div className="border rounded-xl p-2.5 space-y-1 bg-white">
-                            <div className="font-bold">🌅 सकाळ (Breakfast)</div>
-                            <div className="flex gap-1 items-center">
-                              <input type="time" value={slotMorningStart} onChange={(e) => setSlotMorningStart(e.target.value)} className="border rounded px-1.5 py-1 bg-white text-gray-900" />
-                              <span>ते</span>
-                              <input type="time" value={slotMorningEnd} onChange={(e) => setSlotMorningEnd(e.target.value)} className="border rounded px-1.5 py-1 bg-white text-gray-900" />
-                            </div>
-                          </div>
-                          <div className="border rounded-xl p-2.5 space-y-1 bg-white">
-                            <div className="font-bold">☀️ दुपार (Lunch)</div>
-                            <div className="flex gap-1 items-center">
-                              <input type="time" value={slotNoonStart} onChange={(e) => setSlotNoonStart(e.target.value)} className="border rounded px-1.5 py-1 bg-white text-gray-900" />
-                              <span>ते</span>
-                              <input type="time" value={slotNoonEnd} onChange={(e) => setSlotNoonEnd(e.target.value)} className="border rounded px-1.5 py-1 bg-white text-gray-900" />
-                            </div>
-                          </div>
-                          <div className="border rounded-xl p-2.5 space-y-1 bg-white">
-                            <div className="font-bold">🌙 रात्र (Dinner)</div>
-                            <div className="flex gap-1 items-center">
-                              <input type="time" value={slotNightStart} onChange={(e) => setSlotNightStart(e.target.value)} className="border rounded px-1.5 py-1 bg-white text-gray-900" />
-                              <span>ते</span>
-                              <input type="time" value={slotNightEnd} onChange={(e) => setSlotNightEnd(e.target.value)} className="border rounded px-1.5 py-1 bg-white text-gray-900" />
-                            </div>
-                          </div>
-                        </div>
-                        <button onClick={saveSettings} className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs">टायमिंग सेव्ह करा ✅</button>
-                      </div>
-                    )}
-
-                    {isOn && f.key === "couponsEnabled" && (
-                      <div className="pt-2.5 border-t border-gray-200 space-y-2.5">
-                        <div className="flex flex-wrap gap-2">
-                          <input value={cpCode} onChange={(e) => setCpCode(e.target.value.toUpperCase())} placeholder="कोड (उदा. SAVE10)" className="flex-1 border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white" />
-                          <input type="number" value={cpPct} onChange={(e) => setCpPct(e.target.value)} placeholder="सूट % (उदा. 10)" className="w-28 border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white" />
-                          <button
-                            onClick={async () => {
-                              if (!cpCode.trim() || !cpPct) return;
-                              const nextCoupons = [...coupons, { code: cpCode.trim().toUpperCase(), percent: Number(cpPct) }];
-                              await updateHotelSettings({ coupons: nextCoupons }, "कूपन कोड जोडला ✅");
-                              setCpCode(""); setCpPct("");
-                            }}
-                            className="bg-purple-700 text-white font-bold px-4 py-2 rounded-xl text-xs"
-                          >
-                            + कूपन जोडा
-                          </button>
-                        </div>
-                        {coupons.length > 0 && (
-                          <div className="flex flex-wrap gap-2">
-                            {coupons.map((cp: any) => (
-                              <div key={cp.code} className="bg-purple-50 border border-purple-200 rounded-xl px-3 py-1.5 text-sm font-bold flex items-center gap-2">
-                                <span>{cp.code} ({cp.percent}% OFF)</span>
-                                <button onClick={() => updateHotelSettings({ coupons: coupons.filter((x: any) => x.code !== cp.code) }, "कूपन काढला ❌")} className="text-red-600 font-black">✕</button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {isOn && f.key === "tableTransfer" && (
-                      <div className="pt-2.5 border-t border-gray-200 flex items-center justify-between gap-3">
-                        <span className="text-xs font-bold text-gray-800">ग्राहकांनाही मेनूवर टेबल बदलण्याची परवानगी द्या (Public Option)</span>
-                        <button
-                          onClick={() => updateHotelSettings({ tableTransferPublic: !hotel.settings?.tableTransferPublic }, !hotel.settings?.tableTransferPublic ? "पब्लिक टेबल शिफ्ट चालू ✅" : "पब्लिक टेबल शिफ्ट बंद")}
-                          className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold ${hotel.settings?.tableTransferPublic ? "bg-emerald-600 text-white" : "bg-gray-200 text-gray-800"}`}
-                        >
-                          {hotel.settings?.tableTransferPublic ? "ON ✅" : "OFF"}
-                        </button>
-                      </div>
-                    )}
-
-                    {isOn && f.key === "waiterLog" && (
-                      <div className="pt-2.5 border-t border-gray-200 space-y-2.5">
-                        <div className="flex flex-wrap gap-2">
-                          <input value={wName} onChange={(e) => setWName(e.target.value)} placeholder="वेटरचे नाव (उदा. राहुल)" className="flex-1 border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white" />
-                          <input value={wTables} onChange={(e) => setWTables(e.target.value)} placeholder="टेबल (उदा. Table 1 ते 4)" className="flex-1 border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white" />
-                          <button
-                            onClick={async () => {
-                              if (!wName.trim()) return;
-                              const nextW = [...waiters, { id: Date.now().toString(), name: wName.trim(), tables: wTables.trim() || "सर्व टेबल्स" }];
-                              await updateHotelSettings({ waiters: nextW }, "वेटर जोडला ✅");
-                              setWName(""); setWTables("");
-                            }}
-                            className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs"
-                          >
-                            + वेटर जोडा
-                          </button>
-                        </div>
-                        {waiters.length > 0 && (
-                          <div className="space-y-1.5">
-                            {waiters.map((w: any) => (
-                              <div key={w.id} className="border rounded-xl px-3 py-2 text-xs flex items-center justify-between bg-white">
-                                <span className="font-bold text-gray-900">🧑‍🍳 {w.name} — <span className="opacity-75">{w.tables}</span></span>
-                                <button onClick={() => updateHotelSettings({ waiters: waiters.filter((x: any) => x.id !== w.id) }, "वेटर काढला ❌")} className="text-red-600 font-black">✕</button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              <div className="border rounded-2xl p-3.5 space-y-3 bg-amber-50/70">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="space-y-0.5">
-                    <h3 className="font-extrabold text-base text-gray-900">✨ प्रोमो जाहिरात / खास ऑफर</h3>
-                    <p className="text-sm text-gray-600">ऑर्डर मेनूवर आजची खास ऑफर किंवा कॉम्बो बॅनर दाखवा</p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className={`text-sm font-extrabold ${hotel.promo_ad?.enabled ? "text-emerald-700" : "text-red-600"}`}>
-                      {hotel.promo_ad?.enabled ? "ON" : "OFF"}
-                    </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={Boolean(hotel.promo_ad?.enabled)}
-                      onClick={togglePromoFeature}
-                      className={`w-16 h-9 rounded-full p-1 transition-colors duration-300 ease-in-out flex items-center cursor-pointer shadow-inner ${
-                        hotel.promo_ad?.enabled ? "bg-emerald-500" : "bg-red-500"
-                      }`}
-                    >
-                      <span
-                        className={`w-7 h-7 bg-white rounded-full shadow-md transform transition-transform duration-300 ease-in-out ${
-                          hotel.promo_ad?.enabled ? "translate-x-7" : "translate-x-0"
-                        }`}
-                      />
-                    </button>
-                  </div>
-                </div>
-                {Boolean(hotel.promo_ad?.enabled) && (
-                  <div className="pt-2.5 border-t border-amber-200 flex flex-wrap gap-2 items-center">
-                    <input value={promoText} onChange={(e) => setPromoText(e.target.value)} placeholder="उदा. आजच्या थाळीवर 10% सूट!" className="flex-1 min-w-[180px] border rounded-xl px-3 py-2 text-xs text-gray-900 bg-white" />
-                    <button onClick={saveSettings} className="bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs">ऑफर सेव्ह करा ✅</button>
-                  </div>
-                )}
-              </div>
-
-              <div className="border rounded-2xl p-3.5 space-y-3 bg-gradient-to-br from-purple-50 via-amber-50/60 to-pink-50">
-                <div>
-                  <h3 className="font-extrabold text-base text-gray-900">🎊 फुल-स्क्रीन सण थीम (Festival Ambience)</h3>
-                  <p className="text-sm text-gray-600">मेनूची जागा न अडवता संपूर्ण स्क्रीनवर सणाचे अ‍ॅनिमेटेड इफेक्ट्स दाखवा</p>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {[
-                    { key: "none", label: "🚫 बंद (Normal)" },
-                    { key: "diwali", label: "🪔 दिवाळी" },
-                    { key: "winter", label: "❄️ थंडी (Winter)" },
-                    { key: "ganesh", label: "🌺 गणेशोत्सव" },
-                    { key: "christmas", label: "❄️ ख्रिसमस" },
-                    { key: "newyear", label: "✨ न्यू इयर" },
-                  ].map((ft) => {
-                    const active = (hotel.settings?.festivalTheme || "none") === ft.key;
-                    return (
-                      <button
-                        key={ft.key}
-                        onClick={() => updateHotelSettings({ festivalTheme: ft.key }, ft.key === "none" ? "सण थीम बंद केली" : `${ft.label} फुल-स्क्रीन थीम चालू झाली ✅`)}
-                        className={`px-3 py-2.5 rounded-xl text-xs font-extrabold border transition-all ${
-                          active
-                            ? "bg-emerald-700 text-white border-emerald-700 shadow-md scale-[1.02]"
-                            : "bg-white text-gray-800 border-gray-200 hover:bg-gray-50"
-                        }`}
-                      >
-                        {ft.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {isGoldOrDiamond && (
-            <div className={`rounded-2xl p-4 border space-y-3 ${cardCls}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-extrabold text-base">📲 ग्राहकांचा WhatsApp डेटा ({crmCustomers.length})</h2>
-                  <p className={`text-xs ${mutedCls}`}>हा डेटा तुमच्या Supabase मध्ये सेव्ह राहतो — येथून थेट ऑफर मेसेज पाठवा.</p>
-                </div>
-              </div>
-              {crmCustomers.length === 0 ? (
-                <p className={`text-sm ${mutedCls}`}>अजून कोणत्याही ग्राहकाने WhatsApp नंबर दिलेला नाही.</p>
-              ) : (
-                <div className="space-y-1.5 max-h-60 overflow-y-auto">
-                  {crmCustomers.map((c) => (
-                    <div key={c.phone} className={`border rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-2 ${subCardCls}`}>
-                      <div>
-                        <span className="font-extrabold">📞 {c.phone}</span>
-                        <span className="opacity-75 ml-2">({c.visits} वेळा • ₹{c.spent})</span>
-                      </div>
-                      <a
-                        href={`https://wa.me/91${c.phone}?text=${encodeURIComponent(`नमस्कार! ${hotel.name} कडून खास ऑफर — पुन्हा नक्की भेट द्या!`)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="bg-emerald-600 text-white font-bold px-3 py-1 rounded-lg text-xs"
-                      >
-                        💬 ऑफर पाठवा
-                      </a>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="bg-white rounded-2xl p-4 border space-y-2">
-            <h2 className="font-extrabold text-base text-gray-900">📱 कनेक्टेड किचन डिव्हाइस ({devices.length})</h2>
-            {devices.length === 0 && <p className="text-sm text-gray-500">अजून कोणतेही किचन डिव्हाइस जोडलेले नाही.</p>}
-            {devices.map((d) => (
-              <div key={d.id} className="flex items-center justify-between border rounded-xl p-2.5 text-xs">
-                <span className="font-bold text-gray-900">{d.device_name} ({d.device_type})</span>
-                <button onClick={() => supabase.from("kitchen_devices").delete().eq("id", d.id).then(() => refreshAll(hotel.id))} className="bg-red-100 text-red-700 font-bold px-2.5 py-1 rounded-lg">Disconnect</button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {tab === "premium" && !isManagerMode && (
         <>

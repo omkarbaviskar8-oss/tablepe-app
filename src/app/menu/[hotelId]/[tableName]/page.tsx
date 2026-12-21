@@ -116,6 +116,10 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const [tableFreedNotice, setTableFreedNotice] = useState(false);
   const [showMenuInfo, setShowMenuInfo] = useState(false);
   const [openMenuInfoIdx, setOpenMenuInfoIdx] = useState<number | null>(0);
+  const [joinCodeInput, setJoinCodeInput] = useState("");
+  const [joinErr, setJoinErr] = useState("");
+  const [joinedTableCode, setJoinedTableCode] = useState<string | null>(null);
+  const [syncingShared, setSyncingShared] = useState(false);
   const initialResetSeenRef = useRef<number | null>(null);
   const lastHandledResetRef = useRef<number>(0);
 
@@ -126,6 +130,9 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     setNote("");
     setOrder(null);
     setCartSheetOpen(false);
+    setJoinedTableCode(null);
+    setJoinCodeInput("");
+    setJoinErr("");
     setShowVerifyModal(false);
     setOnlineTimer(null);
     setCashTimer(null);
@@ -321,6 +328,19 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       }
     }
   }, [hotel?.settings?.tableResetAt?.[tableName], hotel, tableName]);
+
+  useEffect(() => {
+    if (!hydrated || !hotel || !deviceId) return;
+    if (hotel?.settings?.sharedCartEnabled === false || isPreOrderMode) return;
+    const tmr = setTimeout(() => {
+      const hasAny = Object.values(cart).some((q) => q > 0);
+      const cur = hotel?.settings?.sharedCarts?.[tableName];
+      if (hasAny || (cur && cur.guests?.[deviceId])) {
+        syncMyCartToShared(cart);
+      }
+    }, 650);
+    return () => clearTimeout(tmr);
+  }, [cart, hydrated, deviceId]);
 
   if (hotelNotFound) {
     return (
@@ -530,6 +550,96 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
     await executePlaceOrder(true, cleanName, mode);
   }
 
+  const sharedCartEnabled = hotel?.settings?.sharedCartEnabled !== false && !isPreOrderMode;
+  const activeSharedCart = sharedCartEnabled ? hotel?.settings?.sharedCarts?.[tableName] || null : null;
+  const myGuestLabel: string =
+    activeSharedCart && deviceId && activeSharedCart.guests?.[deviceId]
+      ? activeSharedCart.guests[deviceId]
+      : "Guest 1";
+  const isHostOrJoined =
+    Boolean(activeSharedCart && deviceId && activeSharedCart.guests?.[deviceId]) ||
+    Boolean(joinedTableCode && activeSharedCart?.code === joinedTableCode);
+  const otherSharedItems: any[] =
+    activeSharedCart && isHostOrJoined
+      ? (activeSharedCart.items || []).filter((it: any) => it.addedBy !== deviceId && Number(it.qty || 0) > 0)
+      : [];
+  const otherSharedTotal = otherSharedItems.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0);
+
+  async function syncMyCartToShared(nextCart: Record<string, number>) {
+    if (!sharedCartEnabled || !hotel || !deviceId) return;
+    // Do not overwrite an existing shared cart started by someone else until joined
+    const cur = hotel.settings?.sharedCarts?.[tableName];
+    if (cur && cur.code && !cur.guests?.[deviceId] && joinedTableCode !== cur.code) return;
+
+    const entries = Object.entries(nextCart).filter(([, q]) => q > 0);
+    const prevGuests = { ...(cur?.guests || {}) };
+    if (!prevGuests[deviceId]) {
+      const nextNum = Object.keys(prevGuests).length + 1;
+      prevGuests[deviceId] = `Guest ${nextNum}`;
+    }
+    const myLabel = prevGuests[deviceId];
+    const code = cur?.code || String(Math.floor(1000 + Math.random() * 9000));
+
+    const myItems: any[] = [];
+    entries.forEach(([key, qty]) => {
+      if (key.startsWith("combo_")) {
+        const cid = key.replace("combo_", "");
+        const c = combos.find((x) => x.id === cid);
+        if (c) myItems.push({ key, id: key, name: `🍱 ${c.name}`, price: Number(c.price || 0), qty, addedBy: deviceId, addedByLabel: myLabel });
+        return;
+      }
+      const [id, size] = key.split("_");
+      const m = menu.find((x) => x.id === id);
+      if (!m) return;
+      const isHalf = size === "half" && m.half_price;
+      const price = getPrice(Number(isHalf ? m.half_price : m.full_price));
+      myItems.push({ key, id, name: `${dishTitle(m)} (${isHalf ? "Half" : "Full"})`, price, qty, addedBy: deviceId, addedByLabel: myLabel });
+    });
+
+    const otherItems = (cur?.items || []).filter((it: any) => it.addedBy !== deviceId);
+    const nextShared = {
+      code,
+      updatedAt: Date.now(),
+      guests: prevGuests,
+      items: [...otherItems, ...myItems],
+    };
+    setSyncingShared(true);
+    try {
+      const nextAll = { ...(hotel.settings?.sharedCarts || {}), [tableName]: nextShared };
+      await supabase.from("hotels").update({ settings: { ...(hotel.settings || {}), sharedCarts: nextAll } }).eq("id", hotelId);
+    } finally {
+      setSyncingShared(false);
+    }
+  }
+
+  async function handleJoinTableCart() {
+    setJoinErr("");
+    const code = joinCodeInput.trim();
+    if (!code || code.length !== 4) {
+      setJoinErr("कृपया 4-अंकी कोड टाका.");
+      return;
+    }
+    const cur = hotel?.settings?.sharedCarts?.[tableName];
+    if (!cur || !cur.code) {
+      setJoinErr("या टेबलवर अजून कोणताही शेअर्ड कार्ट सुरू नाही.");
+      return;
+    }
+    if (String(cur.code) !== code) {
+      setJoinErr("❌ चुकीचा 4-अंकी कोड! टेबलवरील मित्राचा कोड तपासा.");
+      return;
+    }
+    const prevGuests = { ...(cur.guests || {}) };
+    if (!prevGuests[deviceId]) {
+      prevGuests[deviceId] = `Guest ${Object.keys(prevGuests).length + 1}`;
+    }
+    const nextShared = { ...cur, guests: prevGuests, updatedAt: Date.now() };
+    const nextAll = { ...(hotel.settings?.sharedCarts || {}), [tableName]: nextShared };
+    await supabase.from("hotels").update({ settings: { ...(hotel.settings || {}), sharedCarts: nextAll } }).eq("id", hotelId);
+    setJoinedTableCode(code);
+    setJoinCodeInput("");
+    setGreenMsg(`🤝 टेबलमध्ये जॉइन झालात (${prevGuests[deviceId]})!`);
+  }
+
   async function placeOrder(bypassCode = false) {
     const needCode = Boolean((hotel?.settings?.premiumEnabled || hotel?.settings?.premiumUnlocked?.tablePasscode) && hotel?.settings?.premiumActive?.tablePasscode && hotel?.settings?.tablePasscode);
     if (needCode && !bypassCode && tableCodeInput.trim() !== String(hotel.settings.tablePasscode)) {
@@ -562,6 +672,16 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       const name = `${dishTitle(m)} (${isHalf ? "Half" : "Full"})${sp}${(parcelItems[id] || forceParcelTag) ? " [Parcel]" : ""}`;
       items.push({ id: key, name, price, qty });
     });
+    if (sharedCartEnabled && otherSharedItems.length > 0) {
+      otherSharedItems.forEach((oi: any) => {
+        items.push({
+          id: oi.key || oi.id,
+          name: `${oi.name} [${oi.addedByLabel || "Guest"}]`,
+          price: Number(oi.price || 0),
+          qty: Number(oi.qty || 1),
+        });
+      });
+    }
     const subtotal = items.reduce((s, i) => s + Number(i.price) * Number(i.qty), 0);
     const gst = hotel.settings?.gst ? Math.round(subtotal * 0.05) : 0;
     const total = subtotal + gst;
@@ -608,6 +728,11 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       await supabase.from("hotel_tables").update({ status: "ordered" }).eq("hotel_id", hotelId).eq("table_name", tableName);
     }
     setCart({});
+    if (sharedCartEnabled && activeSharedCart?.code) {
+      const clearedShared = { ...activeSharedCart, items: [], updatedAt: Date.now() };
+      const nextAll = { ...(hotel.settings?.sharedCarts || {}), [tableName]: clearedShared };
+      await supabase.from("hotels").update({ settings: { ...(hotel.settings || {}), sharedCarts: nextAll } }).eq("id", hotelId);
+    }
     setGreenMsg(isLarge ? "ऑर्डर मिळाली! मोठी रक्कम असल्याने मालक आधी कन्फर्म करतील." : t.orderOk);
   }
 
@@ -1423,6 +1548,45 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
 
         {(!order || order.pay_status !== "paid") && (
           <>
+            {sharedCartEnabled && activeSharedCart?.code && (
+              <div className="bg-gradient-to-r from-orange-50 via-amber-50 to-white border-2 border-orange-300 rounded-2xl p-3.5 shadow-sm space-y-2 text-gray-900">
+                {isHostOrJoined ? (
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="text-xs">
+                      <span className="font-black text-orange-950">🤝 शेअर्ड टेबल कार्ट चालू आहे ({myGuestLabel})</span>
+                      <p className="text-[11px] text-orange-800">उशिरा आलेल्या मित्राला हा 4-अंकी कोड सांगा:</p>
+                    </div>
+                    <span className="bg-slate-950 text-amber-300 font-mono font-black text-lg tracking-widest px-3.5 py-1.5 rounded-xl shadow">
+                      {activeSharedCart.code}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="text-xs">
+                      <span className="font-black text-orange-950">🤝 मित्राच्या टेबल कार्टमध्ये जॉइन व्हा</span>
+                      <p className="text-[11px] text-orange-800">पहिल्या फोनवरचा 4-अंकी कोड टाका आणि एकाच कार्टमध्ये ऑर्डर जोडा!</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        value={joinCodeInput}
+                        onChange={(e) => setJoinCodeInput(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                        placeholder="4-अंकी कोड"
+                        inputMode="numeric"
+                        maxLength={4}
+                        className="flex-1 bg-white border-2 border-orange-300 rounded-xl px-3 py-2 text-sm font-mono font-black tracking-widest text-center text-gray-900"
+                      />
+                      <button
+                        onClick={handleJoinTableCart}
+                        className="bg-orange-600 hover:bg-orange-700 text-white font-black text-xs px-4 py-2 rounded-xl shadow"
+                      >
+                        जॉइन करा
+                      </button>
+                    </div>
+                    {joinErr && <p className="text-[11px] font-bold text-red-600">{joinErr}</p>}
+                  </div>
+                )}
+              </div>
+            )}
         {hotel.promo_ad?.enabled && hotel.promo_ad?.text && (
           <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 text-sm text-amber-950 font-bold shadow">
             ✨ ऑफर: {hotel.promo_ad.text}
@@ -1637,7 +1801,14 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm flex items-end justify-center" onClick={() => setCartSheetOpen(false)}>
                 <div className="bg-white/95 backdrop-blur-xl text-gray-900 w-full max-w-md rounded-t-3xl p-5 space-y-3.5 shadow-2xl border-t border-white/60 max-h-[82vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-between border-b pb-2.5">
-                    <h3 className="font-black text-base">🛒 तुमचे कार्ट ({cartCount} आयटम्स)</h3>
+                    <div>
+                      <h3 className="font-black text-base">🛒 टेबल कार्ट ({cartCount + otherSharedItems.reduce((s, it) => s + Number(it.qty || 1), 0)} आयटम्स)</h3>
+                      {sharedCartEnabled && activeSharedCart?.code && isHostOrJoined && (
+                        <p className="text-[11px] font-bold text-orange-700">
+                          🤝 Join Code: <span className="font-mono font-black bg-orange-100 px-1.5 py-0.5 rounded">{activeSharedCart.code}</span> {syncingShared ? "• सिंक होत आहे..." : "• लाईव्ह सिंक"}
+                        </p>
+                      )}
+                    </div>
                     <div className="flex items-center gap-2">
                       <button onClick={() => { setCart({}); setCartSheetOpen(false); }} className="bg-red-100 text-red-700 text-xs font-bold px-2.5 py-1 rounded-lg">🗑️ Clear</button>
                       <button onClick={() => setCartSheetOpen(false)} className="bg-gray-200 text-gray-800 text-xs font-black px-2.5 py-1 rounded-lg">✕</button>
@@ -1666,11 +1837,25 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                   {hotel.settings?.cookingNote !== false && (
                     <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="📝 कुकिंग नोट (उदा. कमी तिखट)..." className="w-full border rounded-2xl px-3.5 py-2.5 text-sm bg-gray-50 text-gray-900" />
                   )}
+                  {sharedCartEnabled && otherSharedItems.length > 0 && (
+                    <div className="space-y-1.5 pt-2 border-t border-dashed border-orange-300">
+                      <p className="text-[11px] font-black text-orange-900">👥 इतर मित्रांनी ॲड केलेले (Others at the table)</p>
+                      {otherSharedItems.map((oi: any, idx: number) => (
+                        <div key={oi.key || idx} className="flex items-center justify-between bg-orange-50 rounded-2xl px-3 py-2 text-xs font-bold border border-orange-200">
+                          <div className="min-w-0 flex-1 pr-2">
+                            <div className="truncate">{oi.name} × {oi.qty}</div>
+                            <div className="text-[10px] text-orange-700 font-extrabold">Added by {oi.addedByLabel || "Guest"}</div>
+                          </div>
+                          <span className="font-black text-orange-950">₹{Number(oi.price || 0) * Number(oi.qty || 1)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <button
                     onClick={() => { setCartSheetOpen(false); placeOrder(false); }}
                     className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black py-3.5 rounded-2xl text-base shadow-lg"
                   >
-                    ✅ {t.bookOrder} (₹{cartTotal})
+                    ✅ {t.bookOrder} (₹{cartTotal + otherSharedTotal})
                   </button>
                 </div>
               </div>
