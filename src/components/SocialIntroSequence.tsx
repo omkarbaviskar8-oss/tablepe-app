@@ -162,8 +162,8 @@ export default function SocialIntroSequence({
       return;
     }
     if (step < 0) return;
-    // Tight 1.65s per app so end flows straight into next app's start seamlessly
-    const ms = step === platforms.length ? 1750 : 1650;
+    // Tight 3.2s per app so end flows straight into next app's start seamlessly
+    const ms = step === platforms.length ? 3500 : 3200;
     const t = setTimeout(() => {
       if (step < platforms.length) setStep(step + 1);
       else setStep(-1);
@@ -242,7 +242,7 @@ export default function SocialIntroSequence({
         {/* Shot 1: Dark base + huge zoomed gradient letters */}
         <div
           className="absolute inset-0 flex items-center justify-center overflow-hidden"
-          style={{ backgroundColor: rb.baseBg, animation: "srShot1 1.65s cubic-bezier(0.22,1,0.36,1) both" }}
+          style={{ backgroundColor: rb.baseBg, animation: "srShot1 3.2s cubic-bezier(0.22,1,0.36,1) both" }}
         >
           <div className="absolute inset-0" style={{ background: `radial-gradient(circle at 50% 50%, ${rb.glow} 0%, rgba(0,0,0,0) 70%)` }} />
           <span
@@ -256,11 +256,11 @@ export default function SocialIntroSequence({
         {/* Shot 2: Full-bleed brand gradient cutout glide */}
         <div
           className="absolute inset-0 flex items-center justify-center overflow-hidden"
-          style={{ background: rb.fullGradient, animation: "srShot2 1.65s linear both" }}
+          style={{ background: rb.fullGradient, animation: "srShot2 3.2s linear both" }}
         >
           <span
             className="font-black tracking-tighter whitespace-nowrap leading-none"
-            style={{ color: rb.baseBg, fontSize: "clamp(4.8rem, 20vh, 11rem)", animation: "srGlide 1.65s linear both" }}
+            style={{ color: rb.baseBg, fontSize: "clamp(4.8rem, 20vh, 11rem)", animation: "srGlide 3.2s linear both" }}
           >
             {rb.riftLabel}
           </span>
@@ -269,7 +269,7 @@ export default function SocialIntroSequence({
         {/* Shot 3: Crisp logo + gradient wordmark + diagonal sheen (match-cuts straight into next app!) */}
         <div
           className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden"
-          style={{ backgroundColor: rb.baseBg, animation: "srShot3 1.65s cubic-bezier(0.22,1,0.36,1) both" }}
+          style={{ backgroundColor: rb.baseBg, animation: "srShot3 3.2s cubic-bezier(0.22,1,0.36,1) both" }}
         >
           <div className="absolute inset-0" style={{ background: `radial-gradient(circle at 50% 48%, ${rb.glow} 0%, rgba(0,0,0,0) 70%)` }} />
           <div
@@ -291,7 +291,7 @@ export default function SocialIntroSequence({
             className="absolute inset-0 pointer-events-none"
             style={{
               background: "linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 50%, rgba(255,255,255,0) 100%)",
-              animation: "srSheen 1.65s ease-in-out both",
+              animation: "srSheen 3.2s ease-in-out both",
             }}
           />
         </div>
@@ -319,7 +319,7 @@ export default function SocialIntroSequence({
         {/* Shot 1 */}
         <div
           className="absolute inset-0 flex items-center justify-center"
-          style={{ backgroundColor: "#060b18", animation: "srShot1 1.75s cubic-bezier(0.22,1,0.36,1) both" }}
+          style={{ backgroundColor: "#060b18", animation: "srShot1 3.5s cubic-bezier(0.22,1,0.36,1) both" }}
         >
           <span
             className="font-black tracking-tighter whitespace-nowrap leading-none bg-clip-text text-transparent"
@@ -337,12 +337,12 @@ export default function SocialIntroSequence({
           className="absolute inset-0 flex items-center justify-center"
           style={{
             background: "linear-gradient(135deg, #3730a3 0%, #9333ea 35%, #ec4899 70%, #facc15 100%)",
-            animation: "srShot2 1.75s linear both",
+            animation: "srShot2 3.5s linear both",
           }}
         >
           <span
             className="font-black tracking-tighter whitespace-nowrap leading-none"
-            style={{ color: "#060b18", fontSize: "clamp(4.8rem, 20vh, 11rem)", animation: "srGlide 1.75s linear both" }}
+            style={{ color: "#060b18", fontSize: "clamp(4.8rem, 20vh, 11rem)", animation: "srGlide 3.5s linear both" }}
           >
             Follow Us
           </span>
@@ -351,7 +351,7 @@ export default function SocialIntroSequence({
         {/* Shot 3 */}
         <div
           className="absolute inset-0 flex flex-col items-center justify-center gap-4"
-          style={{ backgroundColor: "#060b18", animation: "srShot3 1.75s cubic-bezier(0.22,1,0.36,1) both" }}
+          style={{ backgroundColor: "#060b18", animation: "srShot3 3.5s cubic-bezier(0.22,1,0.36,1) both" }}
         >
           <div className="flex items-center gap-2.5">
             {platforms.slice(0, 5).map((pl) => (
