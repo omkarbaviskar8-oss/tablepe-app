@@ -27,27 +27,30 @@ export default function SocialIntroSequence({
   onResetMenu,
   onClose,
 }: SocialIntroSequenceProps) {
+  // step 0..platforms.length-1 => each chosen platform's themed intro
+  // step === platforms.length   => dedicated animated "FOLLOW US!" intro
+  // step === -1                 => All Social Links Hub + bottom Reset Menu
   const [step, setStep] = useState<number>(platforms.length > 0 ? 0 : -1);
-  // step >= 0 && step < platforms.length => playing that platform intro
-  // step === -1 => showing All Social Links Hub
 
   useEffect(() => {
     if (platforms.length === 0) {
       setStep(-1);
       return;
     }
-    if (step < 0 || step >= platforms.length) return;
+    if (step < 0) return;
+
+    const duration = step === platforms.length ? 1300 : 1100;
     const t = setTimeout(() => {
-      if (step + 1 < platforms.length) {
+      if (step < platforms.length) {
         setStep(step + 1);
       } else {
         setStep(-1);
       }
-    }, 1050);
+    }, duration);
     return () => clearTimeout(t);
   }, [step, platforms.length]);
 
-  // Phase 1: Back-to-back themed intro splashes for every enabled app
+  // Phase 1: Back-to-back themed RiftSplash-style intro for each chosen platform ONLY
   if (step >= 0 && step < platforms.length) {
     const p = platforms[step];
     return (
@@ -56,59 +59,142 @@ export default function SocialIntroSequence({
         className="fixed inset-0 z-[9999] flex flex-col items-center justify-center overflow-hidden select-none text-white"
         style={{ background: p.gradient }}
       >
-        {/* Ambient radial glow */}
+        <style>{`
+          @keyframes tpSocialZoom {
+            0% { transform: scale(0.45) translateY(20px); opacity: 0; }
+            35% { transform: scale(1.06) translateY(0); opacity: 1; }
+            75% { transform: scale(1.0) translateY(0); opacity: 1; }
+            100% { transform: scale(1.22) translateY(-10px); opacity: 0; }
+          }
+          @keyframes tpSocialRing {
+            0% { transform: scale(0.7); opacity: 0.7; }
+            100% { transform: scale(1.9); opacity: 0; }
+          }
+          @keyframes tpFollowPop {
+            0% { transform: scale(0.5); opacity: 0; }
+            45% { transform: scale(1.12); opacity: 1; }
+            70% { transform: scale(0.98); opacity: 1; }
+            100% { transform: scale(1.05); opacity: 1; }
+          }
+        `}</style>
+
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
-            background: `radial-gradient(circle at 50% 45%, ${p.glow} 0%, rgba(0,0,0,0) 68%)`,
+            background: `radial-gradient(circle at 50% 48%, ${p.glow} 0%, rgba(0,0,0,0) 68%)`,
           }}
         />
 
-        {/* Skip button */}
         <button
           onClick={() => setStep(-1)}
-          className="absolute top-5 right-5 z-10 bg-black/30 hover:bg-black/50 backdrop-blur-md text-white/90 text-xs font-extrabold px-3.5 py-1.5 rounded-full border border-white/25 transition"
+          className="absolute top-5 right-5 z-10 bg-black/30 hover:bg-black/50 backdrop-blur-md text-white/95 text-xs font-extrabold px-3.5 py-1.5 rounded-full border border-white/25 transition"
         >
           Skip →
         </button>
 
-        {/* Progress dots */}
+        {/* Progress dots (platforms + follow step) */}
         <div className="absolute top-6 left-5 flex items-center gap-1.5">
           {platforms.map((pl, idx) => (
             <span
               key={pl.key}
               className={`h-1.5 rounded-full transition-all duration-300 ${
-                idx === step
-                  ? "w-6 bg-white"
-                  : idx < step
-                  ? "w-2 bg-white/80"
-                  : "w-2 bg-white/30"
+                idx === step ? "w-6 bg-white" : idx < step ? "w-2 bg-white/85" : "w-2 bg-white/30"
               }`}
             />
           ))}
+          <span className="h-1.5 w-2 rounded-full bg-white/30" />
         </div>
 
-        {/* Center animated wordmark */}
-        <div className="relative flex flex-col items-center gap-3 px-6 text-center animate-[pulse_0.9s_ease-in-out_infinite]">
-          <div className="w-24 h-24 rounded-3xl bg-white/15 backdrop-blur-xl border border-white/30 shadow-2xl flex items-center justify-center text-5xl">
-            {p.icon}
+        <div
+          className="relative flex flex-col items-center gap-4 px-6 text-center"
+          style={{ animation: "tpSocialZoom 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards" }}
+        >
+          <div className="relative flex items-center justify-center">
+            <span
+              className="absolute w-28 h-28 rounded-full border-2 border-white/60"
+              style={{ animation: "tpSocialRing 1s ease-out infinite" }}
+            />
+            <div className="relative w-24 h-24 rounded-3xl bg-white/20 backdrop-blur-xl border border-white/40 shadow-2xl flex items-center justify-center text-5xl">
+              {p.icon}
+            </div>
           </div>
-          <h2 className="text-4xl sm:text-5xl font-black tracking-tight drop-shadow-xl">
+          <h2 className="text-4xl sm:text-5xl font-black tracking-tight drop-shadow-2xl">
             {p.name}
           </h2>
-          <p className="text-sm font-bold text-white/90 tracking-wide">
+          <p className="text-sm font-bold text-white/95 bg-black/20 px-4 py-1 rounded-full">
             {p.tagline}
           </p>
         </div>
 
-        <p className="absolute bottom-8 text-[11px] font-extrabold tracking-[0.2em] uppercase text-white/75">
+        <p className="absolute bottom-8 text-[11px] font-extrabold tracking-[0.22em] uppercase text-white/80">
           {hotelName}
         </p>
       </div>
     );
   }
 
-  // Phase 2: All Social Links Hub + bottom Reset Menu button
+  // Phase 2: Dedicated animated "FOLLOW US!" celebration intro right after all chosen apps
+  if (step === platforms.length) {
+    return (
+      <div
+        key="intro-follow"
+        className="fixed inset-0 z-[9999] flex flex-col items-center justify-center overflow-hidden select-none text-white"
+        style={{
+          background: "radial-gradient(circle at 50% 40%, #ec4899 0%, #6d28d9 48%, #09070f 100%)",
+        }}
+      >
+        <style>{`
+          @keyframes tpFollowBounce {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-10px) scale(1.08); }
+          }
+          @keyframes tpFollowReveal {
+            0% { transform: scale(0.45); opacity: 0; }
+            40% { transform: scale(1.1); opacity: 1; }
+            85% { transform: scale(1.0); opacity: 1; }
+            100% { transform: scale(1.12); opacity: 0; }
+          }
+        `}</style>
+
+        <button
+          onClick={() => setStep(-1)}
+          className="absolute top-5 right-5 z-10 bg-black/30 hover:bg-black/50 backdrop-blur-md text-white/95 text-xs font-extrabold px-3.5 py-1.5 rounded-full border border-white/25 transition"
+        >
+          Skip →
+        </button>
+
+        <div className="absolute top-6 left-5 flex items-center gap-1.5">
+          {platforms.map((pl) => (
+            <span key={pl.key} className="h-1.5 w-2 rounded-full bg-white/85" />
+          ))}
+          <span className="h-1.5 w-7 rounded-full bg-amber-300" />
+        </div>
+
+        <div
+          className="relative flex flex-col items-center gap-4 px-6 text-center"
+          style={{ animation: "tpFollowReveal 1.3s cubic-bezier(0.22, 1, 0.36, 1) forwards" }}
+        >
+          <div className="flex items-center gap-2 text-4xl" style={{ animation: "tpFollowBounce 0.65s ease-in-out infinite" }}>
+            <span>❤️</span>
+            <span>🔔</span>
+            <span>⭐</span>
+          </div>
+          <h2 className="text-5xl sm:text-6xl font-black tracking-tight bg-gradient-to-r from-amber-200 via-white to-pink-200 bg-clip-text text-transparent drop-shadow-2xl">
+            FOLLOW US!
+          </h2>
+          <p className="text-base font-extrabold text-amber-200">
+            आत्ताच फॉलो करा आणि रिव्ह्यू द्या ✨
+          </p>
+        </div>
+
+        <p className="absolute bottom-8 text-[11px] font-extrabold tracking-[0.22em] uppercase text-white/80">
+          {hotelName}
+        </p>
+      </div>
+    );
+  }
+
+  // Phase 3: All Social Links Hub + bottom Reset Menu button
   return (
     <div className="fixed inset-0 z-[9998] overflow-y-auto bg-gradient-to-b from-slate-950 via-slate-900 to-black text-white px-4 py-8 flex flex-col items-center justify-between">
       <div className="w-full max-w-md space-y-5 my-auto">
@@ -141,20 +227,28 @@ export default function SocialIntroSequence({
                 </div>
               </div>
               <span className="shrink-0 bg-white/20 text-white font-black text-xs px-3 py-1.5 rounded-xl">
-                Open →
+                Follow →
               </span>
             </a>
           ))}
         </div>
 
-        {onClose && (
+        <div className="flex items-center justify-center gap-4 pt-1">
           <button
-            onClick={onClose}
-            className="w-full text-center text-xs font-bold text-slate-400 hover:text-white py-1"
+            onClick={() => setStep(0)}
+            className="text-xs font-bold text-amber-300 hover:text-amber-200 py-1"
           >
-            ← बिलावर परत जा
+            🔁 इंट्रो पुन्हा पहा
           </button>
-        )}
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="text-xs font-bold text-slate-400 hover:text-white py-1"
+            >
+              ← बिलावर परत जा
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Bottom Reset Menu button */}
