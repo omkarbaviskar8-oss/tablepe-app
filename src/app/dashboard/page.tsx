@@ -2692,43 +2692,73 @@ export default function HotelDashboardPage() {
       {tab === "premium" && !isManagerMode && (
         <>
         {premSplashKey > 0 && <RiftSplash key={`prem-${premSplashKey}`} variant="premium" title="Premium" />}
-        <div className="space-y-4">
-          <div className="rounded-3xl p-5 bg-gradient-to-r from-amber-500/25 via-yellow-400/20 to-amber-500/25 border-2 border-amber-300/60 shadow-2xl space-y-1.5">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <h2 className="text-xl sm:text-2xl font-black text-amber-200">👑 TablePe Premium Add-ons</h2>
-              <span className="text-xs font-black px-3 py-1 rounded-full bg-amber-300 text-slate-950">VIP Golden Control</span>
+        <div className="space-y-4 pb-6">
+          <div className="rounded-3xl p-5 bg-gradient-to-br from-[#1b1408] via-[#120e07] to-[#0a0804] border border-amber-400/25 shadow-2xl">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-300 to-yellow-600 text-slate-950 flex items-center justify-center text-xl font-black shadow-lg">
+                  👑
+                </div>
+                <div>
+                  <h2 className="text-lg sm:text-xl font-black text-amber-100 tracking-tight">TablePe Premium</h2>
+                  <p className="text-[11px] text-amber-200/65">हवं ते फीचर चालू करा — सेटिंग्ज खाली स्वच्छपणे उघडतात.</p>
+                </div>
+              </div>
+              <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-amber-400/12 text-amber-300 border border-amber-400/30">
+                {PREMIUM_CATALOG.filter((pf) => isPremUnlocked(pf.key) && Boolean(hotel.settings?.premiumActive?.[pf.key])).length}/{PREMIUM_CATALOG.length} Active
+              </span>
             </div>
-            <p className="text-sm text-amber-100/90">
-              सर्व Premium सेटिंग्ज इथेच कार्डमध्ये उघडतात — वेगळ्या सेटिंग्ज टॅबमध्ये जायची गरज नाही.
-            </p>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-3.5 items-start">
+          <div className="grid sm:grid-cols-2 gap-3 items-start">
             {PREMIUM_CATALOG.map((pf) => {
               const unlocked = isPremUnlocked(pf.key);
               const active = Boolean(hotel.settings?.premiumActive?.[pf.key]);
               const isOpenNow = unlocked && active;
               return (
-                <div key={pf.key} className={`rounded-2xl p-4 border-2 space-y-3 transition-all ${unlocked ? "bg-amber-950/80 border-amber-400/75 shadow-lg" : "bg-black/35 border-amber-500/25 opacity-85"}`}>
+                <div
+                  key={pf.key}
+                  className={`rounded-2xl p-4 border space-y-3 transition-all duration-200 ${
+                    isOpenNow
+                      ? "bg-[#141008]/95 border-amber-400/40 shadow-[0_8px_28px_-12px_rgba(251,191,36,0.28)]"
+                      : unlocked
+                      ? "bg-slate-950/75 border-slate-800 hover:border-amber-400/25"
+                      : "bg-black/40 border-slate-800/80 opacity-75"
+                  }`}
+                >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <h3 className="font-extrabold text-base text-amber-100">{pf.icon} {pf.title}</h3>
-                      <p className="text-xs text-amber-200/80">{pf.desc}</p>
-                      {!unlocked && (
-                        <span className="inline-block mt-1 text-[11px] font-extrabold bg-amber-500/15 text-amber-200 border border-amber-400/35 px-2.5 py-0.5 rounded-full">
-                          👑 Premium पॅक फीचर — अ‍ॅक्टिव्हेट करण्यासाठी TablePe सपोर्टशी संपर्क साधा
-                        </span>
-                      )}
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0 mt-0.5 border ${isOpenNow ? "bg-amber-400/15 border-amber-400/35 text-amber-200" : "bg-white/5 border-white/10 text-slate-300"}`}>
+                        {pf.icon}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-[13px] text-amber-50 leading-snug">{pf.title}</h3>
+                        <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">{pf.desc}</p>
+                        {!unlocked && (
+                          <span className="inline-block mt-1.5 text-[10px] font-bold bg-amber-500/10 text-amber-300/90 border border-amber-400/20 px-2 py-0.5 rounded-full">
+                            🔒 Premium पॅकसाठी सपोर्टशी संपर्क साधा
+                          </span>
+                        )}
+                      </div>
                     </div>
                     {unlocked ? (
                       <button
+                        type="button"
+                        role="switch"
+                        aria-checked={active}
                         onClick={() => togglePremiumFeature(pf.key, pf.title)}
-                        className={`shrink-0 px-4 py-2 rounded-xl text-xs font-black ${active ? "bg-amber-300 text-slate-950 shadow" : "bg-white/15 text-amber-100 border border-amber-300/40"}`}
+                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 mt-0.5 ${
+                          active ? "bg-amber-400" : "bg-slate-700"
+                        }`}
                       >
-                        {active ? "ON ✅" : "OFF"}
+                        <span
+                          className={`inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow transition-transform duration-200 ${
+                            active ? "translate-x-[22px]" : "translate-x-[3px]"
+                          }`}
+                        />
                       </button>
                     ) : (
-                      <span className="shrink-0 px-3 py-2 rounded-xl text-xs font-black bg-black/40 text-amber-300/60 border border-amber-400/20">🔒</span>
+                      <span className="shrink-0 w-8 h-8 rounded-xl flex items-center justify-center text-xs bg-white/5 text-amber-300/50 border border-white/10">🔒</span>
                     )}
                   </div>
 

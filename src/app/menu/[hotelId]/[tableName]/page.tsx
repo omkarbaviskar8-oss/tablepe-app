@@ -335,15 +335,17 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   useEffect(() => {
     if (!hotel || !order || order.pay_status !== "paid") return;
     if (socialAutoPlayedForRef.current === order.id) return;
+    // Wait until the FULL 3.5s green payment checkmark animation finishes!
+    if (greenMsg) return;
     const s = hotel.settings || {};
     const socialOn = Boolean((s.premiumEnabled || s.premiumUnlocked?.socialLinks) && s.premiumActive?.socialLinks);
     const hasAnyLink = Boolean(s.socialIg || s.socialWa || s.socialFb || s.socialX || s.socialYt || s.socialReview || hotel.google_review_url);
     if (socialOn && hasAnyLink) {
       socialAutoPlayedForRef.current = order.id;
-      const t = setTimeout(() => setShowSocialIntro(true), 700);
+      const t = setTimeout(() => setShowSocialIntro(true), 250);
       return () => clearTimeout(t);
     }
-  }, [hotel, order]);
+  }, [hotel, order, greenMsg]);
 
   useEffect(() => {
     if (!hydrated || !hotel || !deviceId) return;
