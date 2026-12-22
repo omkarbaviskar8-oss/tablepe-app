@@ -159,6 +159,8 @@ export default function HotelDashboardPage() {
   const [socialIg, setSocialIg] = useState("");
   const [socialYt, setSocialYt] = useState("");
   const [socialFb, setSocialFb] = useState("");
+  const [socialWa, setSocialWa] = useState("");
+  const [socialX, setSocialX] = useState("");
   const [socialReview, setSocialReview] = useState("");
   const [socialThemeColor, setSocialThemeColor] = useState("#ec4899");
   const [showDiaryReport, setShowDiaryReport] = useState(false);
@@ -259,6 +261,8 @@ export default function HotelDashboardPage() {
     setSocialIg(data.settings?.socialIg || "");
     setSocialYt(data.settings?.socialYt || "");
     setSocialFb(data.settings?.socialFb || "");
+    setSocialWa(data.settings?.socialWa || "");
+    setSocialX(data.settings?.socialX || "");
     setSocialReview(data.settings?.socialReview || "");
     setSocialThemeColor(data.settings?.socialThemeColor || "#ec4899");
     setVipCabinName(data.settings?.vipCabinName || "VIP Cabin 1");
@@ -2931,17 +2935,22 @@ export default function HotelDashboardPage() {
                           <button key={c} onClick={() => setSocialThemeColor(c)} className="w-6 h-6 rounded-full border-2 border-white/70" style={{ background: c }} />
                         ))}
                       </div>
+                      <p className="text-[11px] text-amber-200/90">
+                        मेनूच्या शेवटी प्रत्येक चालू अकाउंटचा थीम्ड इंट्रो एकामागोमाग एक चालेल आणि नंतर सर्व लिंक्स + Reset Menu बटण दिसेल.
+                      </p>
                       <div className="grid sm:grid-cols-2 gap-2">
-                        <input value={socialIg} onChange={(e) => setSocialIg(e.target.value)} placeholder="📸 Instagram लिंक (https://instagram.com/...)" className="rounded-lg px-2.5 py-1.5 text-xs bg-black/50 border border-amber-400/40 text-white" />
-                        <input value={socialYt} onChange={(e) => setSocialYt(e.target.value)} placeholder="▶️ YouTube लिंक (https://youtube.com/...)" className="rounded-lg px-2.5 py-1.5 text-xs bg-black/50 border border-amber-400/40 text-white" />
-                        <input value={socialFb} onChange={(e) => setSocialFb(e.target.value)} placeholder="📘 Facebook लिंक (https://facebook.com/...)" className="rounded-lg px-2.5 py-1.5 text-xs bg-black/50 border border-amber-400/40 text-white" />
-                        <input value={socialReview} onChange={(e) => setSocialReview(e.target.value)} placeholder="⭐ Google Review लिंक (https://g.page/...)" className="rounded-lg px-2.5 py-1.5 text-xs bg-black/50 border border-amber-400/40 text-white" />
+                        <input value={socialIg} onChange={(e) => setSocialIg(e.target.value)} placeholder="📸 Instagram लिंक (https://instagram.com/...)" className="rounded-lg px-2.5 py-2 text-xs bg-black/50 border border-pink-400/50 text-white" />
+                        <input value={socialWa} onChange={(e) => setSocialWa(e.target.value)} placeholder="💬 WhatsApp नंबर किंवा wa.me लिंक" className="rounded-lg px-2.5 py-2 text-xs bg-black/50 border border-emerald-400/50 text-white" />
+                        <input value={socialFb} onChange={(e) => setSocialFb(e.target.value)} placeholder="📘 Facebook लिंक (https://facebook.com/...)" className="rounded-lg px-2.5 py-2 text-xs bg-black/50 border border-blue-400/50 text-white" />
+                        <input value={socialX} onChange={(e) => setSocialX(e.target.value)} placeholder="𝕏 X (Twitter) लिंक (https://x.com/...)" className="rounded-lg px-2.5 py-2 text-xs bg-black/50 border border-slate-400/50 text-white" />
+                        <input value={socialYt} onChange={(e) => setSocialYt(e.target.value)} placeholder="▶️ YouTube लिंक (https://youtube.com/...)" className="rounded-lg px-2.5 py-2 text-xs bg-black/50 border border-red-400/50 text-white" />
+                        <input value={socialReview} onChange={(e) => setSocialReview(e.target.value)} placeholder="⭐ Google Review लिंक (https://g.page/...)" className="rounded-lg px-2.5 py-2 text-xs bg-black/50 border border-amber-400/50 text-white" />
                       </div>
                       <button
-                        onClick={() => updateHotelSettings({ socialIg: socialIg.trim(), socialYt: socialYt.trim(), socialFb: socialFb.trim(), socialReview: socialReview.trim(), socialThemeColor }, "सोशल मीडिया लिंक्स सेव्ह झाल्या ✅")}
-                        className="w-full bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-300 text-slate-950 font-black py-1.5 rounded-xl text-xs"
+                        onClick={() => updateHotelSettings({ socialIg: socialIg.trim(), socialWa: socialWa.trim(), socialFb: socialFb.trim(), socialX: socialX.trim(), socialYt: socialYt.trim(), socialReview: socialReview.trim(), socialThemeColor }, "सर्व सोशल मीडिया लिंक्स सेव्ह झाल्या ✅")}
+                        className="w-full bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-300 text-slate-950 font-black py-2 rounded-xl text-xs shadow"
                       >
-                        सोशल लिंक्स व थीम सेव्ह करा ✅
+                        सर्व लिंक्स व इंट्रो थीम सेव्ह करा ✅
                       </button>
                     </div>
                   )}

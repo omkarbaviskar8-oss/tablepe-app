@@ -1,6 +1,7 @@
 "use client";
 
 import RiftSplash from "@/components/RiftSplash";
+import SocialIntroSequence, { SocialPlatformItem } from "@/components/SocialIntroSequence";
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { supabase, THEME_GRADIENTS } from "@/lib/supabase";
@@ -118,6 +119,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const [openMenuInfoIdx, setOpenMenuInfoIdx] = useState<number | null>(0);
   const [joinCodeInput, setJoinCodeInput] = useState("");
   const [joinErr, setJoinErr] = useState("");
+  const [showSocialIntro, setShowSocialIntro] = useState(false);
   const [joinedTableCode, setJoinedTableCode] = useState<string | null>(null);
   const [syncingShared, setSyncingShared] = useState(false);
   const initialResetSeenRef = useRef<number | null>(null);
@@ -1483,38 +1485,65 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
               </a>
             )}
 
-            {(hotel.settings?.premiumEnabled || hotel.settings?.premiumUnlocked?.socialLinks) &&
-              hotel.settings?.premiumActive?.socialLinks &&
-              (hotel.settings?.socialIg || hotel.settings?.socialYt || hotel.settings?.socialFb || hotel.settings?.socialReview) && (
-              <div
-                style={{ background: `linear-gradient(135deg, ${hotel.settings?.socialThemeColor || "#ec4899"}, #1e1b4b)` }}
-                className="rounded-2xl p-4 text-white space-y-2.5 shadow-xl"
-              >
-                <p className="text-xs font-black tracking-wide">🌐 आमच्याशी जोडले राहा & रिव्ह्यू द्या!</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {hotel.settings?.socialIg && (
-                    <a href={hotel.settings.socialIg} target="_blank" rel="noreferrer" className="bg-white/20 hover:bg-white/30 backdrop-blur-sm py-2.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5">
-                      📸 Instagram
-                    </a>
+            {(() => {
+              const s = hotel.settings || {};
+              const socialOn = Boolean((s.premiumEnabled || s.premiumUnlocked?.socialLinks) && s.premiumActive?.socialLinks);
+              if (!socialOn) return null;
+              const waRaw = String(s.socialWa || "").trim();
+              const waHref = waRaw
+                ? waRaw.startsWith("http")
+                  ? waRaw
+                  : `https://wa.me/91${waRaw.replace(/\D/g, "").slice(-10)}`
+                : "";
+              const revHref = String(s.socialReview || hotel.google_review_url || "").trim();
+              const platforms: SocialPlatformItem[] = [
+                s.socialIg ? { key: "instagram", name: "Instagram", icon: "📸", url: s.socialIg, gradient: "linear-gradient(135deg, #405de6, #c13584, #fd1d1d, #f56040)", glow: "rgba(255,105,180,0.45)", btnClass: "bg-gradient-to-r from-pink-600 via-fuchsia-600 to-orange-500 text-white", tagline: "रील्स व खास ऑफर्स फॉलो करा!" } : null,
+                waHref ? { key: "whatsapp", name: "WhatsApp", icon: "💬", url: waHref, gradient: "linear-gradient(135deg, #075e54, #128c7e, #25d366)", glow: "rgba(37,211,102,0.45)", btnClass: "bg-gradient-to-r from-emerald-600 to-green-500 text-white", tagline: "थेट WhatsApp वर जोडले राहा!" } : null,
+                s.socialFb ? { key: "facebook", name: "Facebook", icon: "📘", url: s.socialFb, gradient: "linear-gradient(135deg, #0b1e5b, #1877f2, #38bdf8)", glow: "rgba(56,189,248,0.4)", btnClass: "bg-gradient-to-r from-blue-700 to-sky-500 text-white", tagline: "आमचे Facebook पेज लाईक करा!" } : null,
+                s.socialX ? { key: "x", name: "X", icon: "𝕏", url: s.socialX, gradient: "linear-gradient(135deg, #000000, #18181b, #3f3f46)", glow: "rgba(255,255,255,0.28)", btnClass: "bg-gradient-to-r from-zinc-900 to-neutral-800 text-white", tagline: "X वर लेटेस्ट अपडेट्स पहा!" } : null,
+                s.socialYt ? { key: "youtube", name: "YouTube", icon: "▶️", url: s.socialYt, gradient: "linear-gradient(135deg, #450a0a, #dc2626, #f43f5e)", glow: "rgba(248,113,113,0.45)", btnClass: "bg-gradient-to-r from-red-700 to-rose-500 text-white", tagline: "व्हिडिओ व रेसिपी सबस्क्राईब करा!" } : null,
+                revHref ? { key: "review", name: "Google Review", icon: "⭐", url: revHref, gradient: "linear-gradient(135deg, #78350f, #d97706, #facc15)", glow: "rgba(250,204,21,0.45)", btnClass: "bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950", tagline: "तुमचा 5-स्टार रिव्ह्यू द्या!" } : null,
+              ].filter(Boolean) as SocialPlatformItem[];
+              if (platforms.length === 0) return null;
+              return (
+                <>
+                  {showSocialIntro && (
+                    <SocialIntroSequence
+                      hotelName={hotel.name}
+                      platforms={platforms}
+                      onClose={() => setShowSocialIntro(false)}
+                      onResetMenu={() => {
+                        setShowSocialIntro(false);
+                        resetMenuSession();
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                    />
                   )}
-                  {hotel.settings?.socialYt && (
-                    <a href={hotel.settings.socialYt} target="_blank" rel="noreferrer" className="bg-white/20 hover:bg-white/30 backdrop-blur-sm py-2.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5">
-                      ▶️ YouTube
-                    </a>
-                  )}
-                  {hotel.settings?.socialFb && (
-                    <a href={hotel.settings.socialFb} target="_blank" rel="noreferrer" className="bg-white/20 hover:bg-white/30 backdrop-blur-sm py-2.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5">
-                      📘 Facebook
-                    </a>
-                  )}
-                  {hotel.settings?.socialReview && (
-                    <a href={hotel.settings.socialReview} target="_blank" rel="noreferrer" className="bg-amber-400 text-slate-950 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5">
-                      ⭐ Review द्या
-                    </a>
-                  )}
-                </div>
-              </div>
-            )}
+                  <div
+                    style={{ background: `linear-gradient(135deg, ${s.socialThemeColor || "#ec4899"}, #0f172a)` }}
+                    className="rounded-2xl p-4 text-white space-y-3 shadow-xl border border-white/15"
+                  >
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-black tracking-wide">✨ आमच्याशी जोडले राहा!</p>
+                      <p className="text-[11px] text-white/80">सर्व सोशल मीडिया लिंक्स एकामागोमाग एक थीम्ड इंट्रोसह उघडा.</p>
+                    </div>
+                    <button
+                      onClick={() => setShowSocialIntro(true)}
+                      className="w-full bg-white text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg active:scale-[0.98] transition"
+                    >
+                      🚀 All Social Links पहा ({platforms.length})
+                    </button>
+                    <div className="flex flex-wrap gap-1.5 justify-center">
+                      {platforms.map((pl) => (
+                        <span key={pl.key} className="text-[10px] font-bold bg-white/15 px-2 py-0.5 rounded-full">
+                          {pl.icon} {pl.name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
 
             <div className="pt-2 space-y-2">
               <button
