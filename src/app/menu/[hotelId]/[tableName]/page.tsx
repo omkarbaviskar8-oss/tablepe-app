@@ -1524,6 +1524,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
                   {showSocialIntro && (
                     <SocialIntroSequence
                       hotelName={hotel.name}
+                      themeColor={s.socialThemeColor || s.brandColor || "#ec4899"}
                       platforms={platforms}
                       onClose={() => setShowSocialIntro(false)}
                       onResetMenu={() => {

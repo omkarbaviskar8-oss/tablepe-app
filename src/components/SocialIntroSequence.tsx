@@ -16,6 +16,7 @@ export interface SocialPlatformItem {
 
 interface SocialIntroSequenceProps {
   hotelName: string;
+  themeColor?: string;
   platforms: SocialPlatformItem[];
   onResetMenu: () => void;
   onClose?: () => void;
@@ -23,10 +24,13 @@ interface SocialIntroSequenceProps {
 
 export default function SocialIntroSequence({
   hotelName,
+  themeColor = "#ec4899",
   platforms,
   onResetMenu,
   onClose,
 }: SocialIntroSequenceProps) {
+  const reviewItem = platforms.find((p) => p.key === "review") || null;
+  const socialOnly = platforms.filter((p) => p.key !== "review");
   // step 0..platforms.length-1 => each chosen platform's themed intro
   // step === platforms.length   => dedicated animated "FOLLOW US!" intro
   // step === -1                 => All Social Links Hub + bottom Reset Menu
@@ -194,9 +198,14 @@ export default function SocialIntroSequence({
     );
   }
 
-  // Phase 3: All Social Links Hub + bottom Reset Menu button
+  // Phase 3: All Social Links Hub (Google Review pinned on TOP + social links below, themed to hotel brand color)
   return (
-    <div className="fixed inset-0 z-[9998] overflow-y-auto bg-gradient-to-b from-slate-950 via-slate-900 to-black text-white px-4 py-8 flex flex-col items-center justify-between">
+    <div
+      className="fixed inset-0 z-[9998] overflow-y-auto text-white px-4 py-8 flex flex-col items-center justify-between"
+      style={{
+        background: `linear-gradient(165deg, ${themeColor} 0%, #0f172a 48%, #020617 100%)`,
+      }}
+    >
       <div className="w-full max-w-md space-y-5 my-auto">
         <div className="text-center space-y-2">
           <div className="inline-flex items-center gap-1.5 bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[11px] font-black px-3 py-1 rounded-full">
@@ -208,30 +217,54 @@ export default function SocialIntroSequence({
           </p>
         </div>
 
-        <div className="space-y-2.5">
-          {platforms.map((p) => (
-            <a
-              key={p.key}
-              href={p.url}
-              target="_blank"
-              rel="noreferrer"
-              className={`w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border border-white/15 shadow-lg transition-transform active:scale-[0.98] ${p.btnClass}`}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="w-11 h-11 rounded-xl bg-black/20 flex items-center justify-center text-2xl shrink-0">
-                  {p.icon}
-                </span>
-                <div className="text-left min-w-0">
-                  <div className="font-black text-sm leading-tight truncate">{p.name}</div>
-                  <div className="text-[11px] opacity-90 truncate">{p.tagline}</div>
-                </div>
-              </div>
-              <span className="shrink-0 bg-white/20 text-white font-black text-xs px-3 py-1.5 rounded-xl">
-                Follow →
+        {reviewItem && (
+          <a
+            href={reviewItem.url}
+            target="_blank"
+            rel="noreferrer"
+            className="w-full flex items-center justify-between gap-3 px-4 py-4 rounded-2xl border-2 border-amber-200/80 shadow-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-slate-950 transition-transform active:scale-[0.98]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-12 h-12 rounded-xl bg-slate-950/15 flex items-center justify-center text-3xl shrink-0">
+                ⭐
               </span>
-            </a>
-          ))}
-        </div>
+              <div className="text-left min-w-0">
+                <div className="font-black text-base leading-tight truncate">Google Review द्या</div>
+                <div className="text-[11px] font-bold opacity-85 truncate">तुमचा 5-स्टार अनुभव नक्की शेअर करा!</div>
+              </div>
+            </div>
+            <span className="shrink-0 bg-slate-950 text-amber-300 font-black text-xs px-3 py-1.5 rounded-xl">
+              Review →
+            </span>
+          </a>
+        )}
+
+        {socialOnly.length > 0 && (
+          <div className="space-y-2.5 pt-1">
+            {socialOnly.map((p) => (
+              <a
+                key={p.key}
+                href={p.url}
+                target="_blank"
+                rel="noreferrer"
+                className={`w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border border-white/15 shadow-lg transition-transform active:scale-[0.98] ${p.btnClass}`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-11 h-11 rounded-xl bg-black/20 flex items-center justify-center text-2xl shrink-0">
+                    {p.icon}
+                  </span>
+                  <div className="text-left min-w-0">
+                    <div className="font-black text-sm leading-tight truncate">{p.name}</div>
+                    <div className="text-[11px] opacity-90 truncate">{p.tagline}</div>
+                  </div>
+                </div>
+                <span className="shrink-0 bg-white/20 text-white font-black text-xs px-3 py-1.5 rounded-xl">
+                  Follow →
+                </span>
+              </a>
+            ))}
+          </div>
+        )}
 
         <div className="flex items-center justify-center gap-4 pt-1">
           <button
