@@ -45,6 +45,10 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
       setGreenMsg(null);
       setGreenClosing(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
+      if (pendingSocialAfterGreenRef.current) {
+        pendingSocialAfterGreenRef.current = false;
+        setTimeout(() => setShowSocialIntro(true), 180);
+      }
     }, 360);
   }
 
@@ -121,6 +125,7 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   const [joinErr, setJoinErr] = useState("");
   const [showSocialIntro, setShowSocialIntro] = useState(false);
   const socialAutoPlayedForRef = useRef<string | null>(null);
+  const pendingSocialAfterGreenRef = useRef<boolean>(false);
   const [joinedTableCode, setJoinedTableCode] = useState<string | null>(null);
   const [syncingShared, setSyncingShared] = useState(false);
   const initialResetSeenRef = useRef<number | null>(null);
@@ -333,19 +338,19 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
   }, [hotel?.settings?.tableResetAt?.[tableName], hotel, tableName]);
 
   useEffect(() => {
+    // Only handle reload on already-paid screen; fresh payments ALWAYS wait for closeGreenOverlay()!
     if (!hotel || !order || order.pay_status !== "paid") return;
+    if (pendingSocialAfterGreenRef.current || greenMsg || greenClosing) return;
     if (socialAutoPlayedForRef.current === order.id) return;
-    // Wait until the FULL 3.5s green payment checkmark animation finishes!
-    if (greenMsg) return;
     const s = hotel.settings || {};
     const socialOn = Boolean((s.premiumEnabled || s.premiumUnlocked?.socialLinks) && s.premiumActive?.socialLinks);
     const hasAnyLink = Boolean(s.socialIg || s.socialWa || s.socialFb || s.socialX || s.socialYt || s.socialReview || hotel.google_review_url);
     if (socialOn && hasAnyLink) {
       socialAutoPlayedForRef.current = order.id;
-      const t = setTimeout(() => setShowSocialIntro(true), 250);
+      const t = setTimeout(() => setShowSocialIntro(true), 400);
       return () => clearTimeout(t);
     }
-  }, [hotel, order, greenMsg]);
+  }, [hotel, order, greenMsg, greenClosing]);
 
   useEffect(() => {
     if (!hydrated || !hotel || !deviceId) return;
@@ -865,6 +870,13 @@ export default function OrderMenuPage({ params }: { params: { hotelId: string; t
           });
         } catch {}
       }
+    }
+    const _ps = hotel?.settings || {};
+    const _socOn = Boolean((_ps.premiumEnabled || _ps.premiumUnlocked?.socialLinks) && _ps.premiumActive?.socialLinks);
+    const _hasSoc = Boolean(_ps.socialIg || _ps.socialWa || _ps.socialFb || _ps.socialX || _ps.socialYt || _ps.socialReview || hotel?.google_review_url);
+    if (_socOn && _hasSoc) {
+      pendingSocialAfterGreenRef.current = true;
+      socialAutoPlayedForRef.current = data?.id || order?.id || "paid";
     }
     setGreenMsg(t.payOk);
   }
