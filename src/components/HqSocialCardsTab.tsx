@@ -1,0 +1,526 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import QRCode from "qrcode";
+import { supabase } from "@/lib/supabase";
+
+interface HqSocialCardsTabProps {
+  cards: any[];
+  onRefresh: () => void;
+  showToast?: (msg: string) => void;
+}
+
+function getTrialDaysLeft(card: any): number | null {
+  if (card?.plan === "pro" || card?.plan === "basic") return null;
+  const end = card?.settings?.trialEndsAt ? new Date(card.settings.trialEndsAt).getTime() : 0;
+  if (!end) return 30;
+  return Math.ceil((end - Date.now()) / (1000 * 60 * 60 * 24));
+}
+
+export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSocialCardsTabProps) {
+  const [prefix, setPrefix] = useState("TP");
+  const [qty, setQty] = useState(5);
+  const [creating, setCreating] = useState(false);
+  const [filter, setFilter] = useState<"all" | "unclaimed" | "claimed">("all");
+  const [q, setQ] = useState("");
+  const [localMsg, setLocalMsg] = useState("");
+
+  function notify(msg: string) {
+    if (showToast) showToast(msg);
+    setLocalMsg(msg);
+    setTimeout(() => setLocalMsg(""), 2600);
+  }
+
+  const origin =
+    typeof window !== "undefined" && window.location.origin
+      ? window.location.origin
+      : "https://tablepe-app.vercel.app";
+
+  const claimedCount = useMemo(() => cards.filter((c) => c.settings?.claimed).length, [cards]);
+  const unclaimedCount = cards.length - claimedCount;
+  const totalScans = useMemo(
+    () => cards.reduce((acc, c) => acc + Number(c.settings?.scans || 0), 0),
+    [cards]
+  );
+
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return cards.filter((c) => {
+      const isClaimed = !!c.settings?.claimed;
+      if (filter === "claimed" && !isClaimed) return false;
+      if (filter === "unclaimed" && isClaimed) return false;
+      if (!s) return true;
+      const code = String(c.settings?.cardCode || c.id || "").toLowerCase();
+      const name = String(c.name || "").toLowerCase();
+      const pin = String(c.pin || "").toLowerCase();
+      return code.includes(s) || name.includes(s) || pin.includes(s);
+    });
+  }, [cards, filter, q]);
+
+  async function generateCards() {
+    const cleanPrefix = (prefix.trim().toUpperCase().replace(/[^A-Z0-9]/g, "") || "TP").slice(0, 6);
+    const count = Math.max(1, Math.min(50, Number(qty || 1)));
+    setCreating(true);
+
+    let maxNum = 100;
+    const regex = new RegExp(`^${cleanPrefix}-(\\d+)$`);
+    for (const c of cards) {
+      const code = String(c.settings?.cardCode || c.id.replace(/^card-/, "")).toUpperCase();
+      const m = code.match(regex);
+      if (m) {
+        const n = Number(m[1]);
+        if (n > maxNum) maxNum = n;
+      }
+    }
+
+    const rows = Array.from({ length: count }, (_, idx) => {
+      const code = `${cleanPrefix}-${maxNum + idx + 1}`;
+      return {
+        id: `card-${code}`,
+        name: code,
+        owner_name: "Unclaimed Card",
+        pin: "0000",
+        plan: "trial",
+        theme: "yellow-black",
+        active_by_admin: true,
+        settings: {
+          portalType: "social_card",
+          cardCode: code,
+          claimed: false,
+          scans: 0,
+          trialEndsAt: "",
+          tagline: "",
+          emoji: "☕",
+          reviewUrl: "",
+          instagram: "",
+          whatsapp: "",
+          upiId: "",
+          youtube: "",
+          facebook: "",
+        },
+      };
+    });
+
+    const { error } = await supabase.from("hotels").insert(rows);
+    setCreating(false);
+    if (error) {
+      notify("कार्ड्स तयार करताना त्रुटी आली ❌");
+      return;
+    }
+    notify(`${count} नवीन Yellow & Black QR कार्ड्स तयार झाली! 🎉`);
+    onRefresh();
+  }
+
+  async function setCardPlan(card: any, nextPlan: "trial" | "basic" | "pro") {
+    const nextSettings = {
+      ...(card.settings || {}),
+      trialEndsAt:
+        nextPlan === "trial"
+          ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+          : card.settings?.trialEndsAt || "",
+    };
+    const { error } = await supabase
+      .from("hotels")
+      .update({ plan: nextPlan, settings: nextSettings })
+      .eq("id", card.id);
+    if (!error) {
+      notify(
+        nextPlan === "trial"
+          ? "30 दिवसांचा फ्री ट्रायल सुरू ✅"
+          : `प्लॅन बदलला: ${nextPlan.toUpperCase()} ✅`
+      );
+      onRefresh();
+    }
+  }
+
+  async function toggleActive(card: any) {
+    const next = card.active_by_admin === false ? true : false;
+    const { error } = await supabase
+      .from("hotels")
+      .update({ active_by_admin: next })
+      .eq("id", card.id);
+    if (!error) {
+      notify(next ? "कार्ड सुरू केलं ✅" : "कार्ड तात्पुरतं बंद केलं ⏸️");
+      onRefresh();
+    }
+  }
+
+  async function downloadStandeePng(card: any) {
+    const code = String(card.settings?.cardCode || card.id.replace(/^card-/, "")).toUpperCase();
+    const url = `${origin}/c/${code}`;
+    try {
+      const qrDataUrl = await QRCode.toDataURL(url, {
+        width: 560,
+        margin: 2,
+        color: { dark: "#09090b", light: "#ffffff" },
+      });
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 900;
+      canvas.height = 1200;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      // Yellow & Black print-ready standee
+      ctx.fillStyle = "#09090b";
+      ctx.fillRect(0, 0, 900, 1200);
+
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 18;
+      ctx.strokeRect(24, 24, 852, 1152);
+
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(32, 32, 836, 228);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#09090b";
+      ctx.font = "900 28px sans-serif";
+      ctx.fillText("ALL-IN-ONE SOCIAL CARD", 450, 96);
+      ctx.font = "900 46px sans-serif";
+      ctx.fillText("SCAN & CONNECT", 450, 158);
+      ctx.font = "bold 28px sans-serif";
+      ctx.fillText("WITH US INSTANTLY!", 450, 212);
+
+      const pills = [
+        { label: "Google", bg: "#facc15", fg: "#09090b" },
+        { label: "Instagram", bg: "#e11d48", fg: "#ffffff" },
+        { label: "WhatsApp", bg: "#16a34a", fg: "#ffffff" },
+        { label: "UPI Pay", bg: "#2563eb", fg: "#ffffff" },
+      ];
+      pills.forEach((p, i) => {
+        const px = 85 + i * 190;
+        ctx.fillStyle = p.bg;
+        ctx.beginPath();
+        ctx.roundRect(px, 296, 160, 56, 28);
+        ctx.fill();
+        ctx.fillStyle = p.fg;
+        ctx.font = "bold 24px sans-serif";
+        ctx.fillText(p.label, px + 80, 333);
+      });
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(140, 392, 620, 620, 38);
+      ctx.fill();
+
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 170, 422, 560, 560);
+        ctx.fillStyle = "#facc15";
+        ctx.font = "900 34px sans-serif";
+        ctx.fillText("SCAN WITH PHONE CAMERA", 450, 1076);
+
+        ctx.fillStyle = "#a1a1aa";
+        ctx.font = "bold 22px sans-serif";
+        ctx.fillText(`Powered by TablePe  •  ${code}`, 450, 1130);
+
+        const a = document.createElement("a");
+        a.download = `TablePe_SocialCard_${code}.png`;
+        a.href = canvas.toDataURL("image/png");
+        a.click();
+        notify(`${code} Yellow & Black QR डाउनलोड झालं! 📥`);
+      };
+      img.src = qrDataUrl;
+    } catch {
+      notify("QR तयार करताना त्रुटी आली ❌");
+    }
+  }
+
+  async function resetCard(card: any) {
+    const code = String(card.settings?.cardCode || card.id.replace(/^card-/, "")).toUpperCase();
+    if (!confirm(`${code} रिसेट करून पुन्हा रिकामा (Unclaimed) करायचं का?`)) return;
+    const { error } = await supabase
+      .from("hotels")
+      .update({
+        name: code,
+        pin: "0000",
+        plan: "trial",
+        active_by_admin: true,
+        settings: {
+          portalType: "social_card",
+          cardCode: code,
+          claimed: false,
+          scans: 0,
+          trialEndsAt: "",
+          tagline: "",
+          emoji: "☕",
+          reviewUrl: "",
+          instagram: "",
+          whatsapp: "",
+          upiId: "",
+          youtube: "",
+          facebook: "",
+        },
+      })
+      .eq("id", card.id);
+    if (!error) {
+      notify(`${code} रिसेट झालं ✅`);
+      onRefresh();
+    }
+  }
+
+  async function deleteCard(card: any) {
+    const code = String(card.settings?.cardCode || card.id.replace(/^card-/, "")).toUpperCase();
+    if (!confirm(`${code} कायमचं डिलीट करायचं का?`)) return;
+    const { error } = await supabase.from("hotels").delete().eq("id", card.id);
+    if (!error) {
+      notify(`${code} डिलीट झालं 🗑️`);
+      onRefresh();
+    }
+  }
+
+  return (
+    <div key="tab-cards" className="tp-tab-enter space-y-3">
+      {localMsg && (
+        <div className="bg-zinc-950 border border-yellow-400 text-yellow-300 text-xs font-black px-4 py-2 rounded-2xl text-center">
+          {localMsg}
+        </div>
+      )}
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 text-center">
+          <div className="text-lg font-black text-yellow-400">{unclaimedCount}</div>
+          <div className="text-[10px] font-bold text-zinc-400">रिकामा (Stock)</div>
+        </div>
+        <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 text-center">
+          <div className="text-lg font-black text-emerald-400">{claimedCount}</div>
+          <div className="text-[10px] font-bold text-zinc-400">Live (Claimed)</div>
+        </div>
+        <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 text-center">
+          <div className="text-lg font-black text-white">{totalScans}</div>
+          <div className="text-[10px] font-bold text-zinc-400">एकूण स्कॅन्स</div>
+        </div>
+      </div>
+
+      {/* Generator Card (Yellow & Black) */}
+      <div className="bg-zinc-950 border border-yellow-400/40 rounded-3xl p-4 space-y-3 shadow-xl">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-black text-yellow-400">🪪 नवीन Social Cards जनरेट करा</h2>
+            <p className="text-[11px] text-zinc-400">
+              1 महिना फ्री ट्रायलसह Yellow & Black कार्ड. दुकानदार वेगळ्या <span className="text-yellow-300 font-bold">/card-admin</span> अ‍ॅपवरून कंट्रोल करेल!
+            </p>
+          </div>
+          <a
+            href="/card-admin"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="shrink-0 px-2.5 py-1.5 rounded-xl bg-yellow-400 text-zinc-950 text-[10px] font-black"
+          >
+            Admin App ↗
+          </a>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            value={prefix}
+            onChange={(e) => setPrefix(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
+            placeholder="Prefix"
+            className="w-20 bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs font-black text-yellow-400 text-center uppercase outline-none"
+          />
+          <div className="flex gap-1">
+            {[1, 5, 10, 20].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => setQty(n)}
+                className={`px-2.5 py-2 rounded-xl text-xs font-black border transition ${
+                  qty === n
+                    ? "bg-yellow-400 text-zinc-950 border-yellow-300"
+                    : "bg-zinc-900 text-zinc-300 border-zinc-700"
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            disabled={creating}
+            onClick={generateCards}
+            className="flex-1 min-w-[140px] py-2 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-zinc-950 text-xs font-black shadow-lg active:scale-95 transition disabled:opacity-60"
+          >
+            {creating ? "तयार होत आहे..." : `＋ ${qty} कार्ड्स बनवा`}
+          </button>
+        </div>
+      </div>
+
+      {/* Filter & Search */}
+      <div className="flex flex-col sm:flex-row gap-2">
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="कार्ड कोड (TP-101) किंवा दुकानाचं नाव शोधा..."
+          className="flex-1 bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-yellow-400"
+        />
+        <div className="flex gap-1.5">
+          {[
+            { id: "all", label: "सगळी" },
+            { id: "unclaimed", label: "रिकामा" },
+            { id: "claimed", label: "Live" },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setFilter(t.id as any)}
+              className={`px-3 py-2 rounded-xl text-[11px] font-black border ${
+                filter === t.id
+                  ? "bg-yellow-400 text-zinc-950 border-yellow-300"
+                  : "bg-zinc-950 text-zinc-300 border-zinc-800"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Cards List with Plan, Trial & ON/OFF Controls */}
+      {filtered.length === 0 ? (
+        <div className="bg-zinc-950 border border-zinc-800 rounded-3xl p-8 text-center space-y-2">
+          <div className="text-3xl">🪪</div>
+          <p className="text-xs font-bold text-zinc-400">अजून एकही कार्ड बनवलेलं नाही. वरून +5 कार्ड्स बनवा!</p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {filtered.map((card) => {
+            const code = String(card.settings?.cardCode || card.id.replace(/^card-/, "")).toUpperCase();
+            const isClaimed = !!card.settings?.claimed;
+            const isPaused = card.active_by_admin === false;
+            const url = `${origin}/c/${code}`;
+            const scans = Number(card.settings?.scans || 0);
+            const trialDays = isClaimed ? getTrialDaysLeft(card) : null;
+
+            return (
+              <div
+                key={card.id}
+                className={`rounded-3xl p-4 border space-y-3 bg-zinc-950 ${
+                  isPaused
+                    ? "border-rose-500/40"
+                    : isClaimed
+                    ? "border-yellow-400/35"
+                    : "border-zinc-800"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-mono text-sm font-black text-yellow-400">{code}</span>
+                      <span
+                        className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                          isPaused
+                            ? "bg-rose-500/20 text-rose-300"
+                            : isClaimed
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : "bg-zinc-800 text-zinc-300"
+                        }`}
+                      >
+                        {isPaused ? "⛔ बंद" : isClaimed ? "🟢 Live" : "🟡 रिकामा"}
+                      </span>
+                      <span className="text-[10px] font-bold text-white bg-zinc-900 border border-zinc-700 px-2 py-0.5 rounded-full">
+                        👁️ {scans} स्कॅन
+                      </span>
+                      {trialDays !== null && (
+                        <span
+                          className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                            trialDays <= 0
+                              ? "bg-rose-500/20 text-rose-300"
+                              : "bg-yellow-400 text-zinc-950"
+                          }`}
+                        >
+                          {trialDays <= 0 ? "Trial संपला" : `🎁 ${trialDays}d बाकी`}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-bold text-zinc-200 truncate">
+                      {isClaimed ? `${card.settings?.emoji || "☕"} ${card.name}  •  PIN: ${card.pin}` : "पहिल्या स्कॅन किंवा Admin App सेटअपची वाट..."}
+                    </p>
+                  </div>
+
+                  {/* ON / OFF Switch just like Hotels & Shops */}
+                  <button
+                    type="button"
+                    onClick={() => toggleActive(card)}
+                    className={`shrink-0 px-3 py-1.5 rounded-xl text-[10px] font-black border ${
+                      isPaused
+                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                        : "bg-rose-500/15 text-rose-300 border-rose-500/35"
+                    }`}
+                  >
+                    {isPaused ? "सुरू करा" : "बंद करा"}
+                  </button>
+                </div>
+
+                {/* Plan Selector (1M Trial / Basic / Pro) */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {(["trial", "basic", "pro"] as const).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setCardPlan(card, p)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border transition ${
+                        (card.plan || "trial") === p
+                          ? "bg-yellow-400 text-zinc-950 border-yellow-300"
+                          : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-white"
+                      }`}
+                    >
+                      {p === "trial" ? "1M Trial" : p}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Actions */}
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => downloadStandeePng(card)}
+                    className="px-3 py-1.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-zinc-950 text-[11px] font-black active:scale-95 transition"
+                  >
+                    📥 QR स्टँडी
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(url);
+                        notify(`${code} लिंक कॉपी झाली ✅`);
+                      } catch {}
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-[11px] font-bold"
+                  >
+                    🔗 कॉपी
+                  </button>
+                  <a
+                    href={`/c/${code}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-yellow-400/35 text-yellow-300 text-[11px] font-bold"
+                  >
+                    👁️ उघडा
+                  </a>
+                  {isClaimed && (
+                    <button
+                      type="button"
+                      onClick={() => resetCard(card)}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-amber-500/35 text-amber-300 text-[11px] font-bold"
+                    >
+                      🔄 रिसेट
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => deleteCard(card)}
+                    className="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-300 border border-rose-500/35 text-[11px] font-bold"
+                  >
+                    🗑️
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import RiftSplash from "@/components/RiftSplash";
 import CountUp from "@/components/CountUp";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import HqSocialCardsTab from "@/components/HqSocialCardsTab";
 
 const DIARY_PREMIUM_LIST = [
   { key: "autoGsheet", label: "📊 Google Sheet ऑटो-सिंक" },
@@ -40,7 +41,7 @@ export default function HQControlPage() {
   const [plan, setPlan] = useState("silver");
   const [theme, setTheme] = useState("slate");
   const [toast, setToast] = useState("");
-  const [hqTab, setHqTab] = useState<"hotels" | "shops" | "notifications">("hotels");
+  const [hqTab, setHqTab] = useState<"hotels" | "shops" | "cards" | "notifications">("hotels");
   const [shopName, setShopName] = useState("");
   const [shopOwner, setShopOwner] = useState("");
   const [shopPin, setShopPin] = useState("");
@@ -276,7 +277,8 @@ export default function HQControlPage() {
 
   // ==================== COMPUTED DATA ====================
   const q = search.trim().toLowerCase();
-  const hotelList = hotels.filter((h) => h.settings?.portalType !== "shop");
+  const hotelList = hotels.filter((h) => h.settings?.portalType !== "shop" && h.settings?.portalType !== "social_card");
+  const cardList = hotels.filter((h) => h.settings?.portalType === "social_card");
   const shopList = hotels.filter((h) => h.settings?.portalType === "shop");
   const filteredHotels = q
     ? hotelList.filter(
@@ -430,7 +432,7 @@ export default function HQControlPage() {
           </div>
 
           {/* 3 Stylish Tabs */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <button
               onClick={() => { setHqTab("hotels"); setShowAddForm(false); }}
               className={`py-2.5 rounded-2xl text-xs font-black transition-all ${
@@ -452,6 +454,16 @@ export default function HQControlPage() {
               📒 दुकान ({shopList.length})
             </button>
             <button
+              onClick={() => { setHqTab("cards"); setShowAddForm(false); }}
+              className={`py-2.5 rounded-2xl text-xs font-black transition-all ${
+                hqTab === "cards"
+                  ? "bg-gradient-to-r from-cyan-300 to-sky-400 text-slate-950 shadow-lg shadow-cyan-500/20"
+                  : "bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10"
+              }`}
+            >
+              🪪 कार्ड्स ({cardList.length})
+            </button>
+            <button
               onClick={() => { setHqTab("notifications"); setShowAddForm(false); }}
               className={`py-2.5 rounded-2xl text-xs font-black transition-all ${
                 hqTab === "notifications"
@@ -469,7 +481,7 @@ export default function HQControlPage() {
         </div>
 
         {/* Fast Search + Collapsible Add Bar (for Hotels & Shops tabs) */}
-        {hqTab !== "notifications" && (
+        {hqTab !== "notifications" && hqTab !== "cards" && (
           <div className="flex gap-2">
             <div className="relative flex-1">
               <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
@@ -496,7 +508,9 @@ export default function HQControlPage() {
         )}
 
         {/* ==================== NOTIFICATIONS TAB ==================== */}
-        {hqTab === "notifications" ? (
+        {hqTab === "cards" ? (
+          <HqSocialCardsTab cards={cardList} onRefresh={loadHotels} />
+        ) : hqTab === "notifications" ? (
           <div key="tab-notif" className="tp-tab-enter space-y-3">
             {allReports.length === 0 ? (
               <div className="bg-slate-900/75 border border-slate-800 rounded-3xl p-10 text-center space-y-2">
