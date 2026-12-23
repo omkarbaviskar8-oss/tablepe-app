@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import CardRiftIntro from "@/components/CardRiftIntro";
 
 type ReviewLang = "mr" | "hi" | "en";
 
@@ -63,6 +64,7 @@ export default function SocialCardPage() {
   const [notFound, setNotFound] = useState(false);
   const [cardRow, setCardRow] = useState<any>(null);
   const [toast, setToast] = useState("");
+  const [showIntro, setShowIntro] = useState(true);
 
   const [reviewLang, setReviewLang] = useState<ReviewLang>("mr");
   const [stars, setStars] = useState<number>(5);
@@ -218,6 +220,14 @@ export default function SocialCardPage() {
   // LIVE YELLOW & BLACK CUSTOMER CARD
   return (
     <div className="min-h-screen bg-[#09090b] text-white flex flex-col items-center px-4 py-6">
+      {showIntro && (
+        <CardRiftIntro
+          shopName={displayShopName}
+          emoji={s.emoji || "☕"}
+          cardCode={rawId}
+          onDone={() => setShowIntro(false)}
+        />
+      )}
       {toast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-zinc-900 border border-yellow-400 text-yellow-300 text-xs font-black px-4 py-2.5 rounded-2xl shadow-2xl whitespace-nowrap">
           {toast}
