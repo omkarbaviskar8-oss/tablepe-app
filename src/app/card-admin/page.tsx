@@ -142,6 +142,7 @@ export default function CardAdminApp() {
       cardRow.settings?.trialEndsAt || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
     setSaving(true);
+    const cardPlanToSave = wasClaimed ? (cardRow.settings?.cardPlan || "trial") : "trial";
     const nextSettings = {
       ...(cardRow.settings || {}),
       portalType: "social_card",
@@ -161,7 +162,6 @@ export default function CardAdminApp() {
       scans: Number(cardRow.settings?.scans || 0),
     };
 
-    const cardPlanToSave = wasClaimed ? (cardRow.settings?.cardPlan || "trial") : "trial";
     const { error } = await supabase
       .from("hotels")
       .update({
