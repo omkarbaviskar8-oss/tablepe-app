@@ -7,13 +7,6 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import HqSocialCardsTab from "@/components/HqSocialCardsTab";
 
-const DIARY_PREMIUM_LIST = [
-  { key: "autoGsheet", label: "📊 Google Sheet ऑटो-सिंक" },
-  { key: "caPdf", label: "📄 CA-Ready मंथली PDF" },
-  { key: "upiReminder", label: "📲 उधार UPI लिंक + QR" },
-  { key: "nightReport", label: "🌙 रात्रीचा WhatsApp रिपोर्ट" },
-];
-
 const PREMIUM_LIST = [
   { key: "photoGallery", label: "📸 डिश फोटो गॅलरी" },
   { key: "auditLog", label: "🛡️ अँटी-चोरी लॉग" },
@@ -41,10 +34,7 @@ export default function HQControlPage() {
   const [plan, setPlan] = useState("silver");
   const [theme, setTheme] = useState("slate");
   const [toast, setToast] = useState("");
-  const [hqTab, setHqTab] = useState<"hotels" | "shops" | "cards" | "notifications">("hotels");
-  const [shopName, setShopName] = useState("");
-  const [shopOwner, setShopOwner] = useState("");
-  const [shopPin, setShopPin] = useState("");
+  const [hqTab, setHqTab] = useState<"hotels" | "cards" | "notifications">("hotels");
   const [confirmDeleteHotel, setConfirmDeleteHotel] = useState<any | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -131,45 +121,22 @@ export default function HQControlPage() {
 
   async function togglePremiumMaster(h: any) {
     const nextEnabled = !Boolean(h.settings?.premiumEnabled);
-    const isShop = h.settings?.portalType === "shop";
-    const list = isShop ? DIARY_PREMIUM_LIST : PREMIUM_LIST;
     const nextUnlocked: Record<string, boolean> = {};
-    const nextActive: Record<string, boolean> = { ...(h.settings?.premiumActive || {}) };
-    list.forEach((p) => {
+    PREMIUM_LIST.forEach((p) => {
       nextUnlocked[p.key] = nextEnabled;
-      if (isShop && nextEnabled && typeof nextActive[p.key] !== "boolean") {
-        nextActive[p.key] = true;
-      }
     });
     const nextSettings = {
       ...(h.settings || {}),
       premiumEnabled: nextEnabled,
       premiumUnlocked: nextUnlocked,
-      ...(isShop ? { premiumActive: nextActive } : {}),
     };
     setHotels((prev) => prev.map((row) => (row.id === h.id ? { ...row, settings: nextSettings } : row)));
     const { error } = await supabase.from("hotels").update({ settings: nextSettings }).eq("id", h.id);
-    if (error) notify("Premium अपडेट एरर ❌");
-    else notify(nextEnabled ? "👑 Premium पॅक चालू केले ✅" : "🔒 Premium पॅक बंद केले");
+    if (error) notify("Premium अपडेट एरर");
+    else notify(nextEnabled ? "Premium पॅक चालू केले" : "Premium पॅक बंद केले");
     loadHotels();
   }
 
-  async function toggleShopFeatureHQ(s: any, key: string, label: string) {
-    const cur = Boolean(s.settings?.premiumActive?.[key]);
-    const nextActive = { ...(s.settings?.premiumActive || {}), [key]: !cur };
-    const nextUnlocked = { ...(s.settings?.premiumUnlocked || {}), [key]: true };
-    const nextSettings = {
-      ...(s.settings || {}),
-      premiumEnabled: true,
-      premiumUnlocked: nextUnlocked,
-      premiumActive: nextActive,
-    };
-    setHotels((prev) => prev.map((row) => (row.id === s.id ? { ...row, settings: nextSettings } : row)));
-    const { error } = await supabase.from("hotels").update({ settings: nextSettings }).eq("id", s.id);
-    if (error) notify("अपडेट एरर ❌");
-    else notify(`${label}: ${!cur ? "ON ✅" : "OFF"}`);
-    loadHotels();
-  }
 
   async function addHotel() {
     if (!name.trim() || !owner.trim() || pin.trim().length < 4) {
@@ -186,29 +153,6 @@ export default function HQControlPage() {
     loadHotels();
   }
 
-  async function addShop() {
-    if (!shopName.trim() || !shopOwner.trim() || shopPin.trim().length < 4) {
-      notify("दुकानाचे नाव, मालक आणि किमान ४ अंकी PIN भरा ⚠️");
-      return;
-    }
-    const id = "shop-" + shopName.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now().toString().slice(-4);
-    await supabase.from("hotels").insert({
-      id,
-      name: shopName.trim(),
-      owner_name: shopOwner.trim(),
-      pin: shopPin.trim(),
-      plan: "silver",
-      theme: "emerald",
-      active_by_admin: true,
-      settings: { portalType: "shop", diaryEntries: [], udharList: [] },
-    });
-    setShopName("");
-    setShopOwner("");
-    setShopPin("");
-    setShowAddForm(false);
-    notify("📒 दुकान डायरी खाते तयार केले ✅");
-    loadHotels();
-  }
 
   async function updateReportStatus(hotelId: string, reportId: string, nextStatus: "new" | "resolved" | "delete") {
     const target = hotels.find((x) => x.id === hotelId);
@@ -279,7 +223,6 @@ export default function HQControlPage() {
   const q = search.trim().toLowerCase();
   const hotelList = hotels.filter((h) => h.settings?.portalType !== "shop" && h.settings?.portalType !== "social_card");
   const cardList = hotels.filter((h) => h.settings?.portalType === "social_card");
-  const shopList = hotels.filter((h) => h.settings?.portalType === "shop");
   const filteredHotels = q
     ? hotelList.filter(
         (h) =>
@@ -288,14 +231,6 @@ export default function HQControlPage() {
           String(h.pin || "").includes(q)
       )
     : hotelList;
-  const filteredShops = q
-    ? shopList.filter(
-        (s) =>
-          (s.name || "").toLowerCase().includes(q) ||
-          (s.owner_name || "").toLowerCase().includes(q) ||
-          String(s.pin || "").includes(q)
-      )
-    : shopList;
   const premiumCount = hotels.filter((h) => h.settings?.premiumEnabled).length;
   const allReports = hotels
     .flatMap((h) =>
@@ -385,7 +320,7 @@ export default function HQControlPage() {
                     {APP_VERSION}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-300 truncate">Founder Main Key • हॉटेल्स, दुकान व रिपोर्ट्स</p>
+                <p className="text-[11px] text-slate-300 truncate">Founder Main Key • हॉटेल्स, कार्ड्स व रिपोर्ट्स</p>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -410,9 +345,9 @@ export default function HQControlPage() {
               <div className="text-base sm:text-lg font-black text-amber-300"><CountUp value={hotelList.length} prefix="" /></div>
               <div className="text-[10px] text-slate-400 font-bold">हॉटेल्स</div>
             </div>
-            <div className="bg-slate-950/60 border border-lime-400/20 rounded-2xl p-2.5 text-center">
-              <div className="text-base sm:text-lg font-black text-lime-300"><CountUp value={shopList.length} prefix="" /></div>
-              <div className="text-[10px] text-slate-400 font-bold">दुकाने</div>
+            <div className="bg-slate-950/60 border border-yellow-400/25 rounded-2xl p-2.5 text-center">
+              <div className="text-base sm:text-lg font-black text-yellow-300"><CountUp value={cardList.length} prefix="" /></div>
+              <div className="text-[10px] text-slate-400 font-bold">कार्ड्स</div>
             </div>
             <div className="bg-slate-950/60 border border-purple-400/20 rounded-2xl p-2.5 text-center">
               <div className="text-base sm:text-lg font-black text-purple-300"><CountUp value={premiumCount} prefix="" /></div>
@@ -432,7 +367,7 @@ export default function HQControlPage() {
           </div>
 
           {/* 3 Stylish Tabs */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <button
               onClick={() => { setHqTab("hotels"); setShowAddForm(false); }}
               className={`py-2.5 rounded-2xl text-xs font-black transition-all ${
@@ -442,16 +377,6 @@ export default function HQControlPage() {
               }`}
             >
               🏨 हॉटेल्स ({hotelList.length})
-            </button>
-            <button
-              onClick={() => { setHqTab("shops"); setShowAddForm(false); }}
-              className={`py-2.5 rounded-2xl text-xs font-black transition-all ${
-                hqTab === "shops"
-                  ? "bg-gradient-to-r from-lime-300 to-emerald-400 text-slate-950 shadow-lg shadow-lime-500/20"
-                  : "bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10"
-              }`}
-            >
-              📒 दुकान ({shopList.length})
             </button>
             <button
               onClick={() => { setHqTab("cards"); setShowAddForm(false); }}
@@ -480,7 +405,7 @@ export default function HQControlPage() {
           </div>
         </div>
 
-        {/* Fast Search + Collapsible Add Bar (for Hotels & Shops tabs) */}
+        {/* Fast Search + Collapsible Add Bar (for Hotels tab) */}
         {hqTab !== "notifications" && hqTab !== "cards" && (
           <div className="flex gap-2">
             <div className="relative flex-1">
@@ -488,7 +413,7 @@ export default function HQControlPage() {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={hqTab === "hotels" ? "हॉटेल नाव, मालक किंवा PIN शोधा..." : "दुकान नाव, मालक किंवा PIN शोधा..."}
+                placeholder={"हॉटेल नाव, मालक किंवा PIN शोधा..."}
                 className="w-full bg-slate-900/90 border border-slate-700/80 focus:border-amber-400 rounded-2xl pl-9 pr-3 py-2.5 text-xs text-white placeholder:text-slate-500 outline-none"
               />
             </div>
@@ -502,7 +427,7 @@ export default function HQControlPage() {
                   : "bg-gradient-to-r from-lime-400 to-emerald-400 text-slate-950"
               }`}
             >
-              {showAddForm ? "✕ बंद" : hqTab === "hotels" ? "+ हॉटेल" : "+ दुकान"}
+              {showAddForm ? "✕ बंद" : "+ हॉटेल"}
             </button>
           </div>
         )}
@@ -573,105 +498,6 @@ export default function HQControlPage() {
                 </div>
               ))
             )}
-          </div>
-        ) : hqTab === "shops" ? (
-          /* ==================== SHOPS TAB ==================== */
-          <div key="tab-shops" className="tp-tab-enter space-y-3">
-            {showAddForm && (
-              <div className="bg-slate-900/95 border border-lime-400/40 rounded-3xl p-4 grid grid-cols-1 sm:grid-cols-4 gap-2.5 shadow-xl">
-                <input value={shopName} onChange={(e) => setShopName(e.target.value)} placeholder="दुकानाचे नाव" className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white outline-none focus:border-lime-400" />
-                <input value={shopOwner} onChange={(e) => setShopOwner(e.target.value)} placeholder="दुकानदार नाव" className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white outline-none focus:border-lime-400" />
-                <input value={shopPin} onChange={(e) => setShopPin(e.target.value)} placeholder="युनिक PIN (4+ अंक)" className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white outline-none focus:border-lime-400" />
-                <button onClick={addShop} className="bg-gradient-to-r from-lime-400 to-emerald-400 text-slate-950 font-black rounded-xl py-2.5 text-xs shadow">
-                  ✅ दुकान तयार करा
-                </button>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {filteredShops.map((s) => (
-                <div key={s.id} className="bg-slate-900/90 backdrop-blur-md border border-lime-400/25 hover:border-lime-400/50 rounded-3xl p-4 space-y-3 text-xs shadow-xl transition">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-black text-sm text-white truncate">📒 {s.name}</h3>
-                      <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-                        {s.owner_name} • PIN: <b className="text-lime-300">{s.pin}</b>
-                      </p>
-                    </div>
-                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border shrink-0 ${s.active_by_admin ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/40" : "bg-rose-500/20 text-rose-300 border-rose-400/40"}`}>
-                      {s.active_by_admin ? "🟢 ON" : "🔴 LOCK"}
-                    </span>
-                  </div>
-
-                  <div className="flex gap-1.5">
-                    {(["silver", "gold", "diamond"] as const).map((p) => (
-                      <button
-                        key={p}
-                        onClick={async () => { await supabase.from("hotels").update({ plan: p }).eq("id", s.id); loadHotels(); }}
-                        className={`flex-1 py-1.5 rounded-xl text-[10px] font-black border transition ${s.plan === p ? planBadge(p) : "bg-slate-950/60 text-slate-500 border-slate-800"}`}
-                      >
-                        {p.toUpperCase()}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <button onClick={() => copyLink(`${origin}/diary`, "Diary App लिंक कॉपी ✅")} className="py-2 rounded-xl font-bold bg-lime-400/15 text-lime-200 border border-lime-400/25">
-                      📲 लिंक
-                    </button>
-                    <button
-                      onClick={async () => {
-                        const next = !s.active_by_admin;
-                        const { error } = await supabase.from("hotels").update({ active_by_admin: next }).eq("id", s.id);
-                        if (error) notify("HQ अपडेट एरर ❌");
-                        else notify(next ? "दुकान चालू केले 🟢" : "दुकान लॉक केले 🔴");
-                        loadHotels();
-                      }}
-                      className={`py-2 rounded-xl font-black ${s.active_by_admin ? "bg-rose-600/85 text-white" : "bg-emerald-500 text-slate-950"}`}
-                    >
-                      {s.active_by_admin ? "लॉक" : "चालू"}
-                    </button>
-                    <button onClick={() => setConfirmDeleteHotel(s)} className="py-2 rounded-xl font-black bg-rose-500/15 text-rose-300 border border-rose-400/25">
-                      🗑️
-                    </button>
-                  </div>
-
-                  <button
-                    onClick={() => togglePremiumMaster(s)}
-                    className={`w-full py-2.5 px-3.5 rounded-2xl font-black text-xs border transition flex items-center justify-between ${
-                      s.settings?.premiumEnabled
-                        ? "bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-300 text-slate-950 border-amber-200 shadow"
-                        : "bg-slate-950 text-amber-300 border-slate-700"
-                    }`}
-                  >
-                    <span>👑 Premium Add-ons</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${s.settings?.premiumEnabled ? "bg-slate-950 text-amber-300" : "bg-amber-400/15 text-amber-300"}`}>
-                      {s.settings?.premiumEnabled ? "ON ✅" : "OFF 🔒"}
-                    </span>
-                  </button>
-
-                  {s.settings?.premiumEnabled && (
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {DIARY_PREMIUM_LIST.map((pf) => {
-                        const isOn = Boolean(s.settings?.premiumActive?.[pf.key]);
-                        return (
-                          <button
-                            key={pf.key}
-                            onClick={() => toggleShopFeatureHQ(s, pf.key, pf.label)}
-                            className={`px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold border flex items-center justify-between gap-1 ${
-                              isOn ? "bg-emerald-500/15 border-emerald-400/40 text-emerald-200" : "bg-slate-950/60 border-slate-800 text-slate-500"
-                            }`}
-                          >
-                            <span className="truncate">{pf.label}</span>
-                            <span>{isOn ? "ON" : "OFF"}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
           </div>
         ) : (
           /* ==================== HOTELS TAB ==================== */

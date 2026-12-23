@@ -182,13 +182,6 @@ button, a, select, input {
   background-clip: text;
   color: transparent;
 }
-.tp-rift-wm-diary {
-  background: linear-gradient(180deg, #0ea5e9 0%, #10b981 42%, #84cc16 78%, #ecfccb 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
 @keyframes tpRiftOverlayOut {
   0%, 89% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   100% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.025); }

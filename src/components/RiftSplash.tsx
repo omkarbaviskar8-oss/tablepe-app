@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { APP_VERSION } from "@/lib/version";
 
 interface RiftSplashProps {
-  variant?: "hotel" | "diary" | "premium";
+  variant?: "hotel" | "premium";
   title?: string;
 }
 
@@ -59,28 +59,21 @@ export default function RiftSplash({ variant = "hotel", title }: RiftSplashProps
 
   if (phase === "done") return null;
 
-  const isDiary = variant === "diary";
   const isPremium = variant === "premium";
-  const label = title || (isPremium ? "Premium" : isDiary ? "Diary" : "TablePe");
+  const label = title || (isPremium ? "Premium" : "TablePe");
   const baseBg = isPremium ? "#090704" : "#060b18";
   const playing = phase === "playing";
 
   const fullGradient = isPremium
     ? "linear-gradient(180deg, #090704 0%, #78350f 18%, #d97706 46%, #facc15 78%, #fef9c3 100%)"
-    : isDiary
-    ? "linear-gradient(180deg, #060b18 0%, #065f46 18%, #10b981 52%, #a3e635 84%, #ecfccb 100%)"
     : "linear-gradient(180deg, #060b18 0%, #3730a3 18%, #9333ea 50%, #ec4899 78%, #fde68a 100%)";
 
   const ambientGlow = isPremium
     ? "radial-gradient(circle at 50% 50%, rgba(250,204,21,0.28) 0%, rgba(217,119,6,0.14) 38%, rgba(9,7,4,0) 72%)"
-    : isDiary
-    ? "radial-gradient(circle at 50% 50%, rgba(132,204,22,0.26) 0%, rgba(16,185,129,0.12) 38%, rgba(6,11,24,0) 72%)"
     : "radial-gradient(circle at 50% 50%, rgba(236,72,153,0.26) 0%, rgba(139,92,246,0.14) 38%, rgba(6,11,24,0) 72%)";
 
   const wordmarkClass = isPremium
     ? "tp-rift-wm-premium"
-    : isDiary
-    ? "tp-rift-wm-diary"
     : "tp-rift-wm-hotel";
 
   return (
@@ -136,16 +129,12 @@ export default function RiftSplash({ variant = "hotel", title }: RiftSplashProps
             <span
               className="relative text-[11px] font-extrabold tracking-[0.28em] px-3 py-0.5 rounded-full"
               style={{
-                color: isPremium ? "#fef08a" : isDiary ? "#bef264" : "#fed7aa",
+                color: isPremium ? "#fef08a" : "#fed7aa",
                 backgroundColor: isPremium
                   ? "rgba(250,204,21,0.14)"
-                  : isDiary
-                  ? "rgba(132,204,22,0.14)"
                   : "rgba(236,72,153,0.16)",
                 border: isPremium
                   ? "1px solid rgba(250,204,21,0.42)"
-                  : isDiary
-                  ? "1px solid rgba(163,230,53,0.35)"
                   : "1px solid rgba(244,114,182,0.35)",
               }}
             >

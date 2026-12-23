@@ -31,20 +31,20 @@ function normalizeUrl(raw: string): string {
 function buildReviewDraft(shopName: string, stars: number, lang: ReviewLang): string {
   const name = shopName || "this place";
   if (lang === "mr") {
-    if (stars >= 5) return `${name} येथील सेवा आणि अनुभव खूप छान होता! स्टाफ नम्र आहे आणि सगळी व्यवस्था एकदम उत्तम होती. नक्कीच पुन्हा भेट देईन!`;
-    if (stars === 4) return `${name} चा अनुभव चांगला होता. सेवा आणि वातावरण आवडले. अजून थोडी सुधारणा झाल्यास उत्तम!`;
+    if (stars >= 5) return `${name} येथील सेवा आणि अनुभव खूप छान होता. स्टाफ नम्र आहे आणि सगळी व्यवस्था एकदम उत्तम होती. नक्कीच पुन्हा भेट देईन.`;
+    if (stars === 4) return `${name} चा अनुभव चांगला होता. सेवा आणि वातावरण आवडले.`;
     if (stars === 3) return `${name} चा अनुभव ठीक-ठाक होता. सेवा अजून चांगली होऊ शकते.`;
     return `${name} मधील अनुभवामध्ये सुधारणा करण्याची गरज आहे.`;
   }
   if (lang === "hi") {
-    if (stars >= 5) return `${name} में मेरा अनुभव बहुत शानदार रहा! सर्विस तेज़ और स्टाफ़ बहुत अच्छा है। ज़रूर दोबारा आना चाहूंगा!`;
-    if (stars === 4) return `${name} का अनुभव अच्छा रहा। सर्विस और माहौल पसंद आया।`;
-    if (stars === 3) return `${name} का अनुभव ठीक-ठाक था। सर्विस और बेहतर हो सकती है।`;
-    return `${name} में सर्विस बेहतर करने की ज़रूरत है।`;
+    if (stars >= 5) return `${name} में मेरा अनुभव बहुत शानदार रहा. सर्विस तेज़ और स्टाफ़ बहुत अच्छा है. ज़रूर दोबारा आना चाहूंगा.`;
+    if (stars === 4) return `${name} का अनुभव अच्छा रहा. सर्विस और माहौल पसंद आया.`;
+    if (stars === 3) return `${name} का अनुभव ठीक-ठाक था. सर्विस और बेहतर हो सकती है.`;
+    return `${name} में सर्विस बेहतर करने की ज़रूरत है.`;
   }
-  if (stars >= 5) return `Had an amazing experience at ${name}! Friendly staff, great service, and super smooth visit. Highly recommended!`;
-  if (stars === 4) return `Really good experience at ${name}. Nice service and welcoming atmosphere. Will visit again!`;
-  if (stars === 3) return `Decent experience at ${name}. Service was okay, with room for a bit of improvement.`;
+  if (stars >= 5) return `Great experience at ${name}. Friendly staff, smooth service, and a welcoming atmosphere. Highly recommended.`;
+  if (stars === 4) return `Really good experience at ${name}. Nice service and great ambience. Will visit again.`;
+  if (stars === 3) return `Decent experience at ${name}. Service was fine, with room for a bit of improvement.`;
   return `My visit to ${name} could have been better. Hope the service improves.`;
 }
 
@@ -95,8 +95,7 @@ export default function SocialCardPage() {
             cardPlan: "pro",
             cardCode: "DEMO",
             claimed: true,
-            emoji: "☕",
-            tagline: "कल्याण पूर्व • गरमागरम चहा व स्नॅक्स",
+            tagline: "Kalyan East • Daily 8 AM – 10 PM",
             reviewUrl: "https://google.com",
             instagram: "@instagram",
             whatsapp: "9876543210",
@@ -136,6 +135,7 @@ export default function SocialCardPage() {
   const s = cardRow?.settings || {};
   const isClaimed = !!s.claimed;
   const displayShopName = isClaimed ? String(cardRow?.name || rawId) : "";
+  const monogram = (displayShopName || rawId || "TP").trim().slice(0, 2).toUpperCase();
 
   useEffect(() => {
     if (displayShopName) {
@@ -148,33 +148,32 @@ export default function SocialCardPage() {
   const ytHref = useMemo(() => normalizeUrl(String(s.youtube || "")), [s.youtube]);
   const fbHref = useMemo(() => normalizeUrl(String(s.facebook || "")), [s.facebook]);
   const revHref = useMemo(() => normalizeUrl(String(s.reviewUrl || "")), [s.reviewUrl]);
-  const cleanUpi = String(s.upiId || "").trim();
-  const upiHref = cleanUpi
-    ? `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(displayShopName || "Shop")}&cu=INR`
-    : "";
 
   async function handleReadyToReview() {
     if (reviewText.trim()) {
       try {
         await navigator.clipboard.writeText(reviewText.trim());
-        showMsg("रिव्ह्यू कॉपी झाला! आता Paste करून पोस्ट करा ⭐");
+        showMsg("Review copied — paste and post on Google");
       } catch {}
     }
     if (revHref) {
       setTimeout(() => window.open(revHref, "_blank", "noopener,noreferrer"), 350);
     } else {
-      showMsg("Google Review लिंक अजून जोडलेली नाही");
+      showMsg("Google Review link not configured yet");
     }
   }
 
+  const card3D =
+    "bg-gradient-to-b from-[#17171d] via-[#101014] to-[#09090c] border border-white/[0.08] shadow-[0_28px_60px_-20px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.12),inset_0_-1px_0_rgba(0,0,0,0.65)]";
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#09090b] text-white flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#050507] text-white flex items-center justify-center p-6">
         <div className="text-center space-y-3">
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-yellow-400 animate-pulse flex items-center justify-center text-zinc-950 font-black text-xl">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-yellow-200 via-yellow-400 to-amber-600 animate-pulse flex items-center justify-center text-zinc-950 font-black text-lg shadow-[0_14px_30px_-8px_rgba(250,204,21,0.5)]">
             TP
           </div>
-          <p className="text-xs font-bold text-yellow-400/80">कार्ड उघडत आहे...</p>
+          <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-yellow-400/80">Loading Card</p>
         </div>
       </div>
     );
@@ -182,106 +181,122 @@ export default function SocialCardPage() {
 
   if (notFound) {
     return (
-      <div className="min-h-screen bg-[#09090b] text-white flex items-center justify-center p-6">
-        <div className="max-w-sm w-full bg-zinc-950 border border-yellow-400/30 rounded-3xl p-6 text-center space-y-3">
-          <div className="text-4xl">🪪</div>
-          <h1 className="text-lg font-black text-yellow-400">कार्ड सापडले नाही</h1>
+      <div className="min-h-screen bg-[#050507] text-white flex items-center justify-center p-6">
+        <div className={`max-w-sm w-full rounded-[30px] p-7 text-center space-y-3 ${card3D}`}>
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-yellow-400/10 border border-yellow-400/30 flex items-center justify-center text-yellow-400 font-black">
+            ?
+          </div>
+          <h1 className="text-lg font-black text-white">Card Not Found</h1>
           <p className="text-xs text-zinc-400">
-            <span className="font-mono text-white">{rawId || "—"}</span> हा कोड अ‍ॅक्टिव्ह नाही.
+            Code <span className="font-mono text-yellow-400">{rawId || "—"}</span> is not active.
           </p>
         </div>
       </div>
     );
   }
 
-  // Unclaimed card -> send shopkeeper to the dedicated /card-admin app!
   if (!isClaimed) {
     return (
-      <div className="min-h-screen bg-[#09090b] text-white flex items-center justify-center p-5">
-        <div className="max-w-sm w-full bg-zinc-950 border-2 border-yellow-400 rounded-[30px] p-6 text-center space-y-4 shadow-[0_24px_70px_-20px_rgba(250,204,21,0.3)]">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-yellow-400 text-zinc-950 flex items-center justify-center text-3xl font-black">
-            🎉
+      <div className="min-h-screen bg-[#050507] text-white flex items-center justify-center p-5">
+        <div className={`max-w-sm w-full rounded-[32px] p-7 text-center space-y-4 border-yellow-400/35 ${card3D}`}>
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-yellow-200 via-yellow-400 to-amber-600 text-zinc-950 flex items-center justify-center font-black text-xl shadow-[0_16px_34px_-8px_rgba(250,204,21,0.5)]">
+            TP
           </div>
-          <div className="space-y-1">
-            <span className="font-mono text-xs font-black bg-yellow-400/15 text-yellow-400 border border-yellow-400/30 px-2.5 py-0.5 rounded-full">
+          <div className="space-y-1.5">
+            <span className="font-mono text-[11px] font-black tracking-widest bg-yellow-400/10 text-yellow-400 border border-yellow-400/30 px-3 py-1 rounded-full">
               {rawId}
             </span>
-            <h1 className="text-xl font-black text-white pt-1">हे कार्ड अजून अ‍ॅक्टिव्ह नाही!</h1>
-            <p className="text-xs text-zinc-400">
-              तुम्ही दुकानदार असाल तर खालील बटण दाबून तुमच्या <span className="text-yellow-400 font-bold">1 महिना फ्री ट्रायल</span> सह कार्ड सुरू करा.
+            <h1 className="text-xl font-black text-white pt-1">Activate This Card</h1>
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              Open the Card Admin portal to configure your business profile and start your 1-month free trial.
             </p>
           </div>
           <a
             href="/card-admin"
-            className="block w-full py-3.5 rounded-2xl bg-yellow-400 hover:bg-yellow-300 text-zinc-950 font-black text-sm shadow-lg transition active:scale-95"
+            className="block w-full py-3.5 rounded-2xl bg-gradient-to-b from-yellow-300 via-yellow-400 to-amber-500 text-zinc-950 font-black text-xs tracking-wider uppercase shadow-[0_12px_28px_-8px_rgba(250,204,21,0.6),inset_0_1px_0_rgba(255,255,255,0.6)] active:scale-[0.98] transition"
           >
-            ⚙️ कार्ड अ‍ॅक्टिव्ह करा (Admin App)
+            Open Card Admin
           </a>
-          <p className="text-[10px] font-bold text-zinc-600">Powered by TablePe</p>
+          <p className="text-[10px] font-bold tracking-[0.2em] uppercase text-zinc-600">Powered by TablePe</p>
         </div>
       </div>
     );
   }
 
-  // Admin paused or 1-month trial expired
   if (cardRow.active_by_admin === false || isTrialExpired(cardRow)) {
     return (
-      <div className="min-h-screen bg-[#09090b] text-white flex items-center justify-center p-5">
-        <div className="max-w-sm w-full bg-zinc-950 border border-yellow-400/40 rounded-[30px] p-6 text-center space-y-3">
-          <div className="text-4xl">⏸️</div>
+      <div className="min-h-screen bg-[#050507] text-white flex items-center justify-center p-5">
+        <div className={`max-w-sm w-full rounded-[32px] p-7 text-center space-y-3 border-yellow-400/30 ${card3D}`}>
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-zinc-900 border border-yellow-400/35 flex items-center justify-center text-yellow-400">
+            <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="6" y="4" width="4" height="16" rx="1" />
+              <rect x="14" y="4" width="4" height="16" rx="1" />
+            </svg>
+          </div>
           <h1 className="text-lg font-black text-yellow-400">
-            {cardRow.active_by_admin === false ? "हे कार्ड तात्पुरते बंद आहे" : "मोफत ट्रायल संपला आहे"}
+            {cardRow.active_by_admin === false ? "Card Paused" : "Trial Expired"}
           </h1>
           <p className="text-xs text-zinc-400">
-            पुन्हा सुरू करण्यासाठी कृपया <span className="text-white font-bold">TablePe Admin</span> शी संपर्क साधा.
+            Please contact TablePe Admin to reactivate this card.
           </p>
-          <p className="text-[10px] font-bold text-zinc-600 pt-2">Powered by TablePe • {rawId}</p>
+          <p className="text-[10px] font-bold tracking-[0.2em] uppercase text-zinc-600 pt-2">
+            Powered by TablePe • {rawId}
+          </p>
         </div>
       </div>
     );
   }
 
-  // LIVE YELLOW & BLACK CUSTOMER CARD
   return (
-    <div className="min-h-screen bg-[#09090b] text-white flex flex-col items-center px-4 py-6">
+    <div className="min-h-screen bg-[#050507] text-white flex flex-col items-center px-4 py-7 relative overflow-x-hidden">
+      {/* Studio Ambient Glow */}
+      <div
+        className="pointer-events-none fixed top-0 left-1/2 -translate-x-1/2 w-[520px] h-[340px] opacity-25 blur-3xl"
+        style={{ background: "radial-gradient(circle, #facc15 0%, #ca8a04 40%, transparent 72%)" }}
+      />
+
       {showIntro && (
         <CardRiftIntro
           shopName={displayShopName}
-          emoji={s.emoji || "☕"}
           cardCode={rawId}
           onDone={() => setShowIntro(false)}
         />
       )}
+
       {toast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-zinc-900 border border-yellow-400 text-yellow-300 text-xs font-black px-4 py-2.5 rounded-2xl shadow-2xl whitespace-nowrap">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-40 bg-[#121216] border border-yellow-400/60 text-yellow-300 text-xs font-bold px-4 py-2.5 rounded-2xl shadow-2xl whitespace-nowrap">
           {toast}
         </div>
       )}
 
-      <div className="w-full max-w-md space-y-4">
-        {/* Yellow & Black Hero Header Card */}
-        <div className="relative overflow-hidden bg-yellow-400 text-zinc-950 rounded-[30px] p-5 text-center space-y-2 shadow-[0_20px_50px_-15px_rgba(250,204,21,0.35)]">
-          <div className="inline-block text-[10px] font-black uppercase tracking-[0.16em] bg-zinc-950 text-yellow-400 px-3 py-1 rounded-full">
-            All-in-One Social Card
+      <div className="relative w-full max-w-md space-y-4">
+        {/* 3D Brushed Gold Hero Identity Plate */}
+        <div className="relative overflow-hidden rounded-[32px] p-[1px] bg-gradient-to-b from-yellow-300/70 via-yellow-500/25 to-zinc-800/40 shadow-[0_32px_70px_-20px_rgba(250,204,21,0.22),0_20px_40px_-15px_rgba(0,0,0,0.9)]">
+          <div className="rounded-[31px] bg-gradient-to-b from-[#1a1a21] via-[#101014] to-[#08080b] px-6 py-7 text-center space-y-3">
+            <span className="inline-block text-[9px] font-black uppercase tracking-[0.26em] text-yellow-400 bg-yellow-400/10 border border-yellow-400/25 px-3 py-1 rounded-full">
+              Connect With Us
+            </span>
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-yellow-200 via-yellow-400 to-amber-600 text-zinc-950 flex items-center justify-center text-xl font-black tracking-tight shadow-[0_14px_30px_-8px_rgba(250,204,21,0.55),inset_0_1px_1px_rgba(255,255,255,0.65)]">
+              {monogram}
+            </div>
+            <h1 className="text-2xl font-black tracking-tight leading-tight text-white">
+              {displayShopName}
+            </h1>
+            {s.tagline && <p className="text-xs font-medium text-zinc-400">{s.tagline}</p>}
           </div>
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-zinc-950 text-yellow-400 flex items-center justify-center text-3xl shadow-lg">
-            {s.emoji || "☕"}
-          </div>
-          <h1 className="text-2xl font-black tracking-tight leading-tight">{displayShopName}</h1>
-          {s.tagline && <p className="text-xs font-bold text-zinc-900/75">{s.tagline}</p>}
         </div>
 
-        {/* Smart Google Review Box */}
-        <div className="bg-zinc-950 border border-yellow-400/35 rounded-[26px] p-4 space-y-3 shadow-xl">
+        {/* 3D Smart Google Review Panel */}
+        <div className={`rounded-[28px] p-5 space-y-3.5 ${card3D}`}>
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-black text-white">तुमचा अनुभव कसा वाटला?</h2>
-              <p className="text-[10px] text-zinc-400">स्टार निवडा आणि तयार रिव्ह्यू पोस्ट करा</p>
+              <h2 className="text-sm font-black tracking-tight text-white">Rate Your Experience</h2>
+              <p className="text-[11px] text-zinc-400">Select stars and post on Google</p>
             </div>
             <select
               value={reviewLang}
               onChange={(e) => setReviewLang(e.target.value as ReviewLang)}
-              className="bg-zinc-900 border border-yellow-400/40 rounded-xl px-2 py-1 text-[11px] font-bold text-yellow-300 outline-none"
+              className="bg-[#09090c] border border-yellow-400/35 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-yellow-300 outline-none"
             >
               <option value="mr">मराठी</option>
               <option value="hi">हिंदी</option>
@@ -295,11 +310,20 @@ export default function SocialCardPage() {
                 key={n}
                 type="button"
                 onClick={() => setStars(n)}
-                className={`text-3xl transition-transform active:scale-90 ${
-                  n <= stars ? "scale-110" : "opacity-20 grayscale"
-                }`}
+                className="p-1.5 rounded-xl bg-[#0b0b0e] border border-white/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] active:scale-90 transition"
+                aria-label={`${n} star`}
               >
-                ⭐
+                <svg
+                  viewBox="0 0 24 24"
+                  className={`w-7 h-7 transition-all ${
+                    n <= stars
+                      ? "text-yellow-400 drop-shadow-[0_0_10px_rgba(250,204,21,0.55)]"
+                      : "text-zinc-700"
+                  }`}
+                  fill="currentColor"
+                >
+                  <path d="M12 2.5l2.9 6.1 6.7.9-4.9 4.7 1.2 6.6L12 17.6 6.1 20.8l1.2-6.6-4.9-4.7 6.7-.9L12 2.5z" />
+                </svg>
               </button>
             ))}
           </div>
@@ -308,32 +332,40 @@ export default function SocialCardPage() {
             rows={3}
             value={reviewText}
             onChange={(e) => setReviewText(e.target.value)}
-            className="w-full bg-zinc-900 border border-zinc-800 focus:border-yellow-400 rounded-2xl p-3 text-xs text-zinc-100 leading-relaxed outline-none resize-none"
+            className="w-full bg-[#08080a] border border-white/[0.08] focus:border-yellow-400/60 rounded-2xl p-3.5 text-xs text-zinc-100 leading-relaxed outline-none resize-none shadow-[inset_0_2px_10px_rgba(0,0,0,0.65)]"
           />
 
           <button
             type="button"
             onClick={handleReadyToReview}
-            className="w-full py-3.5 rounded-2xl bg-yellow-400 hover:bg-yellow-300 text-zinc-950 font-black text-sm shadow-lg active:scale-95 transition"
+            className="w-full py-3.5 rounded-2xl bg-gradient-to-b from-yellow-300 via-yellow-400 to-amber-500 text-zinc-950 font-black text-xs tracking-[0.14em] uppercase shadow-[0_14px_30px_-8px_rgba(250,204,21,0.55),inset_0_1px_0_rgba(255,255,255,0.65)] active:scale-[0.98] transition"
           >
-            ⭐ Copy & Open Google Review
+            Copy & Open Google Review
           </button>
         </div>
 
-        {/* All-in-One Action Buttons */}
+        {/* 3D Glass Social Action Deck (Pure SVG Brand Logos, Zero Emojis) */}
         <div className="space-y-2.5">
           {igHref && (
             <a
               href={igHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between w-full px-5 py-3.5 rounded-2xl bg-gradient-to-r from-[#f09433] via-[#dc2743] to-[#bc1888] text-white font-black text-sm shadow-lg active:scale-[0.98] transition"
+              className="group flex items-center justify-between w-full px-4 py-3.5 rounded-2xl bg-gradient-to-b from-[#1a1a22] to-[#0e0e12] border border-white/[0.09] hover:border-pink-500/50 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.1)] active:scale-[0.98] transition"
             >
-              <span className="flex items-center gap-3">
-                <span className="text-lg">📸</span>
-                <span>Instagram वर फॉलो करा</span>
+              <span className="flex items-center gap-3.5">
+                <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center shadow-lg">
+                  <svg viewBox="0 0 24 24" className="w-5 h-5 text-white" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="3" y="3" width="18" height="18" rx="5" />
+                    <circle cx="12" cy="12" r="4" />
+                    <circle cx="17.5" cy="6.5" r="1" fill="currentColor" />
+                  </svg>
+                </span>
+                <span className="text-sm font-bold text-white">Instagram</span>
               </span>
-              <span>→</span>
+              <svg viewBox="0 0 24 24" className="w-4 h-4 text-zinc-500 group-hover:text-yellow-400 transition" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M9 18l6-6-6-6" />
+              </svg>
             </a>
           )}
 
@@ -342,13 +374,19 @@ export default function SocialCardPage() {
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between w-full px-5 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-lg active:scale-[0.98] transition"
+              className="group flex items-center justify-between w-full px-4 py-3.5 rounded-2xl bg-gradient-to-b from-[#1a1a22] to-[#0e0e12] border border-white/[0.09] hover:border-emerald-500/50 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.1)] active:scale-[0.98] transition"
             >
-              <span className="flex items-center gap-3">
-                <span className="text-lg">💬</span>
-                <span>WhatsApp वर संपर्क साधा</span>
+              <span className="flex items-center gap-3.5">
+                <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-green-600 flex items-center justify-center shadow-lg">
+                  <svg viewBox="0 0 24 24" className="w-5 h-5 text-white" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z" />
+                  </svg>
+                </span>
+                <span className="text-sm font-bold text-white">WhatsApp</span>
               </span>
-              <span>→</span>
+              <svg viewBox="0 0 24 24" className="w-4 h-4 text-zinc-500 group-hover:text-yellow-400 transition" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M9 18l6-6-6-6" />
+              </svg>
             </a>
           )}
 
@@ -357,13 +395,19 @@ export default function SocialCardPage() {
               href={ytHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between w-full px-5 py-3.5 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-black text-sm shadow-lg active:scale-[0.98] transition"
+              className="group flex items-center justify-between w-full px-4 py-3.5 rounded-2xl bg-gradient-to-b from-[#1a1a22] to-[#0e0e12] border border-white/[0.09] hover:border-red-500/50 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.1)] active:scale-[0.98] transition"
             >
-              <span className="flex items-center gap-3">
-                <span className="text-lg">▶️</span>
-                <span>YouTube चॅनेल पहा</span>
+              <span className="flex items-center gap-3.5">
+                <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 to-rose-700 flex items-center justify-center shadow-lg">
+                  <svg viewBox="0 0 24 24" className="w-5 h-5 text-white" fill="currentColor">
+                    <path d="M9.5 7.5l7.5 4.5-7.5 4.5V7.5z" />
+                  </svg>
+                </span>
+                <span className="text-sm font-bold text-white">YouTube</span>
               </span>
-              <span>→</span>
+              <svg viewBox="0 0 24 24" className="w-4 h-4 text-zinc-500 group-hover:text-yellow-400 transition" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M9 18l6-6-6-6" />
+              </svg>
             </a>
           )}
 
@@ -372,27 +416,33 @@ export default function SocialCardPage() {
               href={fbHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between w-full px-5 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm shadow-lg active:scale-[0.98] transition"
+              className="group flex items-center justify-between w-full px-4 py-3.5 rounded-2xl bg-gradient-to-b from-[#1a1a22] to-[#0e0e12] border border-white/[0.09] hover:border-blue-500/50 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.1)] active:scale-[0.98] transition"
             >
-              <span className="flex items-center gap-3">
-                <span className="text-lg">📘</span>
-                <span>Facebook पेज पहा</span>
+              <span className="flex items-center gap-3.5">
+                <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-700 flex items-center justify-center shadow-lg">
+                  <svg viewBox="0 0 24 24" className="w-5 h-5 text-white" fill="currentColor">
+                    <path d="M14 9h3V6h-3c-2.2 0-4 1.8-4 4v2H7v3h3v6h3v-6h3l1-3h-4v-2c0-.6.4-1 1-1z" />
+                  </svg>
+                </span>
+                <span className="text-sm font-bold text-white">Facebook</span>
               </span>
-              <span>→</span>
+              <svg viewBox="0 0 24 24" className="w-4 h-4 text-zinc-500 group-hover:text-yellow-400 transition" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M9 18l6-6-6-6" />
+              </svg>
             </a>
           )}
         </div>
 
         {/* Footer */}
-        <div className="text-center pt-2 pb-4 space-y-1.5">
-          <p className="text-[10px] font-bold text-zinc-500">
+        <div className="text-center pt-3 pb-4 space-y-2">
+          <p className="text-[10px] font-bold tracking-[0.22em] uppercase text-zinc-500">
             Powered by <span className="text-yellow-400">TablePe</span> • {rawId}
           </p>
           <a
             href="/card-admin"
-            className="inline-block text-[10px] font-bold text-zinc-500 hover:text-yellow-400 underline underline-offset-2"
+            className="inline-block text-[10px] font-bold tracking-wider uppercase text-zinc-500 hover:text-yellow-400 underline underline-offset-4 transition"
           >
-            दुकानदार लॉगिन (Card Admin App)
+            Business Owner Login
           </a>
         </div>
       </div>

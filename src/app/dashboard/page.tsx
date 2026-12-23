@@ -291,7 +291,7 @@ export default function HotelDashboardPage() {
     const targetPin = (customPin || pin).trim();
     const { data } = await supabase.from("hotels").select("*").eq("pin", targetPin).maybeSingle();
     if (data) {
-      if (data.settings?.portalType === "shop") return setErr("हा दुकान डायरीचा PIN आहे! कृपया /diary अ‍ॅपमध्ये लॉगिन करा.");
+      if (data.settings?.portalType === "shop") return setErr("हा हॉटेलचा PIN नाही.");
       if (!data.active_by_admin) return setErr("तुमचे खाते तात्पुरते बंद आहे. कृपया TablePe सपोर्टशी संपर्क साधा.");
       setIsManagerMode(false);
       syncHotelFields(data);

@@ -54,7 +54,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
       if (!s) return true;
       const code = String(c.settings?.cardCode || c.id || "").toLowerCase();
       const name = String(c.name || "").toLowerCase();
-      const pin = String(c.pin || "").toLowerCase();
+      const pin = String(c.settings?.cardPin || "").toLowerCase();
       return code.includes(s) || name.includes(s) || pin.includes(s);
     });
   }, [cards, filter, q]);
@@ -81,19 +81,20 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
         id: `card-${code}`,
         name: code,
         owner_name: "Unclaimed Card",
-        pin: "0000",
+        pin: `CARD-${code}`,
         plan: "silver",
         theme: "emerald",
         active_by_admin: true,
         settings: {
           portalType: "social_card",
           cardPlan: "trial",
+          cardPin: "",
           cardCode: code,
           claimed: false,
           scans: 0,
           trialEndsAt: "",
           tagline: "",
-          emoji: "☕",
+          emoji: "",
           reviewUrl: "",
           instagram: "",
           whatsapp: "",
@@ -107,10 +108,10 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
     const { error } = await supabase.from("hotels").insert(rows);
     setCreating(false);
     if (error) {
-      notify(`त्रुटी: ${error?.message || "कार्ड्स तयार झाली नाहीत"} ❌`);
+      notify(`त्रुटी: ${error?.message || "कार्ड्स तयार झाली नाहीत"}`);
       return;
     }
-    notify(`${count} नवीन Yellow & Black QR कार्ड्स तयार झाली! 🎉`);
+    notify(`${count} नवीन 3D Gold QR कार्ड्स तयार झाली.`);
     onRefresh();
   }
 
@@ -130,8 +131,8 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
     if (!error) {
       notify(
         nextPlan === "trial"
-          ? "30 दिवसांचा फ्री ट्रायल सुरू ✅"
-          : `प्लॅन बदलला: ${nextPlan.toUpperCase()} ✅`
+          ? "30 दिवसांचा फ्री ट्रायल सुरू"
+          : `प्लॅन बदलला: ${nextPlan.toUpperCase()}`
       );
       onRefresh();
     }
@@ -144,7 +145,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
       .update({ active_by_admin: next })
       .eq("id", card.id);
     if (!error) {
-      notify(next ? "कार्ड सुरू केलं ✅" : "कार्ड तात्पुरतं बंद केलं ⏸️");
+      notify(next ? "कार्ड सुरू केलं" : "कार्ड तात्पुरतं बंद केलं");
       onRefresh();
     }
   }
@@ -307,11 +308,11 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
         a.download = `TablePe_SocialCard_1x1_${code}.png`;
         a.href = canvas.toDataURL("image/png");
         a.click();
-        notify(`${code} फ्युचरिस्टिक 1:1 QR कार्ड डाउनलोड झालं! 📥`);
+        notify(`${code} 1:1 QR कार्ड डाउनलोड झालं.`);
       };
       img.src = qrDataUrl;
     } catch {
-      notify("QR तयार करताना त्रुटी आली ❌");
+      notify("QR तयार करताना त्रुटी आली");
     }
   }
 
@@ -322,18 +323,19 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
       .from("hotels")
       .update({
         name: code,
-        pin: "0000",
+        pin: `CARD-${code}`,
         plan: "silver",
         active_by_admin: true,
         settings: {
           portalType: "social_card",
           cardPlan: "trial",
+          cardPin: "",
           cardCode: code,
           claimed: false,
           scans: 0,
           trialEndsAt: "",
           tagline: "",
-          emoji: "☕",
+          emoji: "",
           reviewUrl: "",
           instagram: "",
           whatsapp: "",
@@ -344,7 +346,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
       })
       .eq("id", card.id);
     if (!error) {
-      notify(`${code} रिसेट झालं ✅`);
+      notify(`${code} रिसेट झालं`);
       onRefresh();
     }
   }
@@ -354,7 +356,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
     if (!confirm(`${code} कायमचं डिलीट करायचं का?`)) return;
     const { error } = await supabase.from("hotels").delete().eq("id", card.id);
     if (!error) {
-      notify(`${code} डिलीट झालं 🗑️`);
+      notify(`${code} डिलीट झालं`);
       onRefresh();
     }
   }
@@ -387,7 +389,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
       <div className="bg-zinc-950 border border-yellow-400/40 rounded-3xl p-4 space-y-3 shadow-xl">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 className="text-sm font-black text-yellow-400">🪪 नवीन Social Cards जनरेट करा</h2>
+            <h2 className="text-sm font-black text-yellow-400">नवीन 3D Social Cards जनरेट करा</h2>
             <p className="text-[11px] text-zinc-400">
               1 महिना फ्री ट्रायलसह Yellow & Black कार्ड. दुकानदार वेगळ्या <span className="text-yellow-300 font-bold">/card-admin</span> अ‍ॅपवरून कंट्रोल करेल!
             </p>
@@ -399,7 +401,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
               rel="noopener noreferrer"
               className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-yellow-400/50 text-yellow-300 text-[10px] font-black text-center"
             >
-              👁️ डेमो पहा
+              डेमो पहा
             </a>
             <a
               href="/card-admin"
@@ -446,7 +448,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
         </div>
       </div>
 
-      {/* 🖨️ Print & Size Guide (Yellow & Black Reference) */}
+      {/* Print & Size Guide (Yellow & Black Reference) */}
       <div className="bg-zinc-950 border border-yellow-400/30 rounded-3xl p-4 space-y-2.5">
         <button
           type="button"
@@ -454,7 +456,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
           className="w-full flex items-center justify-between gap-2 text-left"
         >
           <div>
-            <h3 className="text-xs font-black text-yellow-400">🖨️ प्रिंट व साईझ गाईड (लक्षात ठेवण्यासाठी)</h3>
+            <h3 className="text-xs font-black text-yellow-400">प्रिंट व साईझ गाईड (लक्षात ठेवण्यासाठी)</h3>
             <p className="text-[10px] text-zinc-400">प्रिंटिंग दुकानात दाखवा — योग्य साईझ व पेपर येथे सेव्ह आहे.</p>
           </div>
           <span className="text-[10px] font-black px-2.5 py-1 rounded-xl bg-zinc-900 border border-yellow-400/30 text-yellow-300">
@@ -465,24 +467,24 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
         {showPrintGuide && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-zinc-800 text-[11px]">
             <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2.5 space-y-1">
-              <div className="font-black text-yellow-300">📐 कार्ड व स्टँडी साईझ</div>
+              <div className="font-black text-yellow-300">कार्ड व स्टँडी साईझ</div>
               <p className="text-zinc-300">• <b>काऊंटर स्टँडी (बेस्ट):</b> 4×4, 5×5 किंवा 6×6 इंच (1:1 स्क्वेअर)</p>
               <p className="text-zinc-300">• <b>QR ची साईझ:</b> किमान 4×4 ते 5×5 सेमी मोठी ठेवा</p>
               <p className="text-zinc-400 text-[10px]">डाऊनलोड इमेज साईझ: 1000×1000 px (1:1 स्क्वेअर • Social Only)</p>
             </div>
             <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2.5 space-y-1">
-              <div className="font-black text-yellow-300">📄 पेपर व लॅमिनेशन</div>
+              <div className="font-black text-yellow-300">पेपर व लॅमिनेशन</div>
               <p className="text-zinc-300">• <b>पेपर:</b> 300 GSM आर्ट कार्ड / ग्लॉसी फोटो पेपर</p>
               <p className="text-zinc-300">• <b>मजबूत ऑप्शन:</b> 3mm Sunboard + Vinyl Sticker</p>
               <p className="text-zinc-300">• <b>लॅमिनेशन:</b> Matte (कमी चमकणारं) — स्कॅन फास्ट होतो!</p>
             </div>
             <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2.5 space-y-1">
-              <div className="font-black text-yellow-300">💰 खर्च व विक्री दर (अंदाजे)</div>
+              <div className="font-black text-yellow-300">खर्च व विक्री दर (अंदाजे)</div>
               <p className="text-zinc-300">• <b>लॅमिनेटेड कार्ड:</b> खर्च ₹15–₹25 → विक्री ₹199–₹299</p>
               <p className="text-zinc-300">• <b>Acrylic Standee:</b> खर्च ₹50–₹90 → विक्री ₹499–₹799</p>
             </div>
             <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2.5 space-y-1">
-              <div className="font-black text-yellow-300">🏪 कुठे बनवून मिळेल?</div>
+              <div className="font-black text-yellow-300">कुठे बनवून मिळेल?</div>
               <p className="text-zinc-300">• प्लेन Acrylic Stand: Trophy / Signage / Laser Cutting शॉप</p>
               <p className="text-zinc-300">• प्रिंटिंग: Digital Print / Xerox शॉप (A4 वर 4 कार्ड्स)</p>
               <p className="text-zinc-400 text-[10px]">होलसेल: Crawford Market / Abdul Rehman St. (मुंबई)</p>
@@ -524,7 +526,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
       {/* Cards List with Plan, Trial & ON/OFF Controls */}
       {filtered.length === 0 ? (
         <div className="bg-zinc-950 border border-zinc-800 rounded-3xl p-8 text-center space-y-2">
-          <div className="text-3xl">🪪</div>
+          <div className="w-12 h-12 mx-auto rounded-2xl border border-yellow-400/35 bg-gradient-to-b from-zinc-800 to-zinc-950 flex items-center justify-center shadow-[0_10px_24px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,235,150,0.2)]"><span className="text-xs font-black tracking-widest text-yellow-400">QR</span></div>
           <p className="text-xs font-bold text-zinc-400">अजून एकही कार्ड बनवलेलं नाही. वरून +5 कार्ड्स बनवा!</p>
         </div>
       ) : (
@@ -561,10 +563,10 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
                             : "bg-zinc-800 text-zinc-300"
                         }`}
                       >
-                        {isPaused ? "⛔ बंद" : isClaimed ? "🟢 Live" : "🟡 रिकामा"}
+                        {isPaused ? "बंद" : isClaimed ? "Live" : "रिकामा"}
                       </span>
                       <span className="text-[10px] font-bold text-white bg-zinc-900 border border-zinc-700 px-2 py-0.5 rounded-full">
-                        👁️ {scans} स्कॅन
+                        {scans} स्कॅन
                       </span>
                       {trialDays !== null && (
                         <span
@@ -574,12 +576,12 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
                               : "bg-yellow-400 text-zinc-950"
                           }`}
                         >
-                          {trialDays <= 0 ? "Trial संपला" : `🎁 ${trialDays}d बाकी`}
+                          {trialDays <= 0 ? "Trial संपला" : `${trialDays}d बाकी`}
                         </span>
                       )}
                     </div>
                     <p className="text-xs font-bold text-zinc-200 truncate">
-                      {isClaimed ? `${card.settings?.emoji || "☕"} ${card.name}  •  PIN: ${card.pin}` : "पहिल्या स्कॅन किंवा Admin App सेटअपची वाट..."}
+                      {isClaimed ? `${card.name}  •  PIN: ${card.settings?.cardPin || "—"}` : "पहिल्या स्कॅन किंवा Admin App सेटअपची वाट..."}
                     </p>
                   </div>
 
@@ -622,19 +624,19 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
                     onClick={() => downloadStandeePng(card)}
                     className="px-3 py-1.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-zinc-950 text-[11px] font-black active:scale-95 transition"
                   >
-                    📥 QR स्टँडी
+                    QR स्टँडी
                   </button>
                   <button
                     type="button"
                     onClick={async () => {
                       try {
                         await navigator.clipboard.writeText(url);
-                        notify(`${code} लिंक कॉपी झाली ✅`);
+                        notify(`${code} लिंक कॉपी झाली`);
                       } catch {}
                     }}
                     className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-[11px] font-bold"
                   >
-                    🔗 कॉपी
+                    कॉपी
                   </button>
                   <a
                     href={`/c/${code}`}
@@ -642,7 +644,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
                     rel="noopener noreferrer"
                     className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-yellow-400/35 text-yellow-300 text-[11px] font-bold"
                   >
-                    👁️ उघडा
+                    उघडा
                   </a>
                   {isClaimed && (
                     <button
@@ -650,7 +652,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
                       onClick={() => resetCard(card)}
                       className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-amber-500/35 text-amber-300 text-[11px] font-bold"
                     >
-                      🔄 रिसेट
+                      रिसेट
                     </button>
                   )}
                   <button
@@ -658,7 +660,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
                     onClick={() => deleteCard(card)}
                     className="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-300 border border-rose-500/35 text-[11px] font-bold"
                   >
-                    🗑️
+                    डिलीट
                   </button>
                 </div>
               </div>
