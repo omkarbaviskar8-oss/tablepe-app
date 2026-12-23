@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import QRCode from "qrcode";
+import { downloadTablePeSocialCardPng } from "@/lib/socialCardCanvas";
 import { supabase } from "@/lib/supabase";
 import { BUSINESS_CATEGORIES, ReviewLang, ReviewTone } from "@/lib/smartReview";
 
@@ -201,127 +201,12 @@ export default function CardAdminApp() {
       typeof window !== "undefined" && window.location.origin
         ? window.location.origin
         : "https://tablepe-app.vercel.app";
-    const url = `${origin}/c/${code}`;
-
-    const qrDataUrl = await QRCode.toDataURL(url, {
-      width: 560,
-      margin: 2,
-      color: { dark: "#09090b", light: "#ffffff" },
-    });
-
-    const canvas = document.createElement("canvas");
-    canvas.width = 1000;
-    canvas.height = 1000;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const bg = ctx.createLinearGradient(0, 0, 1000, 1000);
-    bg.addColorStop(0, "#09090b");
-    bg.addColorStop(0.55, "#111113");
-    bg.addColorStop(1, "#050506");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 1000, 1000);
-
-    const glow = ctx.createRadialGradient(500, 140, 20, 500, 140, 420);
-    glow.addColorStop(0, "rgba(250, 204, 21, 0.22)");
-    glow.addColorStop(1, "rgba(250, 204, 21, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, 1000, 420);
-
-    ctx.strokeStyle = "#facc15";
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.roundRect(28, 28, 944, 944, 48);
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(250, 204, 21, 0.28)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(48, 48, 904, 904, 36);
-    ctx.stroke();
-
-    ctx.strokeStyle = "#facc15";
-    ctx.lineWidth = 8;
-    const b = 36, len = 46;
-    ctx.beginPath(); ctx.moveTo(b, b + len); ctx.lineTo(b, b); ctx.lineTo(b + len, b); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(1000 - b - len, b); ctx.lineTo(1000 - b, b); ctx.lineTo(1000 - b, b + len); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(b, 1000 - b - len); ctx.lineTo(b, 1000 - b); ctx.lineTo(b + len, 1000 - b); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(1000 - b - len, 1000 - b); ctx.lineTo(1000 - b, 1000 - b); ctx.lineTo(1000 - b, 1000 - b - len); ctx.stroke();
-
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#facc15";
-    ctx.font = "900 30px sans-serif";
-    ctx.fillText("CONNECT WITH US ON", 500, 128);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "900 96px sans-serif";
-    ctx.fillText("SOCIALS!", 500, 226);
-
-    const beam = ctx.createLinearGradient(160, 0, 840, 0);
-    beam.addColorStop(0, "rgba(250,204,21,0)");
-    beam.addColorStop(0.5, "#facc15");
-    beam.addColorStop(1, "rgba(250,204,21,0)");
-    ctx.fillStyle = beam;
-    ctx.fillRect(160, 256, 680, 5);
-
-    const pills = [
-      { label: "Instagram", bg: "#e11d48", fg: "#ffffff" },
-      { label: "Google", bg: "#facc15", fg: "#09090b" },
-      { label: "WhatsApp", bg: "#16a34a", fg: "#ffffff" },
-      { label: "YouTube", bg: "#dc2626", fg: "#ffffff" },
-    ];
-    pills.forEach((p, i) => {
-      const px = 98 + i * 206;
-      ctx.fillStyle = p.bg;
-      ctx.beginPath();
-      ctx.roundRect(px, 294, 186, 64, 32);
-      ctx.fill();
-      ctx.fillStyle = p.fg;
-      ctx.font = "900 26px sans-serif";
-      ctx.fillText(p.label, px + 93, 336);
-    });
-
-    ctx.strokeStyle = "rgba(250, 204, 21, 0.35)";
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(410, 420); ctx.lineTo(410, 845); ctx.stroke();
-
-    ctx.fillStyle = "#09090b";
-    ctx.beginPath(); ctx.arc(410, 632, 30, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#facc15"; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = "#facc15"; ctx.font = "900 22px sans-serif"; ctx.fillText("→", 410, 640);
-
-    ctx.strokeStyle = "#facc15"; ctx.lineWidth = 8;
-    const sx = 235, sy = 540, sr = 62, sl = 24;
-    ctx.beginPath(); ctx.moveTo(sx-sr, sy-sr+sl); ctx.lineTo(sx-sr, sy-sr); ctx.lineTo(sx-sr+sl, sy-sr); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(sx+sr-sl, sy-sr); ctx.lineTo(sx+sr, sy-sr); ctx.lineTo(sx+sr, sy-sr+sl); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(sx-sr, sy+sr-sl); ctx.lineTo(sx-sr, sy+sr); ctx.lineTo(sx-sr+sl, sy+sr); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(sx+sr-sl, sy+sr); ctx.lineTo(sx+sr, sy+sr); ctx.lineTo(sx+sr, sy+sr-sl); ctx.stroke();
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath(); ctx.roundRect(sx-32, sy-22, 64, 44, 10); ctx.fill();
-    ctx.fillStyle = "#09090b";
-    ctx.beginPath(); ctx.arc(sx, sy, 12, 0, Math.PI * 2); ctx.fill();
-
-    ctx.fillStyle = "#facc15"; ctx.font = "900 32px sans-serif"; ctx.fillText("SCAN WITH", 235, 658);
-    ctx.fillStyle = "#ffffff"; ctx.fillText("CAMERA", 235, 698);
-    ctx.fillStyle = "#a1a1aa"; ctx.font = "bold 21px sans-serif";
-    ctx.fillText("NO APP NEEDED", 235, 738);
-    ctx.fillText("INSTANT OPEN", 235, 768);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath(); ctx.roundRect(470, 412, 438, 438, 34); ctx.fill();
-    ctx.strokeStyle = "#facc15"; ctx.lineWidth = 6; ctx.stroke();
-
-    const img = new Image();
-    img.onload = () => {
-      ctx.drawImage(img, 495, 437, 388, 388);
-      ctx.fillStyle = "#a1a1aa"; ctx.font = "bold 24px sans-serif";
-      ctx.fillText(`Powered by TablePe  •  ${code}`, 500, 922);
-      const a = document.createElement("a");
-      a.download = `TablePe_SocialCard_1x1_${code}.png`;
-      a.href = canvas.toDataURL("image/png");
-      a.click();
+    try {
+      await downloadTablePeSocialCardPng(code, `${origin}/c/${code}`);
       showMsg(`${code} QR card downloaded`);
-    };
-    img.src = qrDataUrl;
+    } catch {
+      showMsg("Failed to generate QR card");
+    }
   }
 
   const trialDaysLeft = useMemo(() => (cardRow ? getTrialDaysLeft(cardRow) : null), [cardRow]);
