@@ -48,6 +48,28 @@ function buildReviewDraft(shopName: string, stars: number, lang: ReviewLang): st
   return `My visit to ${name} could have been better. Hope the service improves.`;
 }
 
+
+const QUICK_PROMPTS: Record<ReviewLang, { label: string; text: (name: string) => string }[]> = {
+  mr: [
+    { label: "छान सेवा", text: (n) => `${n} येथील सेवा खूप छान आणि तत्पर होती. मला खूप आवडलं!` },
+    { label: "बेस्ट क्वालिटी", text: (n) => `${n} ची क्वालिटी आणि स्वच्छता एकदम बेस्ट आहे. नक्की भेट द्या!` },
+    { label: "पैसा वसूल", text: (n) => `${n} मध्ये उत्तम दर आणि भारी अनुभव मिळाला. पूर्ण पैसा वसूल!` },
+    { label: "पुन्हा येईन", text: (n) => `${n} चा स्टाफ खूप नम्र आहे. मी नक्कीच पुन्हा येईन.` },
+  ],
+  hi: [
+    { label: "बढ़िया सर्विस", text: (n) => `${n} की सर्विस बहुत बढ़िया और तेज़ थी। अनुभव शानदार रहा!` },
+    { label: "बेस्ट क्वालिटी", text: (n) => `${n} की क्वालिटी और साफ़-सफ़ाई कमाल की है। ज़रूर जाएँ!` },
+    { label: "पैसा वसूल", text: (n) => `${n} में सही दाम और शानदार अनुभव मिला। पूरा पैसा वसूल!` },
+    { label: "दोबारा आऊँगा", text: (n) => `${n} का स्टाफ़ बहुत अच्छा है। मैं दोबारा ज़रूर आऊँगा।` },
+  ],
+  en: [
+    { label: "Great Service", text: (n) => `Great and prompt service at ${n}. Really enjoyed the visit!` },
+    { label: "Best Quality", text: (n) => `Top quality and super clean place at ${n}. Highly recommended!` },
+    { label: "Value for Money", text: (n) => `Amazing value for money at ${n}. Everything was worth it!` },
+    { label: "Will Visit Again", text: (n) => `Friendly staff and lovely vibe at ${n}. Definitely visiting again.` },
+  ],
+};
+
 function isTrialExpired(row: any): boolean {
   if (!row) return false;
   const cp = row.settings?.cardPlan || "trial";
@@ -102,6 +124,7 @@ export default function SocialCardPage() {
             youtube: "https://youtube.com",
             facebook: "",
             scans: 128,
+            clicks: { review: 42, instagram: 51, whatsapp: 24, youtube: 11, facebook: 0 },
           },
         });
         setLoading(false);
@@ -149,6 +172,19 @@ export default function SocialCardPage() {
   const fbHref = useMemo(() => normalizeUrl(String(s.facebook || "")), [s.facebook]);
   const revHref = useMemo(() => normalizeUrl(String(s.reviewUrl || "")), [s.reviewUrl]);
 
+  function trackClick(platform: "review" | "instagram" | "whatsapp" | "youtube" | "facebook") {
+    if (!cardRow || rawId === "DEMO") return;
+    const curSettings = cardRow.settings || {};
+    const curClicks = curSettings.clicks || {};
+    const nextClicks = {
+      ...curClicks,
+      [platform]: Number(curClicks[platform] || 0) + 1,
+    };
+    const nextSettings = { ...curSettings, clicks: nextClicks };
+    setCardRow({ ...cardRow, settings: nextSettings });
+    supabase.from("hotels").update({ settings: nextSettings }).eq("id", rowId).then(() => {});
+  }
+
   async function handleReadyToReview() {
     if (reviewText.trim()) {
       try {
@@ -156,6 +192,7 @@ export default function SocialCardPage() {
         showMsg("Review copied — paste and post on Google");
       } catch {}
     }
+    trackClick("review");
     if (revHref) {
       setTimeout(() => window.open(revHref, "_blank", "noopener,noreferrer"), 350);
     } else {
@@ -164,11 +201,11 @@ export default function SocialCardPage() {
   }
 
   const card3D =
-    "bg-gradient-to-b from-[#17171d] via-[#101014] to-[#09090c] border border-white/[0.08] shadow-[0_28px_60px_-20px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.12),inset_0_-1px_0_rgba(0,0,0,0.65)]";
+    "bg-gradient-to-b from-[#1c233a]/90 via-[#121728]/92 to-[#0b0f1c]/95 backdrop-blur-xl border border-yellow-300/[0.16] shadow-[0_28px_60px_-20px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.15),inset_0_-1px_0_rgba(0,0,0,0.5)]";
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#050507] text-white flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#0b1020] text-white flex items-center justify-center p-6">
         <div className="text-center space-y-3">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-yellow-200 via-yellow-400 to-amber-600 animate-pulse flex items-center justify-center text-zinc-950 font-black text-lg shadow-[0_14px_30px_-8px_rgba(250,204,21,0.5)]">
             TP
@@ -181,7 +218,7 @@ export default function SocialCardPage() {
 
   if (notFound) {
     return (
-      <div className="min-h-screen bg-[#050507] text-white flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#0b1020] text-white flex items-center justify-center p-6">
         <div className={`max-w-sm w-full rounded-[30px] p-7 text-center space-y-3 ${card3D}`}>
           <div className="w-12 h-12 mx-auto rounded-2xl bg-yellow-400/10 border border-yellow-400/30 flex items-center justify-center text-yellow-400 font-black">
             ?
@@ -197,7 +234,7 @@ export default function SocialCardPage() {
 
   if (!isClaimed) {
     return (
-      <div className="min-h-screen bg-[#050507] text-white flex items-center justify-center p-5">
+      <div className="min-h-screen bg-[#0b1020] text-white flex items-center justify-center p-5">
         <div className={`max-w-sm w-full rounded-[32px] p-7 text-center space-y-4 border-yellow-400/35 ${card3D}`}>
           <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-yellow-200 via-yellow-400 to-amber-600 text-zinc-950 flex items-center justify-center font-black text-xl shadow-[0_16px_34px_-8px_rgba(250,204,21,0.5)]">
             TP
@@ -225,7 +262,7 @@ export default function SocialCardPage() {
 
   if (cardRow.active_by_admin === false || isTrialExpired(cardRow)) {
     return (
-      <div className="min-h-screen bg-[#050507] text-white flex items-center justify-center p-5">
+      <div className="min-h-screen bg-[#0b1020] text-white flex items-center justify-center p-5">
         <div className={`max-w-sm w-full rounded-[32px] p-7 text-center space-y-3 border-yellow-400/30 ${card3D}`}>
           <div className="w-14 h-14 mx-auto rounded-2xl bg-zinc-900 border border-yellow-400/35 flex items-center justify-center text-yellow-400">
             <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2">
@@ -248,11 +285,14 @@ export default function SocialCardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#050507] text-white flex flex-col items-center px-4 py-7 relative overflow-x-hidden">
-      {/* Studio Ambient Glow */}
+    <div className="min-h-screen bg-[#0b1020] text-white flex flex-col items-center px-4 py-7 relative overflow-x-hidden">
+      {/* Premium Royal Sapphire + Warm Amber Ambient Aurora */}
       <div
-        className="pointer-events-none fixed top-0 left-1/2 -translate-x-1/2 w-[520px] h-[340px] opacity-25 blur-3xl"
-        style={{ background: "radial-gradient(circle, #facc15 0%, #ca8a04 40%, transparent 72%)" }}
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background:
+            "radial-gradient(circle at 12% 14%, rgba(59,130,246,0.34) 0%, transparent 44%), radial-gradient(circle at 88% 18%, rgba(168,85,247,0.22) 0%, transparent 42%), radial-gradient(circle at 50% 62%, rgba(217,119,6,0.20) 0%, transparent 50%), radial-gradient(circle at 85% 90%, rgba(14,165,233,0.20) 0%, transparent 45%)",
+        }}
       />
 
       {showIntro && (
@@ -272,7 +312,7 @@ export default function SocialCardPage() {
       <div className="relative w-full max-w-md space-y-4">
         {/* 3D Brushed Gold Hero Identity Plate */}
         <div className="relative overflow-hidden rounded-[32px] p-[1px] bg-gradient-to-b from-yellow-300/70 via-yellow-500/25 to-zinc-800/40 shadow-[0_32px_70px_-20px_rgba(250,204,21,0.22),0_20px_40px_-15px_rgba(0,0,0,0.9)]">
-          <div className="rounded-[31px] bg-gradient-to-b from-[#1a1a21] via-[#101014] to-[#08080b] px-6 py-7 text-center space-y-3">
+          <div className="rounded-[31px] bg-gradient-to-b from-[#1e2640] via-[#13182b] to-[#0d1120] px-6 py-7 text-center space-y-3">
             <span className="inline-block text-[9px] font-black uppercase tracking-[0.26em] text-yellow-400 bg-yellow-400/10 border border-yellow-400/25 px-3 py-1 rounded-full">
               Connect With Us
             </span>
@@ -296,7 +336,7 @@ export default function SocialCardPage() {
             <select
               value={reviewLang}
               onChange={(e) => setReviewLang(e.target.value as ReviewLang)}
-              className="bg-[#09090c] border border-yellow-400/35 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-yellow-300 outline-none"
+              className="bg-[#090d1a] border border-yellow-400/35 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-yellow-300 outline-none"
             >
               <option value="mr">मराठी</option>
               <option value="hi">हिंदी</option>
@@ -328,11 +368,32 @@ export default function SocialCardPage() {
             ))}
           </div>
 
+          {/* Quick 1-Tap Ready-Made Review Prompts */}
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_PROMPTS[reviewLang].map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={async () => {
+                  const t = chip.text(displayShopName || "this place");
+                  setReviewText(t);
+                  try {
+                    await navigator.clipboard.writeText(t);
+                    showMsg("Prompt selected & copied");
+                  } catch {}
+                }}
+                className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-500/15 hover:bg-yellow-400/20 text-amber-100 border border-yellow-400/30 active:scale-95 transition"
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+
           <textarea
             rows={3}
             value={reviewText}
             onChange={(e) => setReviewText(e.target.value)}
-            className="w-full bg-[#08080a] border border-white/[0.08] focus:border-yellow-400/60 rounded-2xl p-3.5 text-xs text-zinc-100 leading-relaxed outline-none resize-none shadow-[inset_0_2px_10px_rgba(0,0,0,0.65)]"
+            className="w-full bg-[#090d1a]/90 border border-white/[0.08] focus:border-yellow-400/60 rounded-2xl p-3.5 text-xs text-zinc-100 leading-relaxed outline-none resize-none shadow-[inset_0_2px_10px_rgba(0,0,0,0.65)]"
           />
 
           <button
@@ -349,9 +410,10 @@ export default function SocialCardPage() {
           {igHref && (
             <a
               href={igHref}
+              onClick={() => trackClick("instagram")}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center justify-between w-full px-4 py-3.5 rounded-2xl bg-gradient-to-b from-[#1a1a22] to-[#0e0e12] border border-white/[0.09] hover:border-pink-500/50 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.1)] active:scale-[0.98] transition"
+              className="group flex items-center justify-between w-full px-4 py-3.5 rounded-2xl bg-gradient-to-b from-[#1c233a]/90 to-[#101526]/95 backdrop-blur-md border border-white/[0.09] hover:border-pink-500/50 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.1)] active:scale-[0.98] transition"
             >
               <span className="flex items-center gap-3.5">
                 <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center shadow-lg">
@@ -372,9 +434,10 @@ export default function SocialCardPage() {
           {waHref && (
             <a
               href={waHref}
+              onClick={() => trackClick("whatsapp")}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center justify-between w-full px-4 py-3.5 rounded-2xl bg-gradient-to-b from-[#1a1a22] to-[#0e0e12] border border-white/[0.09] hover:border-emerald-500/50 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.1)] active:scale-[0.98] transition"
+              className="group flex items-center justify-between w-full px-4 py-3.5 rounded-2xl bg-gradient-to-b from-[#1c233a]/90 to-[#101526]/95 backdrop-blur-md border border-white/[0.09] hover:border-emerald-500/50 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.1)] active:scale-[0.98] transition"
             >
               <span className="flex items-center gap-3.5">
                 <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-green-600 flex items-center justify-center shadow-lg">
@@ -393,9 +456,10 @@ export default function SocialCardPage() {
           {ytHref && (
             <a
               href={ytHref}
+              onClick={() => trackClick("youtube")}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center justify-between w-full px-4 py-3.5 rounded-2xl bg-gradient-to-b from-[#1a1a22] to-[#0e0e12] border border-white/[0.09] hover:border-red-500/50 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.1)] active:scale-[0.98] transition"
+              className="group flex items-center justify-between w-full px-4 py-3.5 rounded-2xl bg-gradient-to-b from-[#1c233a]/90 to-[#101526]/95 backdrop-blur-md border border-white/[0.09] hover:border-red-500/50 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.1)] active:scale-[0.98] transition"
             >
               <span className="flex items-center gap-3.5">
                 <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 to-rose-700 flex items-center justify-center shadow-lg">
@@ -414,9 +478,10 @@ export default function SocialCardPage() {
           {fbHref && (
             <a
               href={fbHref}
+              onClick={() => trackClick("facebook")}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center justify-between w-full px-4 py-3.5 rounded-2xl bg-gradient-to-b from-[#1a1a22] to-[#0e0e12] border border-white/[0.09] hover:border-blue-500/50 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.1)] active:scale-[0.98] transition"
+              className="group flex items-center justify-between w-full px-4 py-3.5 rounded-2xl bg-gradient-to-b from-[#1c233a]/90 to-[#101526]/95 backdrop-blur-md border border-white/[0.09] hover:border-blue-500/50 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.1)] active:scale-[0.98] transition"
             >
               <span className="flex items-center gap-3.5">
                 <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-700 flex items-center justify-center shadow-lg">

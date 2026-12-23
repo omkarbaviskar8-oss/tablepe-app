@@ -314,15 +314,18 @@ export default function CardAdminApp() {
       : "https://tablepe-app.vercel.app";
 
   const panel3D =
-    "bg-gradient-to-b from-[#17171d] via-[#101014] to-[#09090c] border border-white/[0.08] shadow-[0_28px_60px_-20px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.12)]";
+    "bg-gradient-to-b from-[#1c233a]/90 via-[#121728]/92 to-[#0b0f1c]/95 backdrop-blur-xl border border-yellow-300/[0.16] shadow-[0_28px_60px_-20px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.15)]";
   const input3D =
-    "w-full bg-[#08080a] border border-white/[0.09] focus:border-yellow-400/70 rounded-2xl px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 outline-none shadow-[inset_0_2px_10px_rgba(0,0,0,0.6)] transition";
+    "w-full bg-[#090d1a]/90 border border-white/[0.1] focus:border-yellow-400/70 rounded-2xl px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 outline-none shadow-[inset_0_2px_10px_rgba(0,0,0,0.6)] transition";
 
   return (
-    <div className="min-h-screen bg-[#050507] text-white flex flex-col items-center px-4 py-6 relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#0b1020] text-white flex flex-col items-center px-4 py-6 relative overflow-x-hidden">
       <div
-        className="pointer-events-none fixed top-0 left-1/2 -translate-x-1/2 w-[500px] h-[300px] opacity-20 blur-3xl"
-        style={{ background: "radial-gradient(circle, #facc15 0%, transparent 70%)" }}
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background:
+            "radial-gradient(circle at 12% 14%, rgba(59,130,246,0.34) 0%, transparent 44%), radial-gradient(circle at 88% 18%, rgba(168,85,247,0.22) 0%, transparent 42%), radial-gradient(circle at 50% 62%, rgba(217,119,6,0.20) 0%, transparent 50%), radial-gradient(circle at 85% 90%, rgba(14,165,233,0.20) 0%, transparent 45%)",
+        }}
       />
 
       {toast && (
@@ -484,6 +487,96 @@ export default function CardAdminApp() {
                   </button>
                 </div>
               )}
+              {cardRow.settings?.claimed && (() => {
+                const paid = Number(cardRow.settings?.paidAmount || 0);
+                const isLifetime = paid >= 1200 || cardRow.settings?.cardPlan === "pro";
+                const progressPct = Math.min(100, Math.round((paid / 1200) * 100));
+                const monthsLeft = Math.max(0, Math.ceil((1200 - paid) / 100));
+                const wEndRaw = cardRow.settings?.warrantyEndsAt || "";
+                const hasWarranty = paid >= 1500 || Boolean(wEndRaw);
+                const wEndLabel = wEndRaw
+                  ? new Date(wEndRaw).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+                  : "8 Months Active";
+                const clicks = cardRow.settings?.clicks || {};
+
+                return (
+                  <div className="space-y-3 pt-2 border-t border-white/[0.08]">
+                    {/* Feature #1: ₹1,200 Payment Progress Bar */}
+                    <div className="rounded-2xl bg-[#090d1a]/80 border border-yellow-400/25 p-3.5 space-y-2">
+                      <div className="flex items-center justify-between text-[11px] font-black">
+                        <span className="text-yellow-300 uppercase tracking-wider">
+                          {isLifetime ? "Lifetime Free Unlocked" : "Monthly Plan (₹100 / mo)"}
+                        </span>
+                        <span className="text-white tabular-nums">
+                          ₹{Math.min(paid, 1500)} / ₹1,200
+                        </span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-yellow-200 transition-all duration-500"
+                          style={{ width: `${isLifetime ? 100 : progressPct}%` }}
+                        />
+                      </div>
+                      <p className="text-[10px] font-bold text-slate-300">
+                        {isLifetime
+                          ? "₹1,200 target complete — software is free for life."
+                          : `${monthsLeft} month${monthsLeft === 1 ? "" : "s"} remaining until Lifetime Free.`}
+                      </p>
+                    </div>
+
+                    {/* Feature #2: 8-Month Card Warranty Badge */}
+                    {hasWarranty && (
+                      <div className="rounded-2xl bg-gradient-to-r from-amber-500/20 via-yellow-400/15 to-blue-500/15 border border-yellow-300/45 p-3 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-yellow-200 to-amber-500 text-zinc-950 flex items-center justify-center shrink-0">
+                            <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5">
+                              <path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z" />
+                              <path d="M9 12l2 2 4-4" />
+                            </svg>
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-black text-yellow-300 uppercase tracking-wider truncate">
+                              8-Month Card Warranty
+                            </div>
+                            <div className="text-[10px] text-slate-300 truncate">
+                              Covers QR fade / print damage only
+                            </div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-[10px] font-black text-yellow-200 bg-black/40 border border-yellow-400/35 px-2.5 py-1 rounded-full">
+                          {wEndLabel}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Feature #5: Per-Link Click Analytics */}
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">
+                        Link Clicks
+                      </div>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {[
+                          { key: "review", label: "Google" },
+                          { key: "instagram", label: "Insta" },
+                          { key: "whatsapp", label: "WA" },
+                          { key: "youtube", label: "YT" },
+                          { key: "facebook", label: "FB" },
+                        ].map((item) => (
+                          <div
+                            key={item.key}
+                            className="rounded-xl bg-[#090d1a]/80 border border-white/[0.08] py-2 px-1 text-center"
+                          >
+                            <div className="text-sm font-black text-yellow-300 tabular-nums leading-none">
+                              {Number(clicks[item.key] || 0)}
+                            </div>
+                            <div className="text-[9px] font-bold text-slate-400 mt-1">{item.label}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <form onSubmit={handleSave} className={`rounded-[30px] p-5 space-y-3.5 ${panel3D}`}>

@@ -138,6 +138,35 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
     }
   }
 
+  async function updatePayment(card: any, nextPaid: number, activate8MonthWarranty = false) {
+    const now = new Date();
+    const warrantyEnd = new Date(now.getTime() + 240 * 24 * 60 * 60 * 1000).toISOString();
+    const nextSettings: any = {
+      ...(card.settings || {}),
+      paidAmount: Math.max(0, nextPaid),
+      cardPlan: nextPaid >= 1200 ? "pro" : (card.settings?.cardPlan || "trial"),
+    };
+    if (activate8MonthWarranty || nextPaid >= 1500) {
+      nextSettings.warrantyEndsAt = card.settings?.warrantyEndsAt || warrantyEnd;
+    } else if (nextPaid === 0) {
+      nextSettings.warrantyEndsAt = "";
+    }
+    const { error } = await supabase
+      .from("hotels")
+      .update({ settings: nextSettings })
+      .eq("id", card.id);
+    if (!error) {
+      notify(
+        nextPaid >= 1500
+          ? "₹1,500 पूर्ण — 8 महिने वॉरंटी सुरू"
+          : nextPaid >= 1200
+          ? "₹1,200 पूर्ण — लाईफटाईम फ्री सुरू"
+          : `पेमेंट अपडेट: ₹${nextPaid}`
+      );
+      onRefresh();
+    }
+  }
+
   async function toggleActive(card: any) {
     const next = card.active_by_admin === false ? true : false;
     const { error } = await supabase
@@ -598,6 +627,68 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
                     {isPaused ? "सुरू करा" : "बंद करा"}
                   </button>
                 </div>
+
+                {/* Payment Tracker (₹100/mo -> ₹1,200 Free | ₹1,500 + 8-Month Warranty) */}
+                {(() => {
+                  const paid = Number(card.settings?.paidAmount || 0);
+                  const pct = Math.min(100, Math.round((paid / 1200) * 100));
+                  const has8m = paid >= 1500 || Boolean(card.settings?.warrantyEndsAt);
+                  const c = card.settings?.clicks || {};
+                  const totalClicks =
+                    Number(c.review || 0) +
+                    Number(c.instagram || 0) +
+                    Number(c.whatsapp || 0) +
+                    Number(c.youtube || 0) +
+                    Number(c.facebook || 0);
+                  return (
+                    <div className="rounded-2xl bg-slate-950/75 border border-yellow-400/20 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between text-[10px] font-black">
+                        <span className="text-yellow-300">
+                          जमा: ₹{paid} / ₹1,200 {has8m ? "• 8M वॉरंटी ON" : ""}
+                        </span>
+                        <span className="text-slate-300">{totalClicks} क्लिक</span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => updatePayment(card, paid + 100)}
+                          className="px-2 py-1 rounded-lg bg-zinc-900 border border-yellow-400/35 text-yellow-300 text-[10px] font-black"
+                        >
+                          + ₹100
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updatePayment(card, 1200)}
+                          className="px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-black"
+                        >
+                          ₹1,200 Free
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updatePayment(card, 1500, true)}
+                          className="px-2 py-1 rounded-lg bg-yellow-400 text-zinc-950 text-[10px] font-black"
+                        >
+                          ₹1,500 (8M)
+                        </button>
+                        {paid > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => updatePayment(card, 0)}
+                            className="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-400 text-[10px] font-bold"
+                          >
+                            0 करा
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Plan Selector (1M Trial / Basic / Pro) */}
                 <div className="flex items-center gap-1.5 flex-wrap">

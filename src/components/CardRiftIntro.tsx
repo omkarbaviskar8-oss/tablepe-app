@@ -41,7 +41,7 @@ export default function CardRiftIntro({ shopName, cardCode, onDone }: CardRiftIn
 
   return (
     <div
-      className={`fixed inset-0 z-50 bg-[#040406] text-white flex items-center justify-center overflow-hidden select-none transition-all duration-400 ${
+      className={`fixed inset-0 z-50 bg-[#0b1020] text-white flex items-center justify-center overflow-hidden select-none transition-all duration-400 ${
         stage === 3 ? "opacity-0 scale-105 pointer-events-none" : "opacity-100 scale-100"
       }`}
       style={{ perspective: "1300px" }}
@@ -87,7 +87,7 @@ export default function CardRiftIntro({ shopName, cardCode, onDone }: CardRiftIn
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(circle at 50% 42%, rgba(250,204,21,0.16) 0%, rgba(161,98,7,0.06) 28%, rgba(4,4,6,0) 62%)",
+            "radial-gradient(circle at 18% 20%, rgba(37,99,235,0.34) 0%, transparent 48%), radial-gradient(circle at 82% 78%, rgba(217,119,6,0.28) 0%, transparent 50%), radial-gradient(circle at 52% 44%, rgba(124,58,237,0.22) 0%, rgba(11,16,32,0) 62%)",
         }}
       />
       <div
