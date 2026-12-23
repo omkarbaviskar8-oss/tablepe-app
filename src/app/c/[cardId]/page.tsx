@@ -318,33 +318,6 @@ export default function SocialCardPage() {
             </a>
           )}
 
-          {cleanUpi && (
-            <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-2 space-y-2">
-              <a
-                href={upiHref}
-                className="flex items-center justify-between w-full px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-sm shadow active:scale-[0.98] transition"
-              >
-                <span className="flex items-center gap-2.5">
-                  <span className="text-lg">₹</span>
-                  <span>Pay via UPI (GPay / PhonePe / Paytm)</span>
-                </span>
-                <span>→</span>
-              </a>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(cleanUpi);
-                    showMsg(`UPI ID कॉपी झाला: ${cleanUpi} ✅`);
-                  } catch {}
-                }}
-                className="w-full py-1 text-[11px] font-mono font-bold text-yellow-400 hover:text-yellow-300"
-              >
-                UPI ID: {cleanUpi} • कॉपी करा
-              </button>
-            </div>
-          )}
-
           {ytHref && (
             <a
               href={ytHref}

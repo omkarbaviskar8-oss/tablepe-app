@@ -24,6 +24,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
   const [filter, setFilter] = useState<"all" | "unclaimed" | "claimed">("all");
   const [q, setQ] = useState("");
   const [localMsg, setLocalMsg] = useState("");
+  const [showPrintGuide, setShowPrintGuide] = useState(true);
 
   function notify(msg: string) {
     if (showToast) showToast(msg);
@@ -156,69 +157,154 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
       });
 
       const canvas = document.createElement("canvas");
-      canvas.width = 900;
-      canvas.height = 1200;
+      canvas.width = 1000;
+      canvas.height = 1000;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      // Yellow & Black print-ready standee
-      ctx.fillStyle = "#09090b";
-      ctx.fillRect(0, 0, 900, 1200);
+      // Futuristic Obsidian Black background
+      const bg = ctx.createLinearGradient(0, 0, 1000, 1000);
+      bg.addColorStop(0, "#09090b");
+      bg.addColorStop(0.55, "#111113");
+      bg.addColorStop(1, "#050506");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 1000, 1000);
 
+      // Subtle glowing yellow top accent arc
+      const glow = ctx.createRadialGradient(500, 140, 20, 500, 140, 420);
+      glow.addColorStop(0, "rgba(250, 204, 21, 0.22)");
+      glow.addColorStop(1, "rgba(250, 204, 21, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 1000, 420);
+
+      // Outer razor golden frame
       ctx.strokeStyle = "#facc15";
-      ctx.lineWidth = 18;
-      ctx.strokeRect(24, 24, 852, 1152);
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.roundRect(28, 28, 944, 944, 48);
+      ctx.stroke();
 
-      ctx.fillStyle = "#facc15";
-      ctx.fillRect(32, 32, 836, 228);
+      // Inner futuristic hairline border
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.28)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(48, 48, 904, 904, 36);
+      ctx.stroke();
 
+      // Tech corner brackets
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 8;
+      const b = 36, len = 46;
+      // TL
+      ctx.beginPath(); ctx.moveTo(b, b + len); ctx.lineTo(b, b); ctx.lineTo(b + len, b); ctx.stroke();
+      // TR
+      ctx.beginPath(); ctx.moveTo(1000 - b - len, b); ctx.lineTo(1000 - b, b); ctx.lineTo(1000 - b, b + len); ctx.stroke();
+      // BL
+      ctx.beginPath(); ctx.moveTo(b, 1000 - b - len); ctx.lineTo(b, 1000 - b); ctx.lineTo(b + len, 1000 - b); ctx.stroke();
+      // BR
+      ctx.beginPath(); ctx.moveTo(1000 - b - len, 1000 - b); ctx.lineTo(1000 - b, 1000 - b); ctx.lineTo(1000 - b, 1000 - b - len); ctx.stroke();
+
+      // Header text (NO shop name - universal bulk-print card!)
       ctx.textAlign = "center";
-      ctx.fillStyle = "#09090b";
-      ctx.font = "900 28px sans-serif";
-      ctx.fillText("ALL-IN-ONE SOCIAL CARD", 450, 96);
-      ctx.font = "900 46px sans-serif";
-      ctx.fillText("SCAN & CONNECT", 450, 158);
-      ctx.font = "bold 28px sans-serif";
-      ctx.fillText("WITH US INSTANTLY!", 450, 212);
-
-      const pills = [
-        { label: "Google", bg: "#facc15", fg: "#09090b" },
-        { label: "Instagram", bg: "#e11d48", fg: "#ffffff" },
-        { label: "WhatsApp", bg: "#16a34a", fg: "#ffffff" },
-        { label: "UPI Pay", bg: "#2563eb", fg: "#ffffff" },
-      ];
-      pills.forEach((p, i) => {
-        const px = 85 + i * 190;
-        ctx.fillStyle = p.bg;
-        ctx.beginPath();
-        ctx.roundRect(px, 296, 160, 56, 28);
-        ctx.fill();
-        ctx.fillStyle = p.fg;
-        ctx.font = "bold 24px sans-serif";
-        ctx.fillText(p.label, px + 80, 333);
-      });
+      ctx.fillStyle = "#facc15";
+      ctx.font = "900 30px sans-serif";
+      ctx.fillText("CONNECT WITH US ON", 500, 128);
 
       ctx.fillStyle = "#ffffff";
+      ctx.font = "900 96px sans-serif";
+      ctx.fillText("SOCIALS!", 500, 226);
+
+      // Gold separator beam
+      const beam = ctx.createLinearGradient(160, 0, 840, 0);
+      beam.addColorStop(0, "rgba(250,204,21,0)");
+      beam.addColorStop(0.5, "#facc15");
+      beam.addColorStop(1, "rgba(250,204,21,0)");
+      ctx.fillStyle = beam;
+      ctx.fillRect(160, 256, 680, 5);
+
+      // 4 Social-Media-Only Icon Pills (NO UPI)
+      const pills = [
+        { label: "Instagram", bg: "#e11d48", fg: "#ffffff" },
+        { label: "Google", bg: "#facc15", fg: "#09090b" },
+        { label: "WhatsApp", bg: "#16a34a", fg: "#ffffff" },
+        { label: "YouTube", bg: "#dc2626", fg: "#ffffff" },
+      ];
+      pills.forEach((p, i) => {
+        const px = 98 + i * 206;
+        ctx.fillStyle = p.bg;
+        ctx.beginPath();
+        ctx.roundRect(px, 294, 186, 64, 32);
+        ctx.fill();
+        ctx.fillStyle = p.fg;
+        ctx.font = "900 26px sans-serif";
+        ctx.fillText(p.label, px + 93, 336);
+      });
+
+      // Split section: Left = Camera Scan Info, Right = Crisp White QR Plate
+      // Vertical divider
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.35)";
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.roundRect(140, 392, 620, 620, 38);
+      ctx.moveTo(410, 420);
+      ctx.lineTo(410, 845);
+      ctx.stroke();
+
+      // Circular badge on divider
+      ctx.fillStyle = "#09090b";
+      ctx.beginPath();
+      ctx.arc(410, 632, 30, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = "#facc15";
+      ctx.font = "900 22px sans-serif";
+      ctx.fillText("→", 410, 640);
+
+      // Left scan reticle icon
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 8;
+      const sx = 235, sy = 540, sr = 62, sl = 24;
+      ctx.beginPath(); ctx.moveTo(sx-sr, sy-sr+sl); ctx.lineTo(sx-sr, sy-sr); ctx.lineTo(sx-sr+sl, sy-sr); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx+sr-sl, sy-sr); ctx.lineTo(sx+sr, sy-sr); ctx.lineTo(sx+sr, sy-sr+sl); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx-sr, sy+sr-sl); ctx.lineTo(sx-sr, sy+sr); ctx.lineTo(sx-sr+sl, sy+sr); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx+sr-sl, sy+sr); ctx.lineTo(sx+sr, sy+sr); ctx.lineTo(sx+sr, sy+sr-sl); ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.roundRect(sx-32, sy-22, 64, 44, 10); ctx.fill();
+      ctx.fillStyle = "#09090b";
+      ctx.beginPath(); ctx.arc(sx, sy, 12, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = "#facc15";
+      ctx.font = "900 32px sans-serif";
+      ctx.fillText("SCAN WITH", 235, 658);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText("CAMERA", 235, 698);
+      ctx.fillStyle = "#a1a1aa";
+      ctx.font = "bold 21px sans-serif";
+      ctx.fillText("NO APP NEEDED", 235, 738);
+      ctx.fillText("INSTANT OPEN", 235, 768);
+
+      // Right QR White Plate
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(470, 412, 438, 438, 34);
+      ctx.fill();
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 6;
+      ctx.stroke();
 
       const img = new Image();
       img.onload = () => {
-        ctx.drawImage(img, 170, 422, 560, 560);
-        ctx.fillStyle = "#facc15";
-        ctx.font = "900 34px sans-serif";
-        ctx.fillText("SCAN WITH PHONE CAMERA", 450, 1076);
-
+        ctx.drawImage(img, 495, 437, 388, 388);
         ctx.fillStyle = "#a1a1aa";
-        ctx.font = "bold 22px sans-serif";
-        ctx.fillText(`Powered by TablePe  •  ${code}`, 450, 1130);
+        ctx.font = "bold 24px sans-serif";
+        ctx.fillText(`Powered by TablePe  •  ${code}`, 500, 922);
 
         const a = document.createElement("a");
-        a.download = `TablePe_SocialCard_${code}.png`;
+        a.download = `TablePe_SocialCard_1x1_${code}.png`;
         a.href = canvas.toDataURL("image/png");
         a.click();
-        notify(`${code} Yellow & Black QR डाउनलोड झालं! 📥`);
+        notify(`${code} फ्युचरिस्टिक 1:1 QR कार्ड डाउनलोड झालं! 📥`);
       };
       img.src = qrDataUrl;
     } catch {
@@ -344,6 +430,51 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
             {creating ? "तयार होत आहे..." : `＋ ${qty} कार्ड्स बनवा`}
           </button>
         </div>
+      </div>
+
+      {/* 🖨️ Print & Size Guide (Yellow & Black Reference) */}
+      <div className="bg-zinc-950 border border-yellow-400/30 rounded-3xl p-4 space-y-2.5">
+        <button
+          type="button"
+          onClick={() => setShowPrintGuide((v) => !v)}
+          className="w-full flex items-center justify-between gap-2 text-left"
+        >
+          <div>
+            <h3 className="text-xs font-black text-yellow-400">🖨️ प्रिंट व साईझ गाईड (लक्षात ठेवण्यासाठी)</h3>
+            <p className="text-[10px] text-zinc-400">प्रिंटिंग दुकानात दाखवा — योग्य साईझ व पेपर येथे सेव्ह आहे.</p>
+          </div>
+          <span className="text-[10px] font-black px-2.5 py-1 rounded-xl bg-zinc-900 border border-yellow-400/30 text-yellow-300">
+            {showPrintGuide ? "▲ बंद" : "▼ पहा"}
+          </span>
+        </button>
+
+        {showPrintGuide && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-zinc-800 text-[11px]">
+            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2.5 space-y-1">
+              <div className="font-black text-yellow-300">📐 कार्ड व स्टँडी साईझ</div>
+              <p className="text-zinc-300">• <b>काऊंटर स्टँडी (बेस्ट):</b> 4×4, 5×5 किंवा 6×6 इंच (1:1 स्क्वेअर)</p>
+              <p className="text-zinc-300">• <b>QR ची साईझ:</b> किमान 4×4 ते 5×5 सेमी मोठी ठेवा</p>
+              <p className="text-zinc-400 text-[10px]">डाऊनलोड इमेज साईझ: 1000×1000 px (1:1 स्क्वेअर • Social Only)</p>
+            </div>
+            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2.5 space-y-1">
+              <div className="font-black text-yellow-300">📄 पेपर व लॅमिनेशन</div>
+              <p className="text-zinc-300">• <b>पेपर:</b> 300 GSM आर्ट कार्ड / ग्लॉसी फोटो पेपर</p>
+              <p className="text-zinc-300">• <b>मजबूत ऑप्शन:</b> 3mm Sunboard + Vinyl Sticker</p>
+              <p className="text-zinc-300">• <b>लॅमिनेशन:</b> Matte (कमी चमकणारं) — स्कॅन फास्ट होतो!</p>
+            </div>
+            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2.5 space-y-1">
+              <div className="font-black text-yellow-300">💰 खर्च व विक्री दर (अंदाजे)</div>
+              <p className="text-zinc-300">• <b>लॅमिनेटेड कार्ड:</b> खर्च ₹15–₹25 → विक्री ₹199–₹299</p>
+              <p className="text-zinc-300">• <b>Acrylic Standee:</b> खर्च ₹50–₹90 → विक्री ₹499–₹799</p>
+            </div>
+            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2.5 space-y-1">
+              <div className="font-black text-yellow-300">🏪 कुठे बनवून मिळेल?</div>
+              <p className="text-zinc-300">• प्लेन Acrylic Stand: Trophy / Signage / Laser Cutting शॉप</p>
+              <p className="text-zinc-300">• प्रिंटिंग: Digital Print / Xerox शॉप (A4 वर 4 कार्ड्स)</p>
+              <p className="text-zinc-400 text-[10px]">होलसेल: Crawford Market / Abdul Rehman St. (मुंबई)</p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Filter & Search */}
