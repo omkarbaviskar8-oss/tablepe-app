@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { supabase } from "@/lib/supabase";
+import { BUSINESS_CATEGORIES, ReviewLang, ReviewTone } from "@/lib/smartReview";
 
 function getTrialDaysLeft(card: any): number | null {
   const cp = card?.settings?.cardPlan || "trial";
@@ -21,6 +22,11 @@ export default function CardAdminApp() {
   const [saving, setSaving] = useState(false);
 
   const [shopName, setShopName] = useState("");
+  const [businessCategory, setBusinessCategory] = useState("cafe");
+  const [specialty, setSpecialty] = useState("");
+  const [area, setArea] = useState("");
+  const [defaultLang, setDefaultLang] = useState<ReviewLang>("mr");
+  const [reviewTone, setReviewTone] = useState<ReviewTone>("natural");
   const [tagline, setTagline] = useState("");
   const [reviewUrl, setReviewUrl] = useState("");
   const [instagram, setInstagram] = useState("");
@@ -38,6 +44,11 @@ export default function CardAdminApp() {
     const s = row.settings || {};
     setCardRow(row);
     setShopName(s.claimed ? String(row.name || "") : "");
+    setBusinessCategory(String(s.businessCategory || "cafe"));
+    setSpecialty(String(s.specialty || ""));
+    setArea(String(s.area || ""));
+    setDefaultLang((s.defaultLang as ReviewLang) || "mr");
+    setReviewTone((s.reviewTone as ReviewTone) || "natural");
     setTagline(String(s.tagline || ""));
     setReviewUrl(String(s.reviewUrl || ""));
     setInstagram(String(s.instagram || ""));
@@ -94,6 +105,11 @@ export default function CardAdminApp() {
     }
 
     const isClaimed = !!data.settings?.claimed;
+    const expectedActivation = String(data.settings?.activationCode || "").trim();
+    if (!isClaimed && expectedActivation && pinInput.trim() !== expectedActivation) {
+      showMsg("Enter the 4-digit Setup Code from TablePe");
+      return;
+    }
     if (isClaimed && pinInput.trim() !== String(data.settings?.cardPin || data.pin || "")) {
       showMsg("Incorrect 4-digit PIN");
       return;
@@ -143,6 +159,11 @@ export default function CardAdminApp() {
       claimed: true,
       claimedAt: cardRow.settings?.claimedAt || new Date().toISOString(),
       trialEndsAt,
+      businessCategory,
+      specialty: specialty.trim(),
+      area: area.trim(),
+      defaultLang,
+      reviewTone,
       tagline: tagline.trim(),
       reviewUrl: reviewUrl.trim(),
       instagram: instagram.trim(),
@@ -368,7 +389,7 @@ export default function CardAdminApp() {
               </span>
               <h2 className="text-xl font-black tracking-tight pt-1">Access Your Card</h2>
               <p className="text-xs text-zinc-400 leading-relaxed">
-                For a new card, enter your Card Code and leave PIN blank to begin activation.
+                New card? Enter your Card Code and the 4-digit Setup Code given by TablePe. Existing card? Enter your Admin PIN.
               </p>
             </div>
 
@@ -388,7 +409,7 @@ export default function CardAdminApp() {
 
               <div>
                 <label className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400 block mb-1.5">
-                  4-Digit Admin PIN (Existing Card)
+                  4-Digit Setup Code / Admin PIN
                 </label>
                 <input
                   type="password"
@@ -595,6 +616,83 @@ export default function CardAdminApp() {
                   className={input3D}
                   required
                 />
+              </div>
+
+              {/* 5-Question Smart Review Profile */}
+              <div className="rounded-2xl bg-blue-500/[0.08] border border-blue-400/25 p-3.5 space-y-2.5">
+                <div className="text-[10px] font-black uppercase tracking-[0.16em] text-blue-200">
+                  Smart Review Profile (5 Quick Details)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-300 block mb-1">
+                      Business Category
+                    </label>
+                    <select
+                      value={businessCategory}
+                      onChange={(e) => setBusinessCategory(e.target.value)}
+                      className={`${input3D} text-xs`}
+                    >
+                      {BUSINESS_CATEGORIES.map((c) => (
+                        <option key={c.value} value={c.value} className="bg-[#0b1020] text-white">
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-300 block mb-1">
+                      Area / Location
+                    </label>
+                    <input
+                      value={area}
+                      onChange={(e) => setArea(e.target.value)}
+                      placeholder="Kalyan East"
+                      className={`${input3D} text-xs`}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-300 block mb-1">
+                    Specialty / Best Item or Service
+                  </label>
+                  <input
+                    value={specialty}
+                    onChange={(e) => setSpecialty(e.target.value)}
+                    placeholder="Kulhad Chai, Bun Maska"
+                    className={`${input3D} text-xs`}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-300 block mb-1">
+                      Default Language
+                    </label>
+                    <select
+                      value={defaultLang}
+                      onChange={(e) => setDefaultLang(e.target.value as ReviewLang)}
+                      className={`${input3D} text-xs`}
+                    >
+                      <option value="mr" className="bg-[#0b1020] text-white">मराठी</option>
+                      <option value="hi" className="bg-[#0b1020] text-white">हिंदी</option>
+                      <option value="en" className="bg-[#0b1020] text-white">English</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-300 block mb-1">
+                      Review Style
+                    </label>
+                    <select
+                      value={reviewTone}
+                      onChange={(e) => setReviewTone(e.target.value as ReviewTone)}
+                      className={`${input3D} text-xs`}
+                    >
+                      <option value="natural" className="bg-[#0b1020] text-white">Natural</option>
+                      <option value="short" className="bg-[#0b1020] text-white">Short & Punchy</option>
+                      <option value="professional" className="bg-[#0b1020] text-white">Professional</option>
+                    </select>
+                  </div>
+                </div>
               </div>
 
               <div>

@@ -89,6 +89,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
           portalType: "social_card",
           cardPlan: "trial",
           cardPin: "",
+          activationCode: String(Math.floor(1000 + Math.random() * 9000)),
           cardCode: code,
           claimed: false,
           scans: 0,
@@ -359,6 +360,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
           portalType: "social_card",
           cardPlan: "trial",
           cardPin: "",
+          activationCode: String(Math.floor(1000 + Math.random() * 9000)),
           cardCode: code,
           claimed: false,
           scans: 0,
@@ -610,7 +612,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
                       )}
                     </div>
                     <p className="text-xs font-bold text-zinc-200 truncate">
-                      {isClaimed ? `${card.name}  •  PIN: ${card.settings?.cardPin || "—"}` : "पहिल्या स्कॅन किंवा Admin App सेटअपची वाट..."}
+                      {isClaimed ? `${card.name}  •  PIN: ${card.settings?.cardPin || "—"}` : `Setup Code: ${card.settings?.activationCode || "—"} (फक्त दुकानदाराला द्या)`}
                     </p>
                   </div>
 

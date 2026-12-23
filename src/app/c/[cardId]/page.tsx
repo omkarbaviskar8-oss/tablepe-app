@@ -4,8 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import CardRiftIntro from "@/components/CardRiftIntro";
-
-type ReviewLang = "mr" | "hi" | "en";
+import { generateSmartReview, ReviewLang, ReviewTone } from "@/lib/smartReview";
 
 function normalizeInstagram(raw: string): string {
   const v = raw.trim();
@@ -117,6 +116,11 @@ export default function SocialCardPage() {
             cardPlan: "pro",
             cardCode: "DEMO",
             claimed: true,
+            businessCategory: "cafe",
+            specialty: "Kulhad Chai & Bun Maska",
+            area: "Kalyan East",
+            defaultLang: "mr",
+            reviewTone: "natural",
             tagline: "Kalyan East • Daily 8 AM – 10 PM",
             reviewUrl: "https://google.com",
             instagram: "@instagram",
@@ -137,6 +141,7 @@ export default function SocialCardPage() {
         return;
       }
       setCardRow(data);
+      if (data.settings?.defaultLang) setReviewLang(data.settings.defaultLang as ReviewLang);
       const s = data.settings || {};
       if (s.claimed && data.active_by_admin !== false && !scanCountedRef.current && typeof window !== "undefined") {
         scanCountedRef.current = true;
@@ -162,9 +167,19 @@ export default function SocialCardPage() {
 
   useEffect(() => {
     if (displayShopName) {
-      setReviewText(buildReviewDraft(displayShopName, stars, reviewLang));
+      setReviewText(
+        generateSmartReview({
+          shopName: displayShopName,
+          category: s.businessCategory,
+          specialty: s.specialty,
+          area: s.area,
+          stars,
+          lang: reviewLang,
+          tone: (s.reviewTone as ReviewTone) || "natural",
+        })
+      );
     }
-  }, [displayShopName, stars, reviewLang]);
+  }, [displayShopName, stars, reviewLang, s.businessCategory, s.specialty, s.area, s.reviewTone]);
 
   const igHref = useMemo(() => normalizeInstagram(String(s.instagram || "")), [s.instagram]);
   const waHref = useMemo(() => normalizeWhatsApp(String(s.whatsapp || "")), [s.whatsapp]);
@@ -333,15 +348,36 @@ export default function SocialCardPage() {
               <h2 className="text-sm font-black tracking-tight text-white">Rate Your Experience</h2>
               <p className="text-[11px] text-zinc-400">Select stars and post on Google</p>
             </div>
-            <select
-              value={reviewLang}
-              onChange={(e) => setReviewLang(e.target.value as ReviewLang)}
-              className="bg-[#090d1a] border border-yellow-400/35 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-yellow-300 outline-none"
-            >
-              <option value="mr">मराठी</option>
-              <option value="hi">हिंदी</option>
-              <option value="en">English</option>
-            </select>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = generateSmartReview({
+                    shopName: displayShopName,
+                    category: s.businessCategory,
+                    specialty: s.specialty,
+                    area: s.area,
+                    stars,
+                    lang: reviewLang,
+                    tone: (s.reviewTone as ReviewTone) || "natural",
+                  });
+                  setReviewText(next);
+                  showMsg("New natural review generated");
+                }}
+                className="bg-[#090d1a] border border-yellow-400/35 hover:border-yellow-300 rounded-xl px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-yellow-300 active:scale-95 transition"
+              >
+                New Draft
+              </button>
+              <select
+                value={reviewLang}
+                onChange={(e) => setReviewLang(e.target.value as ReviewLang)}
+                className="bg-[#090d1a] border border-yellow-400/35 rounded-xl px-2 py-1.5 text-[11px] font-bold text-yellow-300 outline-none"
+              >
+                <option value="mr">मराठी</option>
+                <option value="hi">हिंदी</option>
+                <option value="en">English</option>
+              </select>
+            </div>
           </div>
 
           <div className="flex items-center justify-center gap-2 py-1">
