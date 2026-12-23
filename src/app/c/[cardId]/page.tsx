@@ -50,7 +50,8 @@ function buildReviewDraft(shopName: string, stars: number, lang: ReviewLang): st
 
 function isTrialExpired(row: any): boolean {
   if (!row) return false;
-  if (row.plan === "pro" || row.plan === "basic") return false;
+  const cp = row.settings?.cardPlan || "trial";
+  if (cp === "pro" || cp === "basic") return false;
   const end = row.settings?.trialEndsAt ? new Date(row.settings.trialEndsAt).getTime() : 0;
   return end > 0 && end <= Date.now();
 }
@@ -81,6 +82,29 @@ export default function SocialCardPage() {
     async function load() {
       if (!rawId) {
         setNotFound(true);
+        setLoading(false);
+        return;
+      }
+      if (rawId === "DEMO") {
+        setCardRow({
+          id: "card-DEMO",
+          name: "SHARMA CHAI ADDA",
+          active_by_admin: true,
+          settings: {
+            portalType: "social_card",
+            cardPlan: "pro",
+            cardCode: "DEMO",
+            claimed: true,
+            emoji: "☕",
+            tagline: "कल्याण पूर्व • गरमागरम चहा व स्नॅक्स",
+            reviewUrl: "https://google.com",
+            instagram: "@instagram",
+            whatsapp: "9876543210",
+            youtube: "https://youtube.com",
+            facebook: "",
+            scans: 128,
+          },
+        });
         setLoading(false);
         return;
       }

@@ -11,7 +11,8 @@ interface HqSocialCardsTabProps {
 }
 
 function getTrialDaysLeft(card: any): number | null {
-  if (card?.plan === "pro" || card?.plan === "basic") return null;
+  const cp = card?.settings?.cardPlan || "trial";
+  if (cp === "pro" || cp === "basic") return null;
   const end = card?.settings?.trialEndsAt ? new Date(card.settings.trialEndsAt).getTime() : 0;
   if (!end) return 30;
   return Math.ceil((end - Date.now()) / (1000 * 60 * 60 * 24));
@@ -81,11 +82,12 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
         name: code,
         owner_name: "Unclaimed Card",
         pin: "0000",
-        plan: "trial",
-        theme: "yellow-black",
+        plan: "silver",
+        theme: "emerald",
         active_by_admin: true,
         settings: {
           portalType: "social_card",
+          cardPlan: "trial",
           cardCode: code,
           claimed: false,
           scans: 0,
@@ -105,7 +107,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
     const { error } = await supabase.from("hotels").insert(rows);
     setCreating(false);
     if (error) {
-      notify("कार्ड्स तयार करताना त्रुटी आली ❌");
+      notify(`त्रुटी: ${error?.message || "कार्ड्स तयार झाली नाहीत"} ❌`);
       return;
     }
     notify(`${count} नवीन Yellow & Black QR कार्ड्स तयार झाली! 🎉`);
@@ -115,6 +117,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
   async function setCardPlan(card: any, nextPlan: "trial" | "basic" | "pro") {
     const nextSettings = {
       ...(card.settings || {}),
+      cardPlan: nextPlan,
       trialEndsAt:
         nextPlan === "trial"
           ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
@@ -122,7 +125,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
     };
     const { error } = await supabase
       .from("hotels")
-      .update({ plan: nextPlan, settings: nextSettings })
+      .update({ settings: nextSettings })
       .eq("id", card.id);
     if (!error) {
       notify(
@@ -320,10 +323,11 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
       .update({
         name: code,
         pin: "0000",
-        plan: "trial",
+        plan: "silver",
         active_by_admin: true,
         settings: {
           portalType: "social_card",
+          cardPlan: "trial",
           cardCode: code,
           claimed: false,
           scans: 0,
@@ -388,14 +392,24 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
               1 महिना फ्री ट्रायलसह Yellow & Black कार्ड. दुकानदार वेगळ्या <span className="text-yellow-300 font-bold">/card-admin</span> अ‍ॅपवरून कंट्रोल करेल!
             </p>
           </div>
-          <a
-            href="/card-admin"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="shrink-0 px-2.5 py-1.5 rounded-xl bg-yellow-400 text-zinc-950 text-[10px] font-black"
-          >
-            Admin App ↗
-          </a>
+          <div className="flex flex-col sm:flex-row gap-1.5 shrink-0">
+            <a
+              href="/c/DEMO"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-yellow-400/50 text-yellow-300 text-[10px] font-black text-center"
+            >
+              👁️ डेमो पहा
+            </a>
+            <a
+              href="/card-admin"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-2.5 py-1.5 rounded-xl bg-yellow-400 text-zinc-950 text-[10px] font-black text-center"
+            >
+              Admin App ↗
+            </a>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -591,7 +605,7 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
                       type="button"
                       onClick={() => setCardPlan(card, p)}
                       className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border transition ${
-                        (card.plan || "trial") === p
+                        (card.settings?.cardPlan || "trial") === p
                           ? "bg-yellow-400 text-zinc-950 border-yellow-300"
                           : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-white"
                       }`}

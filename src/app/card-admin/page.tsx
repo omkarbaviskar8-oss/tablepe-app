@@ -8,7 +8,8 @@ const EMOJIS = ["☕", "🍽️", "💇‍♂️", "🛍️", "🍕", "🧁", "�
 
 function getTrialDaysLeft(card: any): number | null {
   const s = card?.settings || {};
-  if (card?.plan === "pro" || card?.plan === "basic") return null;
+  const cp = card?.settings?.cardPlan || "trial";
+  if (cp === "pro" || cp === "basic") return null;
   const end = s.trialEndsAt ? new Date(s.trialEndsAt).getTime() : 0;
   if (!end) return 30;
   return Math.ceil((end - Date.now()) / (1000 * 60 * 60 * 24));
@@ -144,6 +145,7 @@ export default function CardAdminApp() {
     const nextSettings = {
       ...(cardRow.settings || {}),
       portalType: "social_card",
+      cardPlan: cardPlanToSave,
       cardCode: code,
       claimed: true,
       claimedAt: cardRow.settings?.claimedAt || new Date().toISOString(),
@@ -159,13 +161,12 @@ export default function CardAdminApp() {
       scans: Number(cardRow.settings?.scans || 0),
     };
 
-    const planToSave = wasClaimed ? cardRow.plan : cardRow.plan || "trial";
+    const cardPlanToSave = wasClaimed ? (cardRow.settings?.cardPlan || "trial") : "trial";
     const { error } = await supabase
       .from("hotels")
       .update({
         name: shopName.trim(),
         pin: cleanPin,
-        plan: planToSave,
         settings: nextSettings,
       })
       .eq("id", cardRow.id);
@@ -175,7 +176,7 @@ export default function CardAdminApp() {
       showMsg("सेव्ह करताना त्रुटी आली ❌");
       return;
     }
-    const updated = { ...cardRow, name: shopName.trim(), pin: cleanPin, plan: planToSave, settings: nextSettings };
+    const updated = { ...cardRow, name: shopName.trim(), pin: cleanPin, settings: nextSettings };
     setCardRow(updated);
     try {
       localStorage.setItem("tp_card_admin_code", code);
@@ -477,7 +478,7 @@ export default function CardAdminApp() {
                   </span>
                 ) : (
                   <span className="text-[11px] font-black px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                    ✅ {String(cardRow.plan || "PRO").toUpperCase()} अ‍ॅक्टिव्ह
+                    ✅ {String(cardRow.settings?.cardPlan || "PRO").toUpperCase()} अ‍ॅक्टिव्ह
                   </span>
                 )}
               </div>

@@ -407,15 +407,15 @@ export default function HQControlPage() {
           {/* Fast KPI Strip */}
           <div className="grid grid-cols-4 gap-2">
             <div className="bg-slate-950/60 border border-amber-400/20 rounded-2xl p-2.5 text-center">
-              <div className="text-base sm:text-lg font-black text-amber-300"><CountUp value={hotelList.length} /></div>
+              <div className="text-base sm:text-lg font-black text-amber-300"><CountUp value={hotelList.length} prefix="" /></div>
               <div className="text-[10px] text-slate-400 font-bold">हॉटेल्स</div>
             </div>
             <div className="bg-slate-950/60 border border-lime-400/20 rounded-2xl p-2.5 text-center">
-              <div className="text-base sm:text-lg font-black text-lime-300"><CountUp value={shopList.length} /></div>
+              <div className="text-base sm:text-lg font-black text-lime-300"><CountUp value={shopList.length} prefix="" /></div>
               <div className="text-[10px] text-slate-400 font-bold">दुकाने</div>
             </div>
             <div className="bg-slate-950/60 border border-purple-400/20 rounded-2xl p-2.5 text-center">
-              <div className="text-base sm:text-lg font-black text-purple-300"><CountUp value={premiumCount} /></div>
+              <div className="text-base sm:text-lg font-black text-purple-300"><CountUp value={premiumCount} prefix="" /></div>
               <div className="text-[10px] text-slate-400 font-bold">Premium</div>
             </div>
             <button
@@ -425,7 +425,7 @@ export default function HQControlPage() {
               }`}
             >
               <div className={`text-base sm:text-lg font-black ${unreadReportsCount > 0 ? "text-rose-300" : "text-slate-300"}`}>
-                <CountUp value={unreadReportsCount} />
+                <CountUp value={unreadReportsCount} prefix="" />
               </div>
               <div className="text-[10px] text-slate-400 font-bold">रिपोर्ट्स</div>
             </button>
