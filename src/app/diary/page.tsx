@@ -1,6 +1,7 @@
 "use client";
 
 import CountUp from "@/components/CountUp";
+import SmartDiaryCalci from "@/components/SmartDiaryCalci";
 import { APP_VERSION } from "@/lib/version";
 import RiftSplash from "@/components/RiftSplash";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -120,6 +121,16 @@ function TablePeDiaryInner() {
   const [udharPhoto, setUdharPhoto] = useState("");
   const [viewPhoto, setViewPhoto] = useState<string | null>(null);
   const [udharSearch, setUdharSearch] = useState("");
+  const [limitWarn, setLimitWarn] = useState<{ name: string; current: number; added: number; nextTotal: number } | null>(null);
+  const [showCashTally, setShowCashTally] = useState(false);
+  const [tallyOpening, setTallyOpening] = useState("");
+  const [note500, setNote500] = useState("");
+  const [note200, setNote200] = useState("");
+  const [note100, setNote100] = useState("");
+  const [note50, setNote50] = useState("");
+  const [note20, setNote20] = useState("");
+  const [note10, setNote10] = useState("");
+  const [noteCoins, setNoteCoins] = useState("");
 
   // Supplier / Wholesaler Ledger (#1)
   const [supType, setSupType] = useState<"bill" | "paid">("bill");
@@ -190,6 +201,17 @@ function TablePeDiaryInner() {
     setShop({ ...data, settings: safeSettings });
     setSheetUrl(safeSettings.sheetWebhookUrl || "");
     setLimitInput(String(safeSettings.diaryConfig?.udharLimit ?? 2000));
+    const savedTally = safeSettings.cashTally?.[todayStr];
+    if (savedTally) {
+      setTallyOpening(String(savedTally.opening ?? ""));
+      setNote500(String(savedTally.n500 ?? ""));
+      setNote200(String(savedTally.n200 ?? ""));
+      setNote100(String(savedTally.n100 ?? ""));
+      setNote50(String(savedTally.n50 ?? ""));
+      setNote20(String(savedTally.n20 ?? ""));
+      setNote10(String(savedTally.n10 ?? ""));
+      setNoteCoins(String(savedTally.coins ?? ""));
+    }
     setShopUpiId(safeSettings.shopUpiId || "");
     setShopUpiName(safeSettings.shopUpiName || data?.name || "");
   }
@@ -364,18 +386,25 @@ function TablePeDiaryInner() {
   );
 
   const udharBalances = useMemo(() => {
-    const map: Record<string, { name: string; phone: string; balance: number; lastDate: string; lastPhoto: string }> = {};
+    const map: Record<string, { name: string; phone: string; balance: number; lastDate: string; oldestDate: string; daysPending: number; lastPhoto: string }> = {};
+    const todayMs = new Date(todayStr + "T00:00:00").getTime();
     udharList.forEach((u) => {
       const rawName = String(u?.name || "").trim();
       const key = rawName.toLowerCase();
       if (!key) return;
-      if (!map[key]) map[key] = { name: rawName, phone: String(u?.phone || ""), balance: 0, lastDate: String(u?.date || todayStr), lastPhoto: "" };
+      const dStr = String(u?.date || todayStr);
+      if (!map[key]) map[key] = { name: rawName, phone: String(u?.phone || ""), balance: 0, lastDate: dStr, oldestDate: dStr, daysPending: 0, lastPhoto: "" };
       if (u?.phone) map[key].phone = String(u.phone);
-      if (u?.date) map[key].lastDate = String(u.date);
+      if (u?.date && dStr > map[key].lastDate) map[key].lastDate = dStr;
+      if (u?.type === "given" && dStr < map[key].oldestDate) map[key].oldestDate = dStr;
       if (u?.photo) map[key].lastPhoto = String(u.photo);
       map[key].balance += u?.type === "given" ? Number(u?.amount || 0) : -Number(u?.amount || 0);
     });
-    return Object.values(map).sort((a, b) => b.balance - a.balance);
+    return Object.values(map).map((c) => {
+      const oldMs = new Date((c.oldestDate || todayStr) + "T00:00:00").getTime();
+      const days = c.balance > 0 ? Math.max(0, Math.floor((todayMs - oldMs) / 86400000)) : 0;
+      return { ...c, daysPending: days };
+    }).sort((a, b) => b.balance - a.balance);
   }, [udharList, todayStr]);
 
   const totalUdharPending = useMemo(
@@ -529,8 +558,18 @@ function TablePeDiaryInner() {
     setEntryAmt("");
   }
 
-  async function addUdharEntry() {
+  async function addUdharEntry(forceSave = false) {
     if (!custName.trim() || !udharAmt || Number(udharAmt) <= 0) return;
+    const amtNum = Number(udharAmt);
+    if (!forceSave && udharType === "given" && udharLimit > 0) {
+      const existing = udharBalances.find((c) => c.name.toLowerCase() === custName.trim().toLowerCase());
+      const curBal = existing ? Math.max(0, existing.balance) : 0;
+      if (curBal + amtNum > udharLimit) {
+        setLimitWarn({ name: custName.trim(), current: curBal, added: amtNum, nextTotal: curBal + amtNum });
+        return;
+      }
+    }
+    setLimitWarn(null);
     const item = {
       id: Date.now().toString(),
       type: udharType,
@@ -1059,6 +1098,137 @@ function TablePeDiaryInner() {
 
         {tab === "hisob" && (
           <div key="dtab-hisob" className="tp-tab-enter space-y-4">
+            {/* 🧮 Always-On Premium Smart Shopkeeper Calculator */}
+            <SmartDiaryCalci
+              darkMode={darkMode}
+              voiceLang={voiceLang}
+              onSendAmount={(target, amount, note) => {
+                if (target === "udhar") {
+                  setTab("udhar");
+                  setUdharType("given");
+                  setUdharAmt(String(amount));
+                  setUdharNote(note);
+                  showToast("रक्कम उधारमध्ये भरली ✅");
+                } else {
+                  setEntryType(target);
+                  setEntryAmt(String(amount));
+                  setEntryTitle(note);
+                  showToast(target === "income" ? "रक्कम आवकमध्ये भरली ✅" : "रक्कम खर्चामध्ये भरली ✅");
+                }
+                if (typeof window !== "undefined") {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
+            />
+            {/* 🧮 Opening & Closing Cash Tally + Note Counter */}
+            {(() => {
+              const openVal = Number(tallyOpening || 0);
+              const expectedCash = openVal + todayIncome - todayExpense;
+              const actualCash =
+                Number(note500 || 0) * 500 +
+                Number(note200 || 0) * 200 +
+                Number(note100 || 0) * 100 +
+                Number(note50 || 0) * 50 +
+                Number(note20 || 0) * 20 +
+                Number(note10 || 0) * 10 +
+                Number(noteCoins || 0);
+              const diff = actualCash - expectedCash;
+              return (
+                <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
+                  <button
+                    onClick={() => setShowCashTally((v) => !v)}
+                    className="w-full flex items-center justify-between gap-2 text-left"
+                  >
+                    <div>
+                      <h2 className="font-black text-sm">🧮 ओपनिंग व क्लोजिंग गल्ला मॅच (Cash Tally)</h2>
+                      <p className={`text-[11px] ${mutedCls}`}>नोट मोजणी कॅलक्युलेटर व आजचा गल्ला फरक चेक करा.</p>
+                    </div>
+                    <span className="shrink-0 bg-emerald-500/15 text-emerald-500 font-black text-xs px-3 py-1.5 rounded-xl border border-emerald-500/30">
+                      {showCashTally ? "▲ बंद" : "▼ उघडा"}
+                    </span>
+                  </button>
+                  {showCashTally && (
+                    <div className="space-y-3 pt-2 border-t border-slate-500/20">
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className={`rounded-2xl p-2.5 border ${subCardCls}`}>
+                          <label className={`text-[10px] font-bold block mb-1 ${mutedCls}`}>🌅 सकाळचा ओपनिंग गल्ला (₹)</label>
+                          <input type="number" value={tallyOpening} onChange={(e) => setTallyOpening(e.target.value)} placeholder="उदा. 1000" className={`w-full border rounded-xl px-2.5 py-1.5 text-sm font-black ${inputCls}`} />
+                        </div>
+                        <div className={`rounded-2xl p-2.5 border flex flex-col justify-center ${subCardCls}`}>
+                          <span className={`text-[10px] font-bold ${mutedCls}`}>अपेक्षित रोख गल्ला</span>
+                          <span className="text-lg font-black text-emerald-500">₹{expectedCash}</span>
+                          <span className={`text-[9px] ${mutedCls}`}>ओपनिंग + आवक ₹{todayIncome} − खर्च ₹{todayExpense}</span>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        {[
+                          { label: "₹500 नोटा", val: note500, set: setNote500, mul: 500 },
+                          { label: "₹200 नोटा", val: note200, set: setNote200, mul: 200 },
+                          { label: "₹100 नोटा", val: note100, set: setNote100, mul: 100 },
+                          { label: "₹50 नोटा", val: note50, set: setNote50, mul: 50 },
+                          { label: "₹20 नोटा", val: note20, set: setNote20, mul: 20 },
+                          { label: "₹10 नोटा", val: note10, set: setNote10, mul: 10 },
+                          { label: "🪙 नाणी (₹)", val: noteCoins, set: setNoteCoins, mul: 1 },
+                        ].map((nt) => (
+                          <div key={nt.label} className={`rounded-xl p-2 border space-y-1 ${subCardCls}`}>
+                            <div className="flex justify-between text-[10px] font-bold">
+                              <span>{nt.label}</span>
+                              <span className="text-emerald-500">₹{Number(nt.val || 0) * nt.mul}</span>
+                            </div>
+                            <input
+                              type="number"
+                              value={nt.val}
+                              onChange={(e) => nt.set(e.target.value)}
+                              placeholder="0"
+                              className={`w-full border rounded-lg px-2 py-1 text-xs font-black ${inputCls}`}
+                            />
+                          </div>
+                        ))}
+                        <div className={`rounded-xl p-2 border flex flex-col justify-center items-center ${subCardCls}`}>
+                          <span className={`text-[10px] font-bold ${mutedCls}`}>मोजलेली रोख</span>
+                          <span className="text-base font-black">₹{actualCash}</span>
+                        </div>
+                      </div>
+                      <div className={`rounded-2xl p-3 text-center font-black text-sm border ${
+                        diff === 0
+                          ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-500"
+                          : diff < 0
+                          ? "bg-rose-500/15 border-rose-500/40 text-rose-500"
+                          : "bg-sky-500/15 border-sky-500/40 text-sky-400"
+                      }`}>
+                        {diff === 0
+                          ? "✅ गल्ला एकदम बरोबर जुळला! (फरक ₹0)"
+                          : diff < 0
+                          ? `⚠️ ₹${Math.abs(diff)} कमी पडले आहेत (Short)`
+                          : `💚 ₹${diff} जास्त आहेत (Extra)`}
+                      </div>
+                      <button
+                        onClick={async () => {
+                          const prev = { ...(shop?.settings?.cashTally || {}) };
+                          prev[todayStr] = {
+                            opening: openVal,
+                            n500: Number(note500 || 0),
+                            n200: Number(note200 || 0),
+                            n100: Number(note100 || 0),
+                            n50: Number(note50 || 0),
+                            n20: Number(note20 || 0),
+                            n10: Number(note10 || 0),
+                            coins: Number(noteCoins || 0),
+                            expected: expectedCash,
+                            actual: actualCash,
+                            diff,
+                          };
+                          await updateShopSettings({ cashTally: prev }, "आजचा गल्ला मॅच सेव्ह झाला ✅");
+                        }}
+                        className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 rounded-xl text-xs shadow"
+                      >
+                        💾 आजचा गल्ला सेव्ह करा
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
             <div className={`rounded-3xl p-4 border shadow-sm space-y-3 ${cardCls}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-black text-sm">✍️ नवीन हिशोब नोंदवा</h2>
@@ -1186,7 +1356,19 @@ function TablePeDiaryInner() {
                     </label>
                     {udharPhoto && <img src={udharPhoto} alt="Preview" className="w-10 h-10 rounded-xl object-cover border" />}
                   </div>
-                  <button onClick={addUdharEntry} className="w-full bg-lime-400 text-slate-950 font-black py-3 rounded-xl text-sm shadow">
+                  {limitWarn && (
+                    <div className="rounded-2xl p-3.5 bg-red-600/15 border-2 border-red-500 space-y-2.5 text-xs">
+                      <div className="font-black text-red-500 text-sm">🚨 डिफॉल्टर / जास्त उधारी ब्लॉक अलर्ट!</div>
+                      <p className="font-bold">
+                        <b>{limitWarn.name}</b> यांची आधीची बाकी <b>₹{limitWarn.current}</b> + नवीन <b>₹{limitWarn.added}</b> = एकूण <b>₹{limitWarn.nextTotal}</b> होत आहे (मर्यादा: <b>₹{udharLimit}</b>).
+                      </p>
+                      <div className="flex gap-2">
+                        <button onClick={() => setLimitWarn(null)} className="flex-1 bg-slate-800 text-white font-bold py-2 rounded-xl">रद्द करा</button>
+                        <button onClick={() => addUdharEntry(true)} className="flex-1 bg-red-600 text-white font-black py-2 rounded-xl">तरीही नोंदवा ⚠️</button>
+                      </div>
+                    </div>
+                  )}
+                  <button onClick={() => addUdharEntry(false)} className="w-full bg-lime-400 text-slate-950 font-black py-3 rounded-xl text-sm shadow">
                     + उधार खात्यात सेव्ह करा ✅
                   </button>
                 </>
@@ -1198,6 +1380,29 @@ function TablePeDiaryInner() {
                 <h3 className="font-black text-sm">👥 ग्राहक उधार यादी ({udharBalances.length})</h3>
                 <input value={udharSearch} onChange={(e) => setUdharSearch(e.target.value)} placeholder="नाव शोधा..." className={`border rounded-xl px-2.5 py-1.5 text-xs w-32 ${inputCls}`} />
               </div>
+              {udharBalances.some((c) => c.balance > 0) && (() => {
+                const pending = udharBalances.filter((c) => c.balance > 0);
+                const b7 = pending.filter((c) => c.daysPending <= 7);
+                const b29 = pending.filter((c) => c.daysPending >= 8 && c.daysPending <= 29);
+                const b30 = pending.filter((c) => c.daysPending >= 30);
+                const sumAmt = (arr: any[]) => arr.reduce((s, x) => s + x.balance, 0);
+                return (
+                  <div className="grid grid-cols-3 gap-2 text-center text-[11px] pb-1">
+                    <div className="rounded-xl p-2 bg-emerald-500/15 border border-emerald-500/30">
+                      <div className="font-black text-emerald-500">🟢 0–7 दिवस</div>
+                      <div className="font-black text-xs mt-0.5">₹{sumAmt(b7)} ({b7.length})</div>
+                    </div>
+                    <div className="rounded-xl p-2 bg-amber-500/15 border border-amber-500/30">
+                      <div className="font-black text-amber-500">🟡 8–29 दिवस</div>
+                      <div className="font-black text-xs mt-0.5">₹{sumAmt(b29)} ({b29.length})</div>
+                    </div>
+                    <div className="rounded-xl p-2 bg-rose-500/15 border border-rose-500/30">
+                      <div className="font-black text-rose-500">🔴 30+ दिवस</div>
+                      <div className="font-black text-xs mt-0.5">₹{sumAmt(b30)} ({b30.length})</div>
+                    </div>
+                  </div>
+                );
+              })()}
               {udharBalances.length === 0 ? (
                 <p className={`text-xs ${mutedCls}`}>अजून कोणाचीही उधारी नोंदवलेली नाही.</p>
               ) : (
@@ -1213,7 +1418,20 @@ function TablePeDiaryInner() {
                               <span>{c.name}</span>
                               {overLimit && <span className="bg-red-600 text-white text-[10px] px-2 py-0.5 rounded-full">🚨 मर्यादा ओलांडली</span>}
                             </div>
-                            <div className={`text-[11px] ${mutedCls}`}>{c.phone ? `📞 ${c.phone} • ` : ""}शेवटची नोंद: {c.lastDate}</div>
+                            <div className={`text-[11px] flex flex-wrap items-center gap-1.5 ${mutedCls}`}>
+                              <span>{c.phone ? `📞 ${c.phone} • ` : ""}शेवटची नोंद: {c.lastDate}</span>
+                              {c.balance > 0 && (
+                                <span className={`font-black px-1.5 py-0.5 rounded-md text-[10px] ${
+                                  c.daysPending >= 30
+                                    ? "bg-rose-600 text-white"
+                                    : c.daysPending >= 8
+                                    ? "bg-amber-400 text-slate-950"
+                                    : "bg-emerald-500/20 text-emerald-500"
+                                }`}>
+                                  ⏱️ {c.daysPending} दिवस बाकी
+                                </span>
+                              )}
+                            </div>
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className={`font-black text-sm px-2.5 py-1 rounded-xl ${c.balance > 0 ? "bg-rose-500/20 text-rose-500" : "bg-emerald-500/20 text-emerald-500"}`}>
