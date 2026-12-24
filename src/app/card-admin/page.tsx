@@ -393,92 +393,56 @@ export default function CardAdminApp() {
                   </button>
                 </div>
               )}
+              {/* Live HQ Message / Notice Banner (sent from HQ Control) */}
+              {cardRow.settings?.hqNotice?.text && (
+                <div className="rounded-2xl bg-gradient-to-r from-amber-500/20 via-yellow-400/15 to-blue-500/15 border border-yellow-300/45 p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-[0.16em] text-yellow-300">
+                      Message from TablePe HQ
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const nextSettings = { ...(cardRow.settings || {}), hqNotice: null };
+                        setCardRow({ ...cardRow, settings: nextSettings });
+                        await supabase.from("hotels").update({ settings: nextSettings }).eq("id", cardRow.id);
+                      }}
+                      className="text-[10px] font-bold text-slate-300 hover:text-white px-2 py-0.5 rounded-lg bg-black/30"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <p className="text-xs font-medium text-white whitespace-pre-wrap leading-relaxed">
+                    {cardRow.settings.hqNotice.text}
+                  </p>
+                </div>
+              )}
+
               {cardRow.settings?.claimed && (() => {
-                const paid = Number(cardRow.settings?.paidAmount || 0);
-                const isLifetime = paid >= 1200 || cardRow.settings?.cardPlan === "pro";
-                const progressPct = Math.min(100, Math.round((paid / 1200) * 100));
-                const monthsLeft = Math.max(0, Math.ceil((1200 - paid) / 100));
-                const wEndRaw = cardRow.settings?.warrantyEndsAt || "";
-                const hasWarranty = paid >= 1500 || Boolean(wEndRaw);
-                const wEndLabel = wEndRaw
-                  ? new Date(wEndRaw).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
-                  : "8 Months Active";
                 const clicks = cardRow.settings?.clicks || {};
-
                 return (
-                  <div className="space-y-3 pt-2 border-t border-white/[0.08]">
-                    {/* Feature #1: ₹1,200 Payment Progress Bar */}
-                    <div className="rounded-2xl bg-[#090d1a]/80 border border-yellow-400/25 p-3.5 space-y-2">
-                      <div className="flex items-center justify-between text-[11px] font-black">
-                        <span className="text-yellow-300 uppercase tracking-wider">
-                          {isLifetime ? "Lifetime Free Unlocked" : "Monthly Plan (₹100 / mo)"}
-                        </span>
-                        <span className="text-white tabular-nums">
-                          ₹{Math.min(paid, 1500)} / ₹1,200
-                        </span>
-                      </div>
-                      <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-yellow-200 transition-all duration-500"
-                          style={{ width: `${isLifetime ? 100 : progressPct}%` }}
-                        />
-                      </div>
-                      <p className="text-[10px] font-bold text-slate-300">
-                        {isLifetime
-                          ? "₹1,200 target complete — software is free for life."
-                          : `${monthsLeft} month${monthsLeft === 1 ? "" : "s"} remaining until Lifetime Free.`}
-                      </p>
+                  <div className="space-y-1.5 pt-2 border-t border-white/[0.08]">
+                    <div className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">
+                      Link Clicks
                     </div>
-
-                    {/* Feature #2: 8-Month Card Warranty Badge */}
-                    {hasWarranty && (
-                      <div className="rounded-2xl bg-gradient-to-r from-amber-500/20 via-yellow-400/15 to-blue-500/15 border border-yellow-300/45 p-3 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-yellow-200 to-amber-500 text-zinc-950 flex items-center justify-center shrink-0">
-                            <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5">
-                              <path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z" />
-                              <path d="M9 12l2 2 4-4" />
-                            </svg>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {[
+                        { key: "review", label: "Google" },
+                        { key: "instagram", label: "Insta" },
+                        { key: "whatsapp", label: "WA" },
+                        { key: "youtube", label: "YT" },
+                        { key: "facebook", label: "FB" },
+                      ].map((item) => (
+                        <div
+                          key={item.key}
+                          className="rounded-xl bg-[#090d1a]/80 border border-white/[0.08] py-2 px-1 text-center"
+                        >
+                          <div className="text-sm font-black text-yellow-300 tabular-nums leading-none">
+                            {Number(clicks[item.key] || 0)}
                           </div>
-                          <div className="min-w-0">
-                            <div className="text-[11px] font-black text-yellow-300 uppercase tracking-wider truncate">
-                              8-Month Card Warranty
-                            </div>
-                            <div className="text-[10px] text-slate-300 truncate">
-                              Covers QR fade / print damage only
-                            </div>
-                          </div>
+                          <div className="text-[9px] font-bold text-slate-400 mt-1">{item.label}</div>
                         </div>
-                        <span className="shrink-0 text-[10px] font-black text-yellow-200 bg-black/40 border border-yellow-400/35 px-2.5 py-1 rounded-full">
-                          {wEndLabel}
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Feature #5: Per-Link Click Analytics */}
-                    <div className="space-y-1.5">
-                      <div className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">
-                        Link Clicks
-                      </div>
-                      <div className="grid grid-cols-5 gap-1.5">
-                        {[
-                          { key: "review", label: "Google" },
-                          { key: "instagram", label: "Insta" },
-                          { key: "whatsapp", label: "WA" },
-                          { key: "youtube", label: "YT" },
-                          { key: "facebook", label: "FB" },
-                        ].map((item) => (
-                          <div
-                            key={item.key}
-                            className="rounded-xl bg-[#090d1a]/80 border border-white/[0.08] py-2 px-1 text-center"
-                          >
-                            <div className="text-sm font-black text-yellow-300 tabular-nums leading-none">
-                              {Number(clicks[item.key] || 0)}
-                            </div>
-                            <div className="text-[9px] font-bold text-slate-400 mt-1">{item.label}</div>
-                          </div>
-                        ))}
-                      </div>
+                      ))}
                     </div>
                   </div>
                 );

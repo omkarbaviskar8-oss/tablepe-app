@@ -200,6 +200,19 @@ export default function SocialCardPage() {
     supabase.from("hotels").update({ settings: nextSettings }).eq("id", rowId).then(() => {});
   }
 
+  function handleSendPrivateFeedback() {
+    const msg = reviewText.trim() || `Feedback for ${displayShopName}: `;
+    if (waHref) {
+      const sep = waHref.includes("?") ? "&" : "?";
+      window.open(`${waHref}${sep}text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+      trackClick("whatsapp");
+      showMsg("Opening WhatsApp for private feedback");
+    } else {
+      try { navigator.clipboard.writeText(msg); } catch {}
+      showMsg("Feedback copied — share with the owner");
+    }
+  }
+
   async function handleReadyToReview() {
     if (reviewText.trim()) {
       try {
@@ -432,13 +445,37 @@ export default function SocialCardPage() {
             className="w-full bg-[#090d1a]/90 border border-white/[0.08] focus:border-yellow-400/60 rounded-2xl p-3.5 text-xs text-zinc-100 leading-relaxed outline-none resize-none shadow-[inset_0_2px_10px_rgba(0,0,0,0.65)]"
           />
 
-          <button
-            type="button"
-            onClick={handleReadyToReview}
-            className="w-full py-3.5 rounded-2xl bg-gradient-to-b from-yellow-300 via-yellow-400 to-amber-500 text-zinc-950 font-black text-xs tracking-[0.14em] uppercase shadow-[0_14px_30px_-8px_rgba(250,204,21,0.55),inset_0_1px_0_rgba(255,255,255,0.65)] active:scale-[0.98] transition"
-          >
-            Copy & Open Google Review
-          </button>
+          {stars <= 3 ? (
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold text-amber-200/90 text-center">
+                Tell us how we can improve — send directly to the owner
+              </p>
+              <button
+                type="button"
+                onClick={handleSendPrivateFeedback}
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 text-zinc-950 font-black text-xs tracking-[0.12em] uppercase shadow-[0_14px_30px_-8px_rgba(16,185,129,0.45)] active:scale-[0.98] transition"
+              >
+                Send Private Feedback on WhatsApp
+              </button>
+              {revHref && (
+                <button
+                  type="button"
+                  onClick={handleReadyToReview}
+                  className="w-full text-center text-[10px] font-bold text-zinc-400 hover:text-yellow-300 underline underline-offset-4 pt-0.5 transition"
+                >
+                  Or post publicly on Google
+                </button>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleReadyToReview}
+              className="w-full py-3.5 rounded-2xl bg-gradient-to-b from-yellow-300 via-yellow-400 to-amber-500 text-zinc-950 font-black text-xs tracking-[0.14em] uppercase shadow-[0_14px_30px_-8px_rgba(250,204,21,0.55),inset_0_1px_0_rgba(255,255,255,0.65)] active:scale-[0.98] transition"
+            >
+              Copy & Open Google Review
+            </button>
+          )}
         </div>
 
         {/* 3D Glass Social Action Deck (Pure SVG Brand Logos, Zero Emojis) */}

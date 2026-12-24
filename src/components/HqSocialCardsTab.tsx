@@ -22,6 +22,8 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
   const [prefix, setPrefix] = useState("TP");
   const [qty, setQty] = useState(5);
   const [creating, setCreating] = useState(false);
+  const [msgCard, setMsgCard] = useState<any | null>(null);
+  const [msgText, setMsgText] = useState("");
   const [filter, setFilter] = useState<"all" | "unclaimed" | "claimed">("all");
   const [q, setQ] = useState("");
   const [localMsg, setLocalMsg] = useState("");
@@ -139,33 +141,37 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
     }
   }
 
-  async function updatePayment(card: any, nextPaid: number, activate8MonthWarranty = false) {
-    const now = new Date();
-    const warrantyEnd = new Date(now.getTime() + 240 * 24 * 60 * 60 * 1000).toISOString();
-    const nextSettings: any = {
+  async function sendHqCardNotice(card: any, text: string) {
+    const clean = text.trim();
+    const nextSettings = {
       ...(card.settings || {}),
-      paidAmount: Math.max(0, nextPaid),
-      cardPlan: nextPaid >= 1200 ? "pro" : (card.settings?.cardPlan || "trial"),
+      hqNotice: clean ? { text: clean, sentAt: new Date().toISOString() } : null,
     };
-    if (activate8MonthWarranty || nextPaid >= 1500) {
-      nextSettings.warrantyEndsAt = card.settings?.warrantyEndsAt || warrantyEnd;
-    } else if (nextPaid === 0) {
-      nextSettings.warrantyEndsAt = "";
-    }
-    const { error } = await supabase
-      .from("hotels")
-      .update({ settings: nextSettings })
-      .eq("id", card.id);
+    const { error } = await supabase.from("hotels").update({ settings: nextSettings }).eq("id", card.id);
     if (!error) {
-      notify(
-        nextPaid >= 1500
-          ? "₹1,500 पूर्ण — 8 महिने वॉरंटी सुरू"
-          : nextPaid >= 1200
-          ? "₹1,200 पूर्ण — लाईफटाईम फ्री सुरू"
-          : `पेमेंट अपडेट: ₹${nextPaid}`
-      );
+      notify(clean ? "मेसेज कार्ड अ‍ॅडमिनवर पाठवला." : "मेसेज काढला.");
+      setMsgCard(null);
+      setMsgText("");
       onRefresh();
+    } else {
+      notify("मेसेज सेव्ह करताना त्रुटी आली");
     }
+  }
+
+  function openCardMessageModal(card: any) {
+    setMsgCard(card);
+    setMsgText(String(card.settings?.hqNotice?.text || ""));
+  }
+
+  function fillMonthlyReportTemplate(card: any) {
+    const scans = Number(card.settings?.scans || 0);
+    const c = card.settings?.clicks || {};
+    const rev = Number(c.review || 0);
+    const ig = Number(c.instagram || 0);
+    const wa = Number(c.whatsapp || 0);
+    setMsgText(
+      `नमस्कार ${card.name}! या महिन्यात तुमच्या TablePe सोशल कार्डवर ${scans} स्कॅन, ${rev} Google क्लिक, ${ig} Instagram क्लिक आणि ${wa} WhatsApp क्लिक आले आहेत. धन्यवाद!`
+    );
   }
 
   async function toggleActive(card: any) {
@@ -475,68 +481,6 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
                   </button>
                 </div>
 
-                {/* Payment Tracker (₹100/mo -> ₹1,200 Free | ₹1,500 + 8-Month Warranty) */}
-                {(() => {
-                  const paid = Number(card.settings?.paidAmount || 0);
-                  const pct = Math.min(100, Math.round((paid / 1200) * 100));
-                  const has8m = paid >= 1500 || Boolean(card.settings?.warrantyEndsAt);
-                  const c = card.settings?.clicks || {};
-                  const totalClicks =
-                    Number(c.review || 0) +
-                    Number(c.instagram || 0) +
-                    Number(c.whatsapp || 0) +
-                    Number(c.youtube || 0) +
-                    Number(c.facebook || 0);
-                  return (
-                    <div className="rounded-2xl bg-slate-950/75 border border-yellow-400/20 p-2.5 space-y-2">
-                      <div className="flex items-center justify-between text-[10px] font-black">
-                        <span className="text-yellow-300">
-                          जमा: ₹{paid} / ₹1,200 {has8m ? "• 8M वॉरंटी ON" : ""}
-                        </span>
-                        <span className="text-slate-300">{totalClicks} क्लिक</span>
-                      </div>
-                      <div className="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => updatePayment(card, paid + 100)}
-                          className="px-2 py-1 rounded-lg bg-zinc-900 border border-yellow-400/35 text-yellow-300 text-[10px] font-black"
-                        >
-                          + ₹100
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updatePayment(card, 1200)}
-                          className="px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-black"
-                        >
-                          ₹1,200 Free
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updatePayment(card, 1500, true)}
-                          className="px-2 py-1 rounded-lg bg-yellow-400 text-zinc-950 text-[10px] font-black"
-                        >
-                          ₹1,500 (8M)
-                        </button>
-                        {paid > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => updatePayment(card, 0)}
-                            className="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-400 text-[10px] font-bold"
-                          >
-                            0 करा
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
-
                 {/* Plan Selector (1M Trial / Basic / Pro) */}
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {(["trial", "basic", "pro"] as const).map((p) => (
@@ -595,6 +539,13 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
                   )}
                   <button
                     type="button"
+                    onClick={() => openCardMessageModal(card)}
+                    className="px-3 py-1.5 rounded-xl bg-blue-500/20 border border-blue-400/40 text-blue-200 text-[11px] font-bold"
+                  >
+                    मेसेज
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => deleteCard(card)}
                     className="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-300 border border-rose-500/35 text-[11px] font-bold"
                   >
@@ -604,6 +555,75 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
               </div>
             );
           })}
+        </div>
+      )}
+      {/* Custom Message Modal for Social Cards */}
+      {msgCard && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setMsgCard(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-[#11182c] border border-yellow-400/35 p-5 space-y-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black text-yellow-300">
+                मेसेज पाठवा — {msgCard.name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setMsgCard(null)}
+                className="text-xs font-bold text-slate-400 hover:text-white px-2 py-1"
+              >
+                बंद
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => fillMonthlyReportTemplate(msgCard)}
+              className="px-3 py-1.5 rounded-xl bg-yellow-400/15 border border-yellow-400/35 text-yellow-300 text-[11px] font-bold"
+            >
+              मासिक रिपोर्ट भरा (Auto)
+            </button>
+            <textarea
+              rows={4}
+              value={msgText}
+              onChange={(e) => setMsgText(e.target.value)}
+              placeholder="तुम्हाला हवा तो मेसेज इथे लिहा..."
+              className="w-full bg-slate-950/90 border border-white/15 focus:border-yellow-400/60 rounded-2xl p-3 text-xs text-white outline-none resize-none"
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => sendHqCardNotice(msgCard, msgText)}
+                className="flex-1 py-2.5 rounded-xl bg-yellow-400 text-zinc-950 text-xs font-black"
+              >
+                Card Admin वर पाठवा
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const digits = String(msgCard.settings?.whatsapp || "").replace(/\D/g, "");
+                  const full = digits.length === 10 ? `91${digits}` : digits;
+                  const target = full ? `https://wa.me/${full}` : "https://wa.me/";
+                  window.open(`${target}?text=${encodeURIComponent(msgText.trim())}`, "_blank", "noopener,noreferrer");
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-black"
+              >
+                WhatsApp वर पाठवा
+              </button>
+            </div>
+            {msgCard.settings?.hqNotice?.text && (
+              <button
+                type="button"
+                onClick={() => sendHqCardNotice(msgCard, "")}
+                className="w-full py-2 rounded-xl bg-rose-500/15 border border-rose-400/35 text-rose-300 text-[11px] font-bold"
+              >
+                आधीचा मेसेज काढा
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>

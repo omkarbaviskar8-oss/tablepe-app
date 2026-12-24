@@ -37,6 +37,9 @@ export default function HQControlPage() {
   const [hqTab, setHqTab] = useState<"hotels" | "cards" | "notifications">("hotels");
   const [confirmDeleteHotel, setConfirmDeleteHotel] = useState<any | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [msgHotel, setMsgHotel] = useState<any | null>(null);
+  const [hotelMsgText, setHotelMsgText] = useState("");
+  const [hotelMsgPhone, setHotelMsgPhone] = useState("");
 
   function notify(msg: string, ms = 2200) {
     setToast(msg);
@@ -113,6 +116,23 @@ export default function HQControlPage() {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [auth, confirmDeleteHotel, showAddForm, hqTab]);
+
+  async function sendHotelNotice(target: any, text: string) {
+    const clean = text.trim();
+    const nextSettings = {
+      ...(target.settings || {}),
+      hqNotice: clean ? { text: clean, sentAt: new Date().toISOString() } : null,
+    };
+    const { error } = await supabase.from("hotels").update({ settings: nextSettings }).eq("id", target.id);
+    if (error) {
+      notify("मेसेज पाठवताना त्रुटी आली");
+    } else {
+      notify(clean ? `${target.name} ला मेसेज पाठवला` : "मेसेज काढला");
+      setMsgHotel(null);
+      setHotelMsgText("");
+      loadHotels();
+    }
+  }
 
   function copyLink(txt: string, msg: string) {
     navigator.clipboard.writeText(txt);
@@ -264,6 +284,72 @@ export default function HQControlPage() {
         {toast && (
           <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-emerald-500 text-slate-950 text-xs font-black px-4 py-2.5 rounded-2xl shadow-2xl border border-emerald-200 whitespace-nowrap">
             {toast}
+          </div>
+        )}
+
+        {/* Custom Message Modal for Hotels */}
+        {msgHotel && (
+          <div
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setMsgHotel(null)}
+          >
+            <div
+              className="bg-slate-900 border border-amber-400/40 rounded-3xl p-5 max-w-md w-full space-y-3 text-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-black text-amber-300">
+                  मेसेज — {msgHotel.name}
+                </h2>
+                <button
+                  onClick={() => setMsgHotel(null)}
+                  className="text-xs font-bold text-slate-400 hover:text-white px-2 py-1"
+                >
+                  बंद
+                </button>
+              </div>
+              <input
+                type="tel"
+                value={hotelMsgPhone}
+                onChange={(e) => setHotelMsgPhone(e.target.value)}
+                placeholder="WhatsApp नंबर (ऐच्छिक, उदा. 9876543210)"
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400"
+              />
+              <textarea
+                rows={4}
+                value={hotelMsgText}
+                onChange={(e) => setHotelMsgText(e.target.value)}
+                placeholder="तुम्हाला हवा तो मेसेज इथे लिहा..."
+                className="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-2xl p-3 text-xs text-white outline-none resize-none"
+              />
+              <div className="flex gap-2">
+                <button
+                  onClick={() => sendHotelNotice(msgHotel, hotelMsgText)}
+                  className="flex-1 py-2.5 rounded-xl font-black text-xs bg-amber-400 text-slate-950"
+                >
+                  डॅशबोर्डवर पाठवा
+                </button>
+                <button
+                  onClick={() => {
+                    const digits = hotelMsgPhone.replace(/\D/g, "");
+                    const full = digits.length === 10 ? `91${digits}` : digits;
+                    const target = full ? `https://wa.me/${full}` : "https://wa.me/";
+                    window.open(`${target}?text=${encodeURIComponent(hotelMsgText.trim())}`, "_blank", "noopener,noreferrer");
+                  }}
+                  className="flex-1 py-2.5 rounded-xl font-black text-xs bg-emerald-500 text-slate-950"
+                >
+                  WhatsApp पाठवा
+                </button>
+              </div>
+              {msgHotel.settings?.hqNotice?.text && (
+                <button
+                  onClick={() => sendHotelNotice(msgHotel, "")}
+                  className="w-full py-2 rounded-xl font-bold text-[11px] bg-rose-500/15 text-rose-300 border border-rose-400/35"
+                >
+                  आधीचा मेसेज काढा
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -598,6 +684,18 @@ export default function HQControlPage() {
                       🗑️ डिलीट
                     </button>
                   </div>
+
+                  {/* Custom HQ Message Button */}
+                  <button
+                    onClick={() => {
+                      setMsgHotel(h);
+                      setHotelMsgText(String(h.settings?.hqNotice?.text || ""));
+                      setHotelMsgPhone(String(h.settings?.phone || h.settings?.whatsapp || ""));
+                    }}
+                    className="w-full py-2 px-3 rounded-xl font-black text-[11px] bg-blue-500/20 hover:bg-blue-500/30 text-blue-200 border border-blue-400/35 active:scale-[0.98] transition"
+                  >
+                    हॉटेलला मेसेज पाठवा
+                  </button>
 
                   {/* Premium Master Switch */}
                   <button
