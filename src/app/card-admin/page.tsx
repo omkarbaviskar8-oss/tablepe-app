@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { downloadTablePeSocialCardPng } from "@/lib/socialCardCanvas";
 import { supabase } from "@/lib/supabase";
 import { BUSINESS_CATEGORIES, ReviewLang, ReviewTone } from "@/lib/smartReview";
+import CardAdminSplash from "@/components/CardAdminSplash";
 
 function getTrialDaysLeft(card: any): number | null {
   const cp = card?.settings?.cardPlan || "trial";
@@ -20,6 +21,46 @@ export default function CardAdminApp() {
   const [cardRow, setCardRow] = useState<any>(null);
   const [toast, setToast] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
+  const [isInstalledApp, setIsInstalledApp] = useState(false);
+  const [showInstallTip, setShowInstallTip] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const standalone =
+      window.matchMedia?.("(display-mode: standalone)").matches ||
+      (window.navigator as any)?.standalone === true;
+    setIsInstalledApp(Boolean(standalone));
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    const onInstalled = () => {
+      setIsInstalledApp(true);
+      setDeferredInstallPrompt(null);
+      setShowInstallTip(false);
+      showMsg("Card Admin app installed");
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  async function handleInstallApp() {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice?.outcome === "accepted") {
+        setDeferredInstallPrompt(null);
+      }
+      return;
+    }
+    setShowInstallTip((v) => !v);
+  }
 
   const [shopName, setShopName] = useState("");
   const [businessCategory, setBusinessCategory] = useState("cafe");
@@ -222,15 +263,16 @@ export default function CardAdminApp() {
   const panel3D =
     "bg-gradient-to-b from-[#1c233a]/90 via-[#121728]/92 to-[#0b0f1c]/95 backdrop-blur-xl border border-yellow-300/[0.16] shadow-[0_28px_60px_-20px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.15)]";
   const input3D =
-    "w-full bg-[#090d1a]/90 border border-white/[0.1] focus:border-yellow-400/70 rounded-2xl px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 outline-none shadow-[inset_0_2px_10px_rgba(0,0,0,0.6)] transition";
+    "w-full bg-[#0e0e12]/95 border border-white/[0.1] focus:border-yellow-400/70 rounded-2xl px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 outline-none shadow-[inset_0_2px_10px_rgba(0,0,0,0.6)] transition";
 
   return (
-    <div className="min-h-screen bg-[#0b1020] text-white flex flex-col items-center px-4 py-6 relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#070709] text-white flex flex-col items-center px-4 py-6 relative overflow-x-hidden">
+      <CardAdminSplash />
       <div
         className="pointer-events-none fixed inset-0"
         style={{
           background:
-            "radial-gradient(circle at 12% 14%, rgba(59,130,246,0.34) 0%, transparent 44%), radial-gradient(circle at 88% 18%, rgba(168,85,247,0.22) 0%, transparent 42%), radial-gradient(circle at 50% 62%, rgba(217,119,6,0.20) 0%, transparent 50%), radial-gradient(circle at 85% 90%, rgba(14,165,233,0.20) 0%, transparent 45%)",
+            "radial-gradient(circle at 50% 0%, rgba(245,197,66,0.16) 0%, transparent 46%), radial-gradient(circle at 15% 45%, rgba(217,119,6,0.08) 0%, transparent 42%), radial-gradient(circle at 85% 88%, rgba(245,197,66,0.10) 0%, transparent 45%)",
         }}
       />
 
@@ -241,12 +283,40 @@ export default function CardAdminApp() {
       )}
 
       <div className="relative w-full max-w-md space-y-4">
+        {!isInstalledApp && (
+          <div className="rounded-2xl border border-yellow-400/35 bg-gradient-to-r from-amber-500/18 via-[#11100d]/95 to-[#0b0a08]/95 px-3.5 py-2.5 shadow-lg">
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="min-w-0">
+                <div className="text-[12px] font-black text-yellow-300 tracking-wide">
+                  TablePe Card Admin App
+                </div>
+                <div className="text-[10.5px] text-slate-300 leading-snug">
+                  Install once &amp; open directly from your home screen
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleInstallApp}
+                className="shrink-0 rounded-xl bg-gradient-to-r from-yellow-300 via-yellow-400 to-amber-500 px-3.5 py-2 text-[11px] font-black text-zinc-950 shadow active:scale-95 transition"
+              >
+                Install App
+              </button>
+            </div>
+            {showInstallTip && (
+              <div className="mt-2 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-[10.5px] text-slate-200 leading-relaxed">
+                Chrome menu (3 dots) &rarr; <span className="font-bold text-yellow-300">Install app / Add to Home screen</span>. On iPhone: Share &rarr; Add to Home Screen.
+              </div>
+            )}
+          </div>
+        )}
         {/* Header */}
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-200 via-yellow-400 to-amber-600 text-zinc-950 flex items-center justify-center font-black text-sm shadow-[0_10px_24px_-6px_rgba(250,204,21,0.55),inset_0_1px_1px_rgba(255,255,255,0.6)]">
-              TP
-            </div>
+            <img
+              src="/card-admin-logo.png"
+              alt="Card Admin"
+              className="w-11 h-11 rounded-xl object-cover border border-yellow-400/50 shadow-[0_8px_22px_-6px_rgba(245,197,66,0.5)]"
+            />
             <div>
               <h1 className="text-sm font-black tracking-tight leading-none text-white">TablePe Card Admin</h1>
               <p className="text-[10px] font-bold tracking-[0.16em] uppercase text-yellow-400/85 mt-1">

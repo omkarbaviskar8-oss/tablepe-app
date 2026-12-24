@@ -1,0 +1,25 @@
+{
+  "name": "TablePe Card Admin",
+  "short_name": "Card Admin",
+  "description": "Manage your TablePe Social Card links, smart reviews & live scan analytics",
+  "start_url": "/card-admin",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070709",
+  "theme_color": "#070709",
+  "scope": "/card-admin",
+  "icons": [
+    {
+      "src": "/card-admin-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/card-admin-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,9 +1,11 @@
-const CACHE_NAME = "tablepe-offline-v2";
+const CACHE_NAME = "tablepe-offline-v4";
 const OFFLINE_ASSETS = [
   "/offline.html",
   "/offline-table.jpg",
   "/logo.jpg",
   "/icon-192.png",
+  "/card-admin-icon-192.png",
+  "/card-admin-logo.png",
 ];
 
 self.addEventListener("install", (event) => {
