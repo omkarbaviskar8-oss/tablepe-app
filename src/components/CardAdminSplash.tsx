@@ -37,7 +37,7 @@ export default function CardAdminSplash({
               setPhase("done");
               onDone?.();
             }
-          }, 4250);
+          }, 4650);
         });
       });
     };
@@ -73,79 +73,57 @@ export default function CardAdminSplash({
 
   const baseBg = "#070709";
   const playing = phase === "playing";
-  const fullGradient =
-    "linear-gradient(180deg, #090704 0%, #78350f 18%, #d97706 46%, #facc15 78%, #fef9c3 100%)";
-  const ambientGlow =
-    "radial-gradient(circle at 50% 50%, rgba(250,204,21,0.32) 0%, rgba(217,119,6,0.16) 36%, rgba(7,7,9,0) 70%)";
-
   const badgeText = subtitle || `Card Admin • ${APP_VERSION}`;
 
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden select-none pointer-events-none ${playing ? "tp-rift-overlay" : ""}`}
+      className={`fixed inset-0 z-[9999] overflow-hidden select-none pointer-events-none ${playing ? "tp-erift-root" : ""}`}
       style={{ backgroundColor: baseBg }}
     >
       {playing && (
         <>
-          {/* Shot 1: Social — ultra-smooth zoomed gold letters on obsidian black */}
-          <div
-            className="tp-rift-s1 absolute inset-0 flex items-center justify-center overflow-hidden"
-            style={{ backgroundColor: baseBg }}
-          >
-            <div className="absolute inset-0" style={{ background: ambientGlow }} />
-            <span
-              className="tp-rift-wm-premium relative font-black tracking-tighter whitespace-nowrap leading-none px-4"
-              style={{ fontSize: "clamp(5.2rem, 23vw, 18rem)" }}
-            >
-              {word1}
-            </span>
+          {/* SHOT 1 (0.0s - 1.5s): Exact Rift full-height vertical giant gold letters sweeping horizontally */}
+          <div className="tp-erift-s1 absolute inset-0 flex items-center overflow-hidden" style={{ backgroundColor: baseBg }}>
+            <div className="tp-erift-s1-track flex items-center whitespace-nowrap leading-none font-black uppercase tracking-[-0.04em]">
+              <span className="tp-erift-tall-gold">{word1}</span>
+            </div>
           </div>
 
-          {/* Shot 2: Medical — silky full-bleed metallic gold cutout glide (centered for mobile) */}
-          <div
-            className="tp-rift-s2 absolute inset-0 flex items-center justify-center overflow-hidden"
-            style={{ background: fullGradient }}
-          >
-            <span
-              className="tp-rift-s2-pan-smooth font-black tracking-tighter whitespace-nowrap leading-none px-4"
-              style={{
-                color: baseBg,
-                fontSize: "clamp(4.4rem, 19vw, 13.5rem)",
-              }}
-            >
+          {/* SHOT 2 (1.45s - 3.1s): Exact Rift full-bleed gold gradient with sweeping black cutout + trailing echo + vertical split veil */}
+          <div className="tp-erift-s2 absolute inset-0 flex items-center justify-center overflow-hidden">
+            {/* Full-bleed vertical gradient background (dark gold top -> bright champagne-gold bottom) */}
+            <div className="tp-erift-s2-bg absolute inset-0" />
+            {/* Moving subtle gradient shift slice (signature Rift horizontal strip feel) */}
+            <div className="tp-erift-s2-slice absolute inset-y-0 w-[42%]" />
+            {/* Soft trailing dark ghost echo slightly offset behind */}
+            <div className="tp-erift-s2-ghost absolute flex items-center justify-center whitespace-nowrap leading-none font-black tracking-[-0.03em]">
               {word2}
-            </span>
+            </div>
+            {/* Crisp foreground black cutout word gliding across */}
+            <div className="tp-erift-s2-word relative flex items-center justify-center whitespace-nowrap leading-none font-black tracking-[-0.03em]">
+              {word2}
+            </div>
           </div>
 
-          {/* Shot 3: TablePe — clean Black & Gold logo + TablePe wordmark + shop/admin badge */}
-          <div
-            className="tp-rift-s3 absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden"
-            style={{ backgroundColor: baseBg }}
-          >
-            <div className="tp-rift-glow absolute inset-0" style={{ background: ambientGlow }} />
+          {/* SHOT 3 (3.05s - 4.6s): Exact Rift crisp obsidian snap + horizontal wipe reveal of centered gold wordmark */}
+          <div className="tp-erift-s3 absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden" style={{ backgroundColor: baseBg }}>
             <img
               src="/card-admin-logo.png"
               alt="TablePe"
-              className="relative w-20 h-20 rounded-2xl object-cover border border-yellow-400/55 shadow-[0_0_46px_-6px_rgba(250,204,21,0.55)]"
+              className="tp-erift-s3-logo relative w-20 h-20 rounded-2xl object-cover border border-yellow-400/55 shadow-[0_0_46px_-8px_rgba(250,204,21,0.55)]"
             />
-            <span
-              className="tp-rift-wm-premium relative font-black tracking-tight whitespace-nowrap leading-none"
-              style={{ fontSize: "clamp(3.3rem, 13.5vw, 5.8rem)" }}
-            >
-              {word3}
-            </span>
-            <span
-              className="relative text-[11px] font-extrabold tracking-[0.22em] px-4 py-1 rounded-full uppercase max-w-[85vw] truncate"
-              style={{
-                color: "#fef08a",
-                backgroundColor: "rgba(250,204,21,0.14)",
-                border: "1px solid rgba(250,204,21,0.42)",
-              }}
-            >
+            <div className="tp-erift-s3-mask relative overflow-hidden px-3 py-1">
+              <span
+                className="tp-erift-s3-text block font-black tracking-tight whitespace-nowrap leading-none"
+                style={{ fontSize: "clamp(3.3rem, 13.5vw, 5.6rem)" }}
+              >
+                {word3}
+              </span>
+            </div>
+            <span className="tp-erift-s3-badge relative text-[11px] font-extrabold tracking-[0.22em] px-4 py-1 rounded-full uppercase max-w-[85vw] truncate">
               {badgeText}
             </span>
-            <div className="tp-rift-sheen absolute inset-0 pointer-events-none" />
           </div>
         </>
       )}
