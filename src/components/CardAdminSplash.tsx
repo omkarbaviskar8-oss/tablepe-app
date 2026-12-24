@@ -7,12 +7,16 @@ interface CardAdminSplashProps {
   word1?: string;
   word2?: string;
   word3?: string;
+  subtitle?: string;
+  onDone?: () => void;
 }
 
 export default function CardAdminSplash({
   word1 = "Social",
-  word2 = "Digital",
+  word2 = "Medical",
   word3 = "TablePe",
+  subtitle,
+  onDone,
 }: CardAdminSplashProps) {
   const [phase, setPhase] = useState<"waiting" | "playing" | "done">("waiting");
 
@@ -29,7 +33,10 @@ export default function CardAdminSplash({
           if (cancelled) return;
           setPhase("playing");
           endTimer = setTimeout(() => {
-            if (!cancelled) setPhase("done");
+            if (!cancelled) {
+              setPhase("done");
+              onDone?.();
+            }
           }, 4250);
         });
       });
@@ -60,7 +67,7 @@ export default function CardAdminSplash({
       cancelAnimationFrame(raf2);
       if (endTimer) clearTimeout(endTimer);
     };
-  }, []);
+  }, [onDone]);
 
   if (phase === "done") return null;
 
@@ -69,7 +76,9 @@ export default function CardAdminSplash({
   const fullGradient =
     "linear-gradient(180deg, #090704 0%, #78350f 18%, #d97706 46%, #facc15 78%, #fef9c3 100%)";
   const ambientGlow =
-    "radial-gradient(circle at 50% 50%, rgba(250,204,21,0.28) 0%, rgba(217,119,6,0.14) 38%, rgba(7,7,9,0) 72%)";
+    "radial-gradient(circle at 50% 50%, rgba(250,204,21,0.32) 0%, rgba(217,119,6,0.16) 36%, rgba(7,7,9,0) 70%)";
+
+  const badgeText = subtitle || `Card Admin • ${APP_VERSION}`;
 
   return (
     <div
@@ -79,37 +88,37 @@ export default function CardAdminSplash({
     >
       {playing && (
         <>
-          {/* Shot 1: Social — zoomed gold gradient letters on obsidian black */}
+          {/* Shot 1: Social — ultra-smooth zoomed gold letters on obsidian black */}
           <div
             className="tp-rift-s1 absolute inset-0 flex items-center justify-center overflow-hidden"
             style={{ backgroundColor: baseBg }}
           >
             <div className="absolute inset-0" style={{ background: ambientGlow }} />
             <span
-              className="tp-rift-wm-premium relative font-black tracking-tighter whitespace-nowrap leading-none"
-              style={{ fontSize: "clamp(7rem, 32vh, 22rem)" }}
+              className="tp-rift-wm-premium relative font-black tracking-tighter whitespace-nowrap leading-none px-4"
+              style={{ fontSize: "clamp(5.2rem, 23vw, 18rem)" }}
             >
               {word1}
             </span>
           </div>
 
-          {/* Shot 2: Digital — full-bleed metallic gold cutout glide */}
+          {/* Shot 2: Medical — silky full-bleed metallic gold cutout glide (centered for mobile) */}
           <div
             className="tp-rift-s2 absolute inset-0 flex items-center justify-center overflow-hidden"
             style={{ background: fullGradient }}
           >
             <span
-              className="tp-rift-s2-pan font-black tracking-tighter whitespace-nowrap leading-none"
+              className="tp-rift-s2-pan-smooth font-black tracking-tighter whitespace-nowrap leading-none px-4"
               style={{
                 color: baseBg,
-                fontSize: "clamp(6rem, 24vh, 14rem)",
+                fontSize: "clamp(4.4rem, 19vw, 13.5rem)",
               }}
             >
               {word2}
             </span>
           </div>
 
-          {/* Shot 3: TablePe — clean Black & Gold logo + TablePe wordmark + Card Admin badge */}
+          {/* Shot 3: TablePe — clean Black & Gold logo + TablePe wordmark + shop/admin badge */}
           <div
             className="tp-rift-s3 absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden"
             style={{ backgroundColor: baseBg }}
@@ -117,24 +126,24 @@ export default function CardAdminSplash({
             <div className="tp-rift-glow absolute inset-0" style={{ background: ambientGlow }} />
             <img
               src="/card-admin-logo.png"
-              alt="Card Admin"
-              className="relative w-20 h-20 rounded-2xl object-cover border border-yellow-400/55 shadow-[0_0_40px_-6px_rgba(250,204,21,0.5)]"
+              alt="TablePe"
+              className="relative w-20 h-20 rounded-2xl object-cover border border-yellow-400/55 shadow-[0_0_46px_-6px_rgba(250,204,21,0.55)]"
             />
             <span
               className="tp-rift-wm-premium relative font-black tracking-tight whitespace-nowrap leading-none"
-              style={{ fontSize: "clamp(3.2rem, 13vw, 5.6rem)" }}
+              style={{ fontSize: "clamp(3.3rem, 13.5vw, 5.8rem)" }}
             >
               {word3}
             </span>
             <span
-              className="relative text-[11px] font-extrabold tracking-[0.26em] px-3.5 py-0.5 rounded-full uppercase"
+              className="relative text-[11px] font-extrabold tracking-[0.22em] px-4 py-1 rounded-full uppercase max-w-[85vw] truncate"
               style={{
                 color: "#fef08a",
                 backgroundColor: "rgba(250,204,21,0.14)",
                 border: "1px solid rgba(250,204,21,0.42)",
               }}
             >
-              Card Admin &bull; {APP_VERSION}
+              {badgeText}
             </span>
             <div className="tp-rift-sheen absolute inset-0 pointer-events-none" />
           </div>

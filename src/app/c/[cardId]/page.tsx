@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import CardRiftIntro from "@/components/CardRiftIntro";
+import CardAdminSplash from "@/components/CardAdminSplash";
 import { generateSmartReview, ReviewLang, ReviewTone } from "@/lib/smartReview";
 
 function normalizeInstagram(raw: string): string {
@@ -324,9 +324,11 @@ export default function SocialCardPage() {
       />
 
       {showIntro && (
-        <CardRiftIntro
-          shopName={displayShopName}
-          cardCode={rawId}
+        <CardAdminSplash
+          word1="Social"
+          word2="Medical"
+          word3="TablePe"
+          subtitle={displayShopName}
           onDone={() => setShowIntro(false)}
         />
       )}
