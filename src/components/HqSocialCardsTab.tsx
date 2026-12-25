@@ -528,6 +528,27 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
                   >
                     उघडा
                   </a>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const adminUrl = `${origin}/card-admin?card=${code}`;
+                      try {
+                        await navigator.clipboard.writeText(adminUrl);
+                        notify(`${code} अ‍ॅडमिन अ‍ॅप लिंक कॉपी झाली`);
+                      } catch {}
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[11px] font-bold"
+                  >
+                    अ‍ॅडमिन लिंक
+                  </button>
+                  <a
+                    href={`/card-admin?card=${code}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-emerald-400/35 text-emerald-300 text-[11px] font-bold"
+                  >
+                    अ‍ॅडमिन उघडा
+                  </a>
                   {isClaimed && (
                     <button
                       type="button"

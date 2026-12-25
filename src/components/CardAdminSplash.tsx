@@ -37,7 +37,7 @@ export default function CardAdminSplash({
               setPhase("done");
               onDone?.();
             }
-          }, 4850);
+          }, 3950);
         });
       });
     };
@@ -78,90 +78,50 @@ export default function CardAdminSplash({
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-[9999] overflow-hidden select-none pointer-events-none ${playing ? "tp-erift-root" : ""}`}
+      className={`fixed inset-0 z-[9999] overflow-hidden select-none pointer-events-none ${playing ? "tp-smooth-root" : ""}`}
       style={{ backgroundColor: baseBg }}
     >
       {playing && (
         <>
-          {/* SHOT 1 (0.0s - 1.75s): True Rift giant vertical outline -> 3-band prism-refracted full-height gold sweep */}
-          <div className="tp-erift-s1 absolute inset-0 overflow-hidden" style={{ backgroundColor: baseBg }}>
-            {/* Base subtle dark-to-warm vignette */}
-            <div className="tp-erift-s1-ambient absolute inset-0" />
-
-            {/* Phase 1A: Thin luminous outline stroke letters appearing across full screen height */}
-            <div className="tp-erift-s1-outline-wrap absolute inset-0 flex items-center overflow-hidden">
-              <div className="tp-erift-s1-outline-track whitespace-nowrap leading-none font-black uppercase">
-                <span className="tp-erift-tall-outline">{word1}</span>
-              </div>
-            </div>
-
-            {/* Phase 1B: 3-pane vertical glass-prism refraction bands filled with rich 24K vertical gold gradient */}
-            <div className="tp-erift-s1-fill-wrap absolute inset-0 flex">
-              <div className="tp-erift-pane tp-erift-pane-l relative h-full w-[34%] overflow-hidden">
-                <div className="tp-erift-s1-band-track tp-erift-band-l flex items-center h-full whitespace-nowrap leading-none font-black uppercase">
-                  <span className="tp-erift-tall-gold">{word1}</span>
-                </div>
-              </div>
-              <div className="tp-erift-pane tp-erift-pane-c relative h-full w-[34%] overflow-hidden">
-                <div className="tp-erift-s1-band-track tp-erift-band-c flex items-center h-full whitespace-nowrap leading-none font-black uppercase">
-                  <span className="tp-erift-tall-gold-bright">{word1}</span>
-                </div>
-              </div>
-              <div className="tp-erift-pane tp-erift-pane-r relative h-full w-[32%] overflow-hidden">
-                <div className="tp-erift-s1-band-track tp-erift-band-r flex items-center h-full whitespace-nowrap leading-none font-black uppercase">
-                  <span className="tp-erift-tall-gold-ivory">{word1}</span>
-                </div>
-              </div>
-            </div>
+          {/* BEAT 1 (0.0s - 1.3s): Smooth full-word golden rise on Obsidian Black */}
+          <div className="tp-smooth-s1 absolute inset-0 flex items-center justify-center overflow-hidden px-6" style={{ backgroundColor: baseBg }}>
+            <div className="tp-smooth-glow absolute inset-0" />
+            <span
+              className="tp-smooth-w1 relative font-black tracking-[-0.03em] leading-none text-center whitespace-nowrap"
+              style={{ fontSize: "clamp(3.2rem, 15vw, 6.2rem)" }}
+            >
+              {word1}
+            </span>
           </div>
 
-          {/* SHOT 2 (1.70s - 3.45s): True Rift 3-pane full-bleed vertical gradient with prism-displaced jet-black cutout word */}
-          <div className="tp-erift-s2 absolute inset-0 overflow-hidden">
-            {/* Pane 1 (left 0-34%) */}
-            <div className="tp-erift-s2-pane tp-erift-s2-p1 absolute inset-y-0 left-0 w-[34.2%] overflow-hidden flex items-center">
-              <div className="tp-erift-s2-bg-1 absolute inset-0" />
-              <span className="tp-erift-s2-word tp-erift-s2-w1 relative whitespace-nowrap leading-none font-black tracking-[-0.03em]">
-                {word2}
-              </span>
-            </div>
-
-            {/* Pane 2 (center 34-68%) — shifted brightness + slight prism horizontal lag */}
-            <div className="tp-erift-s2-pane tp-erift-s2-p2 absolute inset-y-0 left-[34%] w-[34.2%] overflow-hidden flex items-center">
-              <div className="tp-erift-s2-bg-2 absolute inset-0" />
-              <span className="tp-erift-s2-word tp-erift-s2-w2 relative whitespace-nowrap leading-none font-black tracking-[-0.03em]">
-                {word2}
-              </span>
-            </div>
-
-            {/* Pane 3 (right 68-100%) — brightest champagne-gold shift + prism offset */}
-            <div className="tp-erift-s2-pane tp-erift-s2-p3 absolute inset-y-0 left-[68%] w-[32%] overflow-hidden flex items-center">
-              <div className="tp-erift-s2-bg-3 absolute inset-0" />
-              <span className="tp-erift-s2-word tp-erift-s2-w3 relative whitespace-nowrap leading-none font-black tracking-[-0.03em]">
-                {word2}
-              </span>
-            </div>
-
-            {/* Crisp hairline vertical glass seams */}
-            <div className="tp-erift-seam absolute inset-y-0 left-[34%] w-px" />
-            <div className="tp-erift-seam absolute inset-y-0 left-[68%] w-px" />
+          {/* BEAT 2 (1.2s - 2.55s): Smooth luxury gold silk backdrop + full-word jet-black glide */}
+          <div className="tp-smooth-s2 absolute inset-0 flex items-center justify-center overflow-hidden px-6">
+            <div className="tp-smooth-s2-bg absolute inset-0" />
+            <span
+              className="tp-smooth-w2 relative font-black tracking-[-0.03em] leading-none text-center whitespace-nowrap"
+              style={{ fontSize: "clamp(3.2rem, 15vw, 6.2rem)" }}
+            >
+              {word2}
+            </span>
           </div>
 
-          {/* SHOT 3 (3.40s - 4.85s): Crisp jet-black snap + tight horizontal wipe reveal of TablePe + new seamless logo */}
-          <div className="tp-erift-s3 absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden" style={{ backgroundColor: baseBg }}>
+          {/* BEAT 3 (2.45s - 3.95s): Clean Obsidian snap + new T logo + smooth TablePe reveal + badge */}
+          <div className="tp-smooth-s3 absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden px-6" style={{ backgroundColor: baseBg }}>
+            <div className="tp-smooth-glow-final absolute inset-0" />
             <img
               src="/card-admin-logo.png"
               alt="TablePe"
-              className="tp-erift-s3-logo relative w-20 h-20 object-contain"
+              className="tp-smooth-logo relative w-20 h-20 object-contain"
             />
-            <div className="tp-erift-s3-mask relative overflow-hidden px-3 py-1">
+            <div className="tp-smooth-mask relative overflow-hidden px-2 py-1">
               <span
-                className="tp-erift-s3-text block font-black tracking-[-0.03em] whitespace-nowrap leading-none"
-                style={{ fontSize: "clamp(3.3rem, 13.5vw, 5.4rem)" }}
+                className="tp-smooth-w3 block font-black tracking-[-0.03em] whitespace-nowrap leading-none"
+                style={{ fontSize: "clamp(3.1rem, 13.5vw, 5.4rem)" }}
               >
                 {word3}
               </span>
             </div>
-            <span className="tp-erift-s3-badge relative text-[11px] font-extrabold tracking-[0.22em] px-4 py-1 rounded-full uppercase max-w-[85vw] truncate">
+            <span className="tp-smooth-badge relative text-[11px] font-extrabold tracking-[0.22em] px-4 py-1 rounded-full uppercase max-w-[85vw] truncate">
               {badgeText}
             </span>
           </div>

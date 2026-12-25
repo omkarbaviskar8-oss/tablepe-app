@@ -101,16 +101,19 @@ export default function CardAdminApp() {
 
   useEffect(() => {
     try {
-      const savedCode = localStorage.getItem("tp_card_admin_code");
+      const params = new URLSearchParams(window.location.search);
+      const urlCard = (params.get("card") || "").trim().toUpperCase();
+      const savedCode = (localStorage.getItem("tp_card_admin_code") || "").trim().toUpperCase();
       const savedPin = localStorage.getItem("tp_card_admin_pin");
-      if (savedCode) {
-        setCardCodeInput(savedCode);
-        if (savedPin) {
+      const activeCode = urlCard || savedCode;
+      if (activeCode) {
+        setCardCodeInput(activeCode);
+        if (savedPin && (!urlCard || urlCard === savedCode)) {
           (async () => {
             const { data } = await supabase
               .from("hotels")
               .select("*")
-              .eq("id", `card-${savedCode}`)
+              .eq("id", `card-${activeCode}`)
               .maybeSingle();
             if (
               data &&
