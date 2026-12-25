@@ -151,7 +151,7 @@ function drawWhatsAppLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number,
 export async function downloadTablePeSocialCardPng(code: string, url: string): Promise<void> {
   const safeCode = (code || "TP-101").toUpperCase();
   const qrDataUrl = await QRCode.toDataURL(url, {
-    width: 520,
+    width: 640,
     margin: 1,
     color: { dark: "#0b1224", light: "#ffffff" },
   });
@@ -232,9 +232,9 @@ export async function downloadTablePeSocialCardPng(code: string, url: string): P
   ctx.textAlign = "center";
   ctx.fillStyle = "#ffffff";
   ctx.font = "800 72px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Connect With Our", 500, 206);
-  ctx.font = "900 80px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Social Card!", 500, 290);
+  ctx.fillText("Review Us &", 500, 206);
+  ctx.font = "900 76px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Stay Connected!", 500, 290);
 
   // 6. Center white circle + Google Maps pin + Instagram (left) + WhatsApp (right)
   drawInstagramLogo(ctx, 240, 405, 118);
@@ -295,8 +295,8 @@ export async function downloadTablePeSocialCardPng(code: string, url: string): P
   ctx.font = "600 24px system-ui, -apple-system, sans-serif";
   ctx.fillText("to connect with us", lx, 874);
 
-  // 8. RIGHT COLUMN: Crisp real scannable QR code
-  const rx = 735, qrSize = 236;
+  // 8. RIGHT COLUMN: Larger crisp real scannable QR code with dark navy frame
+  const rx = 710, qrSize = 292, qrY = 492;
   const qrImg = new Image();
   await new Promise<void>((resolve, reject) => {
     qrImg.onload = () => resolve();
@@ -305,25 +305,39 @@ export async function downloadTablePeSocialCardPng(code: string, url: string): P
   });
 
   ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#0b1944";
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.roundRect(rx - qrSize / 2 - 10, 540 - 10, qrSize + 20, qrSize + 20, 18);
+  ctx.roundRect(rx - qrSize / 2 - 12, qrY - 12, qrSize + 24, qrSize + 24, 18);
   ctx.fill();
-  ctx.drawImage(qrImg, rx - qrSize / 2, 540, qrSize, qrSize);
+  ctx.stroke();
+  ctx.drawImage(qrImg, rx - qrSize / 2, qrY, qrSize, qrSize);
 
   ctx.fillStyle = "#0b1a3d";
-  ctx.font = "900 58px system-ui, -apple-system, sans-serif";
-  ctx.fillText("SCAN", rx, 838);
+  ctx.font = "900 52px system-ui, -apple-system, sans-serif";
+  ctx.fillText("SCAN", rx, 846);
   ctx.fillStyle = "#475569";
-  ctx.font = "600 24px system-ui, -apple-system, sans-serif";
-  ctx.fillText("to share your experience", rx, 874);
+  ctx.font = "600 22px system-ui, -apple-system, sans-serif";
+  ctx.fillText("to share your experience", rx, 878);
 
-  // 9. Bottom golden Thank You! + TablePe code
-  ctx.fillStyle = "#c89b2b";
-  ctx.font = "italic 700 44px Georgia, serif";
-  ctx.fillText("Thank You!", 500, 944);
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "700 18px system-ui, -apple-system, sans-serif";
-  ctx.fillText(`Powered by TablePe  •  ${safeCode}`, 500, 976);
+  // 9. Bottom Powered by TablePe + Gmail
+  ctx.textAlign = "center";
+  ctx.font = "800 30px system-ui, -apple-system, sans-serif";
+  const prefix = "Powered by ";
+  const brand = "TablePe";
+  const pw = ctx.measureText(prefix).width;
+  const bw = ctx.measureText(brand).width;
+  const startX = 500 - (pw + bw) / 2;
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#0b2265";
+  ctx.fillText(prefix, startX, 944);
+  ctx.fillStyle = "#b88414";
+  ctx.fillText(brand, startX + pw, 944);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#475569";
+  ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+  ctx.fillText("tabelpe@gmail.com", 500, 978);
 
   ctx.restore();
 
