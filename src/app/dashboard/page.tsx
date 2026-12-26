@@ -3,6 +3,7 @@
 import CountUp from "@/components/CountUp";
 import { APP_VERSION } from "@/lib/version";
 import RiftSplash from "@/components/RiftSplash";
+import TablePePlansModal from "@/components/TablePePlansModal";
 import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { supabase, PLAN_LIMITS } from "@/lib/supabase";
@@ -2692,6 +2693,7 @@ export default function HotelDashboardPage() {
       {tab === "premium" && !isManagerMode && (
         <>
         {premSplashKey > 0 && <RiftSplash key={`prem-${premSplashKey}`} variant="premium" title="Premium" />}
+        <TablePePlansModal variant="hotel" isPremium={hotel?.plan === "diamond"} storageKeyPrefix="hotel_dash" />
         <div className="space-y-4 pb-6">
           <div className="rounded-3xl p-5 bg-gradient-to-br from-[#1b1408] via-[#120e07] to-[#0a0804] border border-amber-400/25 shadow-2xl">
             <div className="flex items-center justify-between gap-3 flex-wrap">

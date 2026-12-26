@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { BUSINESS_CATEGORIES, ReviewLang, ReviewTone } from "@/lib/smartReview";
 import CardAdminSplash from "@/components/CardAdminSplash";
+import TablePePlansModal from "@/components/TablePePlansModal";
 
 function getTrialDaysLeft(card: any): number | null {
   const cp = card?.settings?.cardPlan || "trial";
@@ -293,6 +294,7 @@ export default function CardAdminApp() {
   return (
     <div className="min-h-screen bg-[#070709] text-white flex flex-col items-center px-4 py-6 relative overflow-x-hidden">
       <CardAdminSplash />
+      <TablePePlansModal variant="card" isPremium={cardRow?.settings?.cardPlan === "pro"} storageKeyPrefix="card_admin" />
       <div
         className="pointer-events-none fixed inset-0"
         style={{

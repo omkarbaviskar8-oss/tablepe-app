@@ -421,3 +421,21 @@ button, a, select, input {
   animation: tpSmoothFinalIn 3.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
+
+/* === Smooth Flowing Ambient Aura (Plans Overlay, Pure GPU) === */
+@keyframes tpAuraFloatA {
+  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
+  50% { transform: translate3d(38px, 46px, 0) scale(1.16); }
+}
+@keyframes tpAuraFloatB {
+  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1.05); }
+  50% { transform: translate3d(-44px, -36px, 0) scale(0.92); }
+}
+.tp-aura-a {
+  animation: tpAuraFloatA 11s ease-in-out infinite;
+  will-change: transform;
+}
+.tp-aura-b {
+  animation: tpAuraFloatB 14s ease-in-out infinite;
+  will-change: transform;
+}
