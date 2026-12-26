@@ -37,7 +37,7 @@ export default function CardAdminSplash({
               setPhase("done");
               onDone?.();
             }
-          }, 3950);
+          }, 4650);
         });
       });
     };
@@ -78,50 +78,46 @@ export default function CardAdminSplash({
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-[9999] overflow-hidden select-none pointer-events-none ${playing ? "tp-smooth-root" : ""}`}
+      className={`fixed inset-0 z-[9999] overflow-hidden select-none pointer-events-none ${playing ? "tp-erift-root" : ""}`}
       style={{ backgroundColor: baseBg }}
     >
       {playing && (
         <>
-          {/* BEAT 1 (0.0s - 1.3s): Smooth full-word golden rise on Obsidian Black */}
-          <div className="tp-smooth-s1 absolute inset-0 flex items-center justify-center overflow-hidden px-6" style={{ backgroundColor: baseBg }}>
-            <div className="tp-smooth-glow absolute inset-0" />
-            <span
-              className="tp-smooth-w1 relative font-black tracking-[-0.03em] leading-none text-center whitespace-nowrap"
-              style={{ fontSize: "clamp(3.2rem, 15vw, 6.2rem)" }}
-            >
-              {word1}
-            </span>
+          {/* SHOT 1 (0.0s - 1.5s): Full-height giant gold letters sweeping horizontally (Social) */}
+          <div className="tp-erift-s1 absolute inset-0 flex items-center overflow-hidden" style={{ backgroundColor: baseBg }}>
+            <div className="tp-erift-s1-track flex items-center whitespace-nowrap leading-none font-black uppercase tracking-[-0.04em]">
+              <span className="tp-erift-tall-gold">{word1}</span>
+            </div>
           </div>
 
-          {/* BEAT 2 (1.2s - 2.55s): Smooth luxury gold silk backdrop + full-word jet-black glide */}
-          <div className="tp-smooth-s2 absolute inset-0 flex items-center justify-center overflow-hidden px-6">
-            <div className="tp-smooth-s2-bg absolute inset-0" />
-            <span
-              className="tp-smooth-w2 relative font-black tracking-[-0.03em] leading-none text-center whitespace-nowrap"
-              style={{ fontSize: "clamp(3.2rem, 15vw, 6.2rem)" }}
-            >
+          {/* SHOT 2 (1.45s - 3.1s): Full-bleed 24K gold gradient + highlight slice + black cutout sweep + ghost echo (Media) */}
+          <div className="tp-erift-s2 absolute inset-0 flex items-center justify-center overflow-hidden">
+            <div className="tp-erift-s2-bg absolute inset-0" />
+            <div className="tp-erift-s2-slice absolute inset-y-0 w-[42%]" />
+            <div className="tp-erift-s2-ghost absolute flex items-center justify-center whitespace-nowrap leading-none font-black tracking-[-0.03em]">
               {word2}
-            </span>
+            </div>
+            <div className="tp-erift-s2-word relative flex items-center justify-center whitespace-nowrap leading-none font-black tracking-[-0.03em]">
+              {word2}
+            </div>
           </div>
 
-          {/* BEAT 3 (2.45s - 3.95s): Clean Obsidian snap + new T logo + smooth TablePe reveal + badge */}
-          <div className="tp-smooth-s3 absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden px-6" style={{ backgroundColor: baseBg }}>
-            <div className="tp-smooth-glow-final absolute inset-0" />
+          {/* SHOT 3 (3.05s - 4.6s): Obsidian snap + horizontal wipe reveal of TablePe + new T logo */}
+          <div className="tp-erift-s3 absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden" style={{ backgroundColor: baseBg }}>
             <img
               src="/card-admin-logo.png"
               alt="TablePe"
-              className="tp-smooth-logo relative w-20 h-20 object-contain"
+              className="tp-erift-s3-logo relative w-20 h-20 object-contain"
             />
-            <div className="tp-smooth-mask relative overflow-hidden px-2 py-1">
+            <div className="tp-erift-s3-mask relative overflow-hidden px-3 py-1">
               <span
-                className="tp-smooth-w3 block font-black tracking-[-0.03em] whitespace-nowrap leading-none"
-                style={{ fontSize: "clamp(3.1rem, 13.5vw, 5.4rem)" }}
+                className="tp-erift-s3-text block font-black tracking-tight whitespace-nowrap leading-none"
+                style={{ fontSize: "clamp(3.3rem, 13.5vw, 5.6rem)" }}
               >
                 {word3}
               </span>
             </div>
-            <span className="tp-smooth-badge relative text-[11px] font-extrabold tracking-[0.22em] px-4 py-1 rounded-full uppercase max-w-[85vw] truncate">
+            <span className="tp-erift-s3-badge relative text-[11px] font-extrabold tracking-[0.22em] px-4 py-1 rounded-full uppercase max-w-[85vw] truncate">
               {badgeText}
             </span>
           </div>

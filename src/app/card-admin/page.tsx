@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { BUSINESS_CATEGORIES, ReviewLang, ReviewTone } from "@/lib/smartReview";
 import CardAdminSplash from "@/components/CardAdminSplash";
 import TablePePlansModal from "@/components/TablePePlansModal";
+import RiftSplash from "@/components/RiftSplash";
 
 function getTrialDaysLeft(card: any): number | null {
   const cp = card?.settings?.cardPlan || "trial";
@@ -79,6 +80,8 @@ export default function CardAdminApp() {
   const [stampEnabled, setStampEnabled] = useState(false);
   const [stampReward, setStampReward] = useState("");
   const [stampTarget, setStampTarget] = useState(5);
+  const [activeTab, setActiveTab] = useState<"profile" | "premium">("profile");
+  const [premSplashKey, setPremSplashKey] = useState(0);
 
   function showMsg(msg: string) {
     setToast(msg);
@@ -210,7 +213,7 @@ export default function CardAdminApp() {
       cardCode: code,
       claimed: true,
       shopPhoto: shopPhoto || "",
-      stampEnabled: Boolean(stampEnabled && stampReward.trim()),
+      stampEnabled: Boolean(cardRow.settings?.cardPlan === "pro" && stampEnabled && stampReward.trim()),
       stampReward: stampReward.trim(),
       stampTarget: Math.max(3, Math.min(15, Number(stampTarget || 5))),
       claimedAt: cardRow.settings?.claimedAt || new Date().toISOString(),
@@ -279,6 +282,7 @@ export default function CardAdminApp() {
   const trialDaysLeft = useMemo(() => (cardRow ? getTrialDaysLeft(cardRow) : null), [cardRow]);
   const isAdminPaused = cardRow?.active_by_admin === false;
   const isTrialExpired = trialDaysLeft !== null && trialDaysLeft <= 0;
+  const isProUnlocked = cardRow?.settings?.cardPlan === "pro";
   const activeCode = cardRow ? String(cardRow.settings?.cardCode || cardRow.id.replace(/^card-/, "")).toUpperCase() : "";
   const monogram = (cardRow?.settings?.claimed ? String(cardRow?.name || "T") : activeCode || "TP").trim().slice(0, 2).toUpperCase();
   const origin =
@@ -295,6 +299,7 @@ export default function CardAdminApp() {
     <div className="min-h-screen bg-[#070709] text-white flex flex-col items-center px-4 py-6 relative overflow-x-hidden">
       <CardAdminSplash />
       <TablePePlansModal variant="card" isPremium={cardRow?.settings?.cardPlan === "pro"} storageKeyPrefix="card_admin" />
+      {premSplashKey > 0 && <RiftSplash key={`card-prem-${premSplashKey}`} variant="premium" title="Premium" />}
       <div
         className="pointer-events-none fixed inset-0"
         style={{
@@ -616,7 +621,163 @@ export default function CardAdminApp() {
               })()}
             </div>
 
-            <form onSubmit={handleSave} className={`rounded-[30px] p-5 space-y-3.5 ${panel3D}`}>
+            {/* Profile vs Premium Tab Switcher (exact Hotel Dashboard style) */}
+            <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[#0e0e13] border border-yellow-400/20">
+              <button
+                type="button"
+                onClick={() => setActiveTab("profile")}
+                className={`py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${
+                  activeTab === "profile"
+                    ? "bg-yellow-400 text-zinc-950 shadow-sm"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Profile
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeTab !== "premium") setPremSplashKey((k) => k + 1);
+                  setActiveTab("premium");
+                }}
+                className={`py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${
+                  activeTab === "premium"
+                    ? "bg-gradient-to-r from-yellow-300 via-yellow-400 to-amber-500 text-zinc-950 shadow-sm"
+                    : "text-yellow-300/80 hover:text-yellow-300"
+                }`}
+              >
+                Premium {isProUnlocked ? "" : "(Locked)"}
+              </button>
+            </div>
+
+            {activeTab === "premium" && (
+              <div className={`rounded-[30px] p-5 space-y-4 ${panel3D}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-black uppercase tracking-[0.14em] text-yellow-400">
+                      Premium Controls
+                    </h3>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                      {isProUnlocked
+                        ? "PRO is active — turn features ON/OFF anytime"
+                        : "Activated exclusively by TablePe HQ"}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                      isProUnlocked
+                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+                        : "bg-zinc-900 text-zinc-400 border-zinc-700"
+                    }`}
+                  >
+                    {isProUnlocked ? "PRO ON" : "LOCKED"}
+                  </span>
+                </div>
+
+                {!isProUnlocked ? (
+                  <div className="rounded-2xl bg-gradient-to-br from-[#27200e] via-[#151208] to-[#0b0a07] border border-yellow-400/35 p-5 text-center space-y-3">
+                    <div className="w-12 h-12 mx-auto rounded-full bg-yellow-400/15 border border-yellow-400/40 flex items-center justify-center text-yellow-400">
+                      <svg viewBox="0 0 24 24" className="w-6 h-6" fill="currentColor">
+                        <path d="M12 2a5 5 0 00-5 5v3H6a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2v-8a2 2 0 00-2-2h-1V7a5 5 0 00-5-5zm-3 5a3 3 0 016 0v3H9V7z" />
+                      </svg>
+                    </div>
+                    <h4 className="text-sm font-black text-white">
+                      Upgrade to Unlock PRO Features
+                    </h4>
+                    <p className="text-[11px] text-zinc-300 leading-relaxed">
+                      Once TablePe HQ activates PRO for your QR card, you can toggle Digital Stamp Card, Unlimited AI Review Drafts, and Premium tools right here.
+                    </p>
+                    <a
+                      href="https://wa.me/918591188336?s=t"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block w-full py-3 rounded-full bg-gradient-to-b from-yellow-300 to-amber-500 text-zinc-950 text-xs font-black uppercase tracking-wider"
+                    >
+                      Experience Pro &gt;
+                    </a>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {/* HQ-Unlocked Digital Stamp Card Controls */}
+                    <div className="rounded-2xl bg-yellow-400/[0.06] border border-yellow-400/30 p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-yellow-400">
+                            Digital Stamp Card
+                          </div>
+                          <p className="text-[10px] text-zinc-400 mt-0.5">
+                            Pick your reward product and required visits
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setStampEnabled((v) => !v)}
+                          className={`px-3 py-1 rounded-full text-[10px] font-black uppercase border transition ${
+                            stampEnabled
+                              ? "bg-yellow-400 text-zinc-950 border-yellow-300"
+                              : "bg-zinc-900 text-zinc-400 border-zinc-700"
+                          }`}
+                        >
+                          {stampEnabled ? "ON" : "OFF"}
+                        </button>
+                      </div>
+
+                      {stampEnabled && (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                          <div className="sm:col-span-2">
+                            <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-300 block mb-1">
+                              Free Product / Reward
+                            </label>
+                            <input
+                              value={stampReward}
+                              onChange={(e) => setStampReward(e.target.value)}
+                              placeholder="Free Cold Coffee / 10% Off"
+                              className={`${input3D} text-xs`}
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-300 block mb-1">
+                              Visits
+                            </label>
+                            <select
+                              value={stampTarget}
+                              onChange={(e) => setStampTarget(Number(e.target.value))}
+                              className={`${input3D} text-xs`}
+                            >
+                              {[3, 4, 5, 6, 7, 8, 9, 10, 12, 15].map((n) => (
+                                <option key={n} value={n} className="bg-[#0b1020] text-white">
+                                  {n} Visits
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="rounded-2xl bg-[#090d1a]/80 border border-white/[0.08] p-3.5 space-y-1">
+                      <div className="text-[11px] font-black uppercase tracking-[0.14em] text-emerald-300">
+                        Unlimited AI Review Drafts
+                      </div>
+                      <p className="text-[10px] text-zinc-400">
+                        Active on your card in Marathi, Hindi, and English with repeat avoidance.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleSave}
+                      disabled={saving}
+                      className="w-full py-3.5 rounded-2xl bg-gradient-to-b from-yellow-300 via-yellow-400 to-amber-500 text-zinc-950 text-xs font-black tracking-[0.16em] uppercase active:scale-[0.98] transition disabled:opacity-60"
+                    >
+                      {saving ? "Saving..." : "Save Premium Settings"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <form onSubmit={handleSave} className={`rounded-[30px] p-5 space-y-3.5 ${panel3D} ${activeTab === "profile" ? "" : "hidden"}`}>
               <h3 className="text-xs font-black uppercase tracking-[0.18em] text-yellow-400">
                 {cardRow.settings?.claimed ? "Update Card Profile" : "Activate Card Profile"}
               </h3>
@@ -824,63 +985,6 @@ export default function CardAdminApp() {
                     )}
                   </div>
                 </div>
-              </div>
-
-              {/* PRO Digital Stamp / Loyalty Card Controls */}
-              <div className="rounded-2xl bg-yellow-400/[0.05] border border-yellow-400/25 p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="text-[10px] font-black uppercase tracking-[0.16em] text-yellow-400">
-                      Digital Stamp Card (PRO)
-                    </div>
-                    <p className="text-[10px] text-zinc-400 mt-0.5">
-                      Choose your own free reward product and visit count
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setStampEnabled((v) => !v)}
-                    className={`px-3 py-1 rounded-full text-[10px] font-black uppercase border transition ${
-                      stampEnabled
-                        ? "bg-yellow-400 text-zinc-950 border-yellow-300"
-                        : "bg-zinc-900 text-zinc-400 border-zinc-700"
-                    }`}
-                  >
-                    {stampEnabled ? "ON" : "OFF"}
-                  </button>
-                </div>
-
-                {stampEnabled && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                    <div className="sm:col-span-2">
-                      <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-300 block mb-1">
-                        Free Product / Reward Name
-                      </label>
-                      <input
-                        value={stampReward}
-                        onChange={(e) => setStampReward(e.target.value)}
-                        placeholder="Free Cold Coffee / 10% Off"
-                        className={`${input3D} text-xs`}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-300 block mb-1">
-                        Visits Needed
-                      </label>
-                      <select
-                        value={stampTarget}
-                        onChange={(e) => setStampTarget(Number(e.target.value))}
-                        className={`${input3D} text-xs`}
-                      >
-                        {[3, 4, 5, 6, 7, 8, 9, 10, 12, 15].map((n) => (
-                          <option key={n} value={n} className="bg-[#0b1020] text-white">
-                            {n} Visits
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                )}
               </div>
 
               <div className="rounded-2xl bg-yellow-400/[0.06] border border-yellow-400/25 p-3 space-y-1.5">
