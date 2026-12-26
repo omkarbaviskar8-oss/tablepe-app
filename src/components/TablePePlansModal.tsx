@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 interface TablePePlansModalProps {
   variant: "card" | "hotel";
@@ -32,18 +32,23 @@ export default function TablePePlansModal({
   const [couponApplied, setCouponApplied] = useState(false);
   const [cardPlan, setCardPlan] = useState<"basic" | "pro">("pro");
   const [hotelPlan, setHotelPlan] = useState<"silver" | "gold" | "diamond">("diamond");
+  const openRef = useRef(false);
+
+  // Keep ref in sync so timers/re-renders never accidentally close the modal
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
 
   useEffect(() => {
     if (isPremium || typeof window === "undefined") {
-      setOpen(false);
       return;
     }
 
     const checkAndShow = () => {
+      if (openRef.current) return;
       try {
         const key = getSlotStorageKey(storageKeyPrefix, new Date());
         if (!localStorage.getItem(key)) {
-          localStorage.setItem(key, "1");
           setOpen(true);
         }
       } catch {}
@@ -59,6 +64,16 @@ export default function TablePePlansModal({
       clearInterval(interval);
     };
   }, [isPremium, storageKeyPrefix]);
+
+  function handleExplicitClose() {
+    // Only record slot as seen when the user EXPLICITLY taps Back (<) or Cut (X)
+    try {
+      const key = getSlotStorageKey(storageKeyPrefix, new Date());
+      localStorage.setItem(key, "1");
+    } catch {}
+    openRef.current = false;
+    setOpen(false);
+  }
 
   if (!open || isPremium) return null;
 
@@ -146,13 +161,13 @@ export default function TablePePlansModal({
         />
       </div>
 
-      {/* Main Content (Zero unmount of underlying app — Back preserves 100% of user work!) */}
+      {/* Main Content — stays open until user explicitly taps Back (<) or Cut (X) */}
       <div className="relative z-10 w-full max-w-md mx-auto flex-1 flex flex-col px-5 pt-5 pb-7">
-        {/* Top Bar: Back Button ONLY (No FAQs) */}
-        <div className="flex items-center justify-start">
+        {/* Top Bar: Back (<) and Cut (X) buttons only */}
+        <div className="flex items-center justify-between">
           <button
             type="button"
-            onClick={() => setOpen(false)}
+            onClick={handleExplicitClose}
             aria-label="Back"
             className={`w-10 h-10 rounded-full flex items-center justify-center active:scale-90 transition shadow-sm ${
               isCard
@@ -162,6 +177,21 @@ export default function TablePePlansModal({
           >
             <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExplicitClose}
+            aria-label="Close"
+            className={`w-10 h-10 rounded-full flex items-center justify-center active:scale-90 transition shadow-sm ${
+              isCard
+                ? "bg-white/10 border border-yellow-400/35 text-yellow-300"
+                : "bg-white border border-emerald-200 text-emerald-800"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
