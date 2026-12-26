@@ -141,6 +141,21 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
     }
   }
 
+  async function setCardFestival(card: any, nextFest: string) {
+    const nextSettings = {
+      ...(card.settings || {}),
+      festivalTheme: nextFest,
+    };
+    const { error } = await supabase
+      .from("hotels")
+      .update({ settings: nextSettings })
+      .eq("id", card.id);
+    if (!error) {
+      notify(nextFest === "none" ? "सण थीम बंद केली" : `सण थीम चालू: ${nextFest.toUpperCase()}`);
+      onRefresh();
+    }
+  }
+
   async function sendHqCardNotice(card: any, text: string) {
     const clean = text.trim();
     const nextSettings = {
@@ -497,6 +512,37 @@ export default function HqSocialCardsTab({ cards, onRefresh, showToast }: HqSoci
                       {p === "trial" ? "1M Trial" : p}
                     </button>
                   ))}
+                </div>
+
+                {/* Festival Theme Selector (HQ Controlled, just like Hotels) */}
+                <div className="space-y-1">
+                  <div className="text-[10px] font-bold text-zinc-400">सण थीम (Card वर दिसेल)</div>
+                  <div className="flex flex-wrap gap-1">
+                    {[
+                      { key: "none", label: "बंद" },
+                      { key: "diwali", label: "दिवाळी" },
+                      { key: "winter", label: "थंडी" },
+                      { key: "ganesh", label: "गणेशोत्सव" },
+                      { key: "christmas", label: "ख्रिसमस" },
+                      { key: "newyear", label: "न्यू इयर" },
+                    ].map((ft) => {
+                      const active = (card.settings?.festivalTheme || "none") === ft.key;
+                      return (
+                        <button
+                          key={ft.key}
+                          type="button"
+                          onClick={() => setCardFestival(card, ft.key)}
+                          className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition ${
+                            active
+                              ? "bg-amber-400 text-zinc-950 border-amber-300"
+                              : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-white"
+                          }`}
+                        >
+                          {ft.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 {/* Actions */}

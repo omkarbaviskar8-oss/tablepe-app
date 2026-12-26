@@ -269,7 +269,7 @@ button, a, select, input {
 }
 
 
-/* Ultra-smooth mobile-centered cutout glide for Social -> Medical -> TablePe */
+/* Ultra-smooth mobile-centered cutout glide for Social -> Media -> TablePe */
 @keyframes tpRiftS2PanSmooth {
   0%, 24% { transform: translate3d(14%, 0, 0) scale(1.06); }
   66%, 100% { transform: translate3d(-14%, 0, 0) scale(0.99); }

@@ -93,6 +93,20 @@ export default function SocialCardPage() {
   const [reviewText, setReviewText] = useState("");
 
   const scanCountedRef = useRef(false);
+  const [stampCount, setStampCount] = useState(0);
+  const [stampLastAt, setStampLastAt] = useState(0);
+
+  useEffect(() => {
+    if (!rawId || typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem(`tp_stamp_${rawId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setStampCount(Number(parsed.count || 0));
+        setStampLastAt(Number(parsed.lastAt || 0));
+      }
+    } catch {}
+  }, [rawId]);
 
   function showMsg(msg: string) {
     setToast(msg);
@@ -127,7 +141,7 @@ export default function SocialCardPage() {
             whatsapp: "9876543210",
             youtube: "https://youtube.com",
             facebook: "",
-            scans: 128,
+            scans: 128, stampEnabled: true, stampReward: "Free Kulhad Chai", stampTarget: 5, festivalTheme: "diwali",
             clicks: { review: 42, instagram: 51, whatsapp: 24, youtube: 11, facebook: 0 },
           },
         });
@@ -148,9 +162,21 @@ export default function SocialCardPage() {
         const skey = `tp_card_scan_${rawId}`;
         if (!sessionStorage.getItem(skey)) {
           sessionStorage.setItem(skey, "1");
+          const now = new Date();
+          const dayKey = now.toISOString().slice(0, 10);
+          const hourKey = String(now.getHours());
+          const prevDaily = s.dailyScans || {};
+          const prevHourly = s.hourlyScans || {};
           supabase
             .from("hotels")
-            .update({ settings: { ...s, scans: Number(s.scans || 0) + 1 } })
+            .update({
+              settings: {
+                ...s,
+                scans: Number(s.scans || 0) + 1,
+                dailyScans: { ...prevDaily, [dayKey]: Number(prevDaily[dayKey] || 0) + 1 },
+                hourlyScans: { ...prevHourly, [hourKey]: Number(prevHourly[hourKey] || 0) + 1 },
+              },
+            })
             .eq("id", rowId)
             .then(() => {});
         }
@@ -326,7 +352,7 @@ export default function SocialCardPage() {
       {showIntro && (
         <CardAdminSplash
           word1="Social"
-          word2="Medical"
+          word2="Media"
           word3="TablePe"
           subtitle={displayShopName}
           onDone={() => setShowIntro(false)}
@@ -343,12 +369,37 @@ export default function SocialCardPage() {
         {/* 3D Brushed Gold Hero Identity Plate */}
         <div className="relative overflow-hidden rounded-[32px] p-[1px] bg-gradient-to-b from-yellow-300/70 via-yellow-500/25 to-zinc-800/40 shadow-[0_32px_70px_-20px_rgba(250,204,21,0.22),0_20px_40px_-15px_rgba(0,0,0,0.9)]">
           <div className="rounded-[31px] bg-gradient-to-b from-[#1e2640] via-[#13182b] to-[#0d1120] px-6 py-7 text-center space-y-3">
-            <span className="inline-block text-[9px] font-black uppercase tracking-[0.26em] text-yellow-400 bg-yellow-400/10 border border-yellow-400/25 px-3 py-1 rounded-full">
-              Connect With Us
-            </span>
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-yellow-200 via-yellow-400 to-amber-600 text-zinc-950 flex items-center justify-center text-xl font-black tracking-tight shadow-[0_14px_30px_-8px_rgba(250,204,21,0.55),inset_0_1px_1px_rgba(255,255,255,0.65)]">
-              {monogram}
-            </div>
+            {(() => {
+              const ft = String(s.festivalTheme || "none");
+              const festMap: Record<string, { label: string; cls: string }> = {
+                diwali: { label: "Happy Diwali Special", cls: "text-amber-200 bg-amber-500/20 border-amber-300/45" },
+                winter: { label: "Winter Season Special", cls: "text-sky-200 bg-sky-500/20 border-sky-300/45" },
+                ganesh: { label: "Ganeshotsav Special", cls: "text-orange-200 bg-orange-500/20 border-orange-300/45" },
+                christmas: { label: "Merry Christmas Special", cls: "text-rose-200 bg-rose-500/20 border-rose-300/45" },
+                newyear: { label: "Happy New Year Special", cls: "text-yellow-200 bg-yellow-400/20 border-yellow-300/50" },
+              };
+              const activeFest = festMap[ft];
+              return activeFest ? (
+                <div className={`inline-block text-[9px] font-black uppercase tracking-[0.2em] border px-3 py-1 rounded-full ${activeFest.cls}`}>
+                  {activeFest.label}
+                </div>
+              ) : (
+                <span className="inline-block text-[9px] font-black uppercase tracking-[0.26em] text-yellow-400 bg-yellow-400/10 border border-yellow-400/25 px-3 py-1 rounded-full">
+                  Connect With Us
+                </span>
+              );
+            })()}
+            {s.shopPhoto ? (
+              <img
+                src={s.shopPhoto}
+                alt={displayShopName}
+                className="w-20 h-20 mx-auto rounded-2xl object-cover border-2 border-yellow-400/55 shadow-[0_14px_30px_-8px_rgba(250,204,21,0.45)]"
+              />
+            ) : (
+              <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-yellow-200 via-yellow-400 to-amber-600 text-zinc-950 flex items-center justify-center text-xl font-black tracking-tight shadow-[0_14px_30px_-8px_rgba(250,204,21,0.55),inset_0_1px_1px_rgba(255,255,255,0.65)]">
+                {monogram}
+              </div>
+            )}
             <h1 className="text-2xl font-black tracking-tight leading-tight text-white">
               {displayShopName}
             </h1>
@@ -375,6 +426,7 @@ export default function SocialCardPage() {
                     stars,
                     lang: reviewLang,
                     tone: (s.reviewTone as ReviewTone) || "natural",
+                    avoid: reviewText,
                   });
                   setReviewText(next);
                   showMsg("New natural review generated");
@@ -572,6 +624,94 @@ export default function SocialCardPage() {
             </a>
           )}
         </div>
+
+        {/* PRO Digital Stamp / Loyalty Card */}
+        {s.stampEnabled && String(s.stampReward || "").trim() && (() => {
+          const target = Math.max(3, Math.min(15, Number(s.stampTarget || 5)));
+          const filled = Math.min(target, stampCount);
+          const unlocked = filled >= target;
+          const cooldownMs = 4 * 60 * 60 * 1000;
+          const remainingMs = Math.max(0, stampLastAt + cooldownMs - Date.now());
+          const canStamp = !unlocked && remainingMs === 0;
+          const saveStamp = (nextCount: number, nextTime: number) => {
+            setStampCount(nextCount);
+            setStampLastAt(nextTime);
+            try {
+              localStorage.setItem(`tp_stamp_${rawId}`, JSON.stringify({ count: nextCount, lastAt: nextTime }));
+            } catch {}
+          };
+          return (
+            <div className={`rounded-[28px] p-5 space-y-3.5 border-yellow-400/30 ${card3D}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="inline-block text-[9px] font-black uppercase tracking-[0.2em] text-yellow-400 bg-yellow-400/10 border border-yellow-400/30 px-2.5 py-0.5 rounded-full">
+                    Loyalty Card
+                  </span>
+                  <h3 className="text-sm font-black text-white mt-1.5">
+                    {s.stampReward}
+                  </h3>
+                  <p className="text-[11px] text-zinc-400">
+                    Collect {target} visit stamps to unlock this reward
+                  </p>
+                </div>
+                <span className="text-xs font-black text-yellow-300 bg-[#090d1a] border border-yellow-400/35 px-2.5 py-1 rounded-xl tabular-nums">
+                  {filled}/{target}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-5 gap-2">
+                {Array.from({ length: target }, (_, idx) => {
+                  const done = idx < filled;
+                  return (
+                    <div
+                      key={idx}
+                      className={`h-10 rounded-xl flex items-center justify-center text-xs font-black border transition-all ${
+                        done
+                          ? "bg-gradient-to-b from-yellow-300 to-amber-500 text-zinc-950 border-yellow-200 shadow-[0_6px_16px_-4px_rgba(250,204,21,0.5)]"
+                          : "bg-[#090d1a] text-zinc-500 border-white/[0.08]"
+                      }`}
+                    >
+                      {done ? "OK" : idx + 1}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {unlocked ? (
+                <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-3 text-center space-y-2">
+                  <p className="text-xs font-black text-emerald-300">
+                    Reward Unlocked — Show at Counter
+                  </p>
+                  <div className="font-mono text-sm font-black tracking-widest text-yellow-300">
+                    REWARD-{rawId}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      saveStamp(0, 0);
+                      showMsg("Stamp card reset for next round");
+                    }}
+                    className="text-[10px] font-bold text-zinc-300 hover:text-white underline underline-offset-4"
+                  >
+                    Reset After Redeem
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!canStamp}
+                  onClick={() => {
+                    saveStamp(filled + 1, Date.now());
+                    showMsg(`Stamp ${filled + 1}/${target} added`);
+                  }}
+                  className="w-full py-3 rounded-2xl bg-gradient-to-b from-yellow-300 via-yellow-400 to-amber-500 text-zinc-950 font-black text-xs tracking-[0.12em] uppercase active:scale-[0.98] transition disabled:opacity-50"
+                >
+                  {canStamp ? "Collect Visit Stamp" : "Stamp Collected Today"}
+                </button>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Footer */}
         <div className="text-center pt-3 pb-4 space-y-2">

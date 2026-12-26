@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { downloadTablePeSocialCardPng } from "@/lib/socialCardCanvas";
 import { supabase } from "@/lib/supabase";
 import { BUSINESS_CATEGORIES, ReviewLang, ReviewTone } from "@/lib/smartReview";
 import CardAdminSplash from "@/components/CardAdminSplash";
@@ -75,6 +74,10 @@ export default function CardAdminApp() {
   const [youtube, setYoutube] = useState("");
   const [facebook, setFacebook] = useState("");
   const [newPin, setNewPin] = useState("");
+  const [shopPhoto, setShopPhoto] = useState("");
+  const [stampEnabled, setStampEnabled] = useState(false);
+  const [stampReward, setStampReward] = useState("");
+  const [stampTarget, setStampTarget] = useState(5);
 
   function showMsg(msg: string) {
     setToast(msg);
@@ -97,6 +100,10 @@ export default function CardAdminApp() {
     setYoutube(String(s.youtube || ""));
     setFacebook(String(s.facebook || ""));
     setNewPin(s.claimed ? String(s.cardPin || row.pin || "") : "");
+    setShopPhoto(String(s.shopPhoto || ""));
+    setStampEnabled(Boolean(s.stampEnabled));
+    setStampReward(String(s.stampReward || ""));
+    setStampTarget(Math.max(3, Math.min(15, Number(s.stampTarget || 5))));
   }
 
   useEffect(() => {
@@ -201,6 +208,10 @@ export default function CardAdminApp() {
       cardPin: cleanPin,
       cardCode: code,
       claimed: true,
+      shopPhoto: shopPhoto || "",
+      stampEnabled: Boolean(stampEnabled && stampReward.trim()),
+      stampReward: stampReward.trim(),
+      stampTarget: Math.max(3, Math.min(15, Number(stampTarget || 5))),
       claimedAt: cardRow.settings?.claimedAt || new Date().toISOString(),
       trialEndsAt,
       businessCategory,
@@ -238,19 +249,30 @@ export default function CardAdminApp() {
     showMsg(wasClaimed ? "Changes saved" : "Card activated — 1-month trial started");
   }
 
-  async function downloadStandee() {
-    if (!cardRow) return;
-    const code = String(cardRow.settings?.cardCode || cardRow.id.replace(/^card-/, "")).toUpperCase();
-    const origin =
-      typeof window !== "undefined" && window.location.origin
-        ? window.location.origin
-        : "https://tablepe-app.vercel.app";
-    try {
-      await downloadTablePeSocialCardPng(code, `${origin}/c/${code}`);
-      showMsg(`${code} QR card downloaded`);
-    } catch {
-      showMsg("Failed to generate QR card");
-    }
+  function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 320;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+        setShopPhoto(dataUrl);
+        showMsg("Photo ready — click Save Changes");
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
   }
 
   const trialDaysLeft = useMemo(() => (cardRow ? getTrialDaysLeft(cardRow) : null), [cardRow]);
@@ -436,7 +458,7 @@ export default function CardAdminApp() {
               </div>
 
               {cardRow.settings?.claimed && (
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <a
                     href={`/c/${activeCode}`}
                     target="_blank"
@@ -445,13 +467,7 @@ export default function CardAdminApp() {
                   >
                     Preview
                   </a>
-                  <button
-                    type="button"
-                    onClick={downloadStandee}
-                    className="py-2.5 rounded-xl bg-[#0c0c10] border border-yellow-400/35 text-yellow-300 text-[10px] font-black uppercase tracking-wider"
-                  >
-                    QR PNG
-                  </button>
+
                   <button
                     type="button"
                     onClick={async () => {
@@ -493,29 +509,105 @@ export default function CardAdminApp() {
 
               {cardRow.settings?.claimed && (() => {
                 const clicks = cardRow.settings?.clicks || {};
+                const daily: Record<string, number> = cardRow.settings?.dailyScans || {};
+                const hourly: Record<string, number> = cardRow.settings?.hourlyScans || {};
+                const now = new Date();
+                const todayKey = now.toISOString().slice(0, 10);
+                const monthPrefix = todayKey.slice(0, 7);
+                const todayScans = Number(daily[todayKey] || 0);
+                let weekScans = 0;
+                for (let i = 0; i < 7; i++) {
+                  const d = new Date(now.getTime() - i * 86400000).toISOString().slice(0, 10);
+                  weekScans += Number(daily[d] || 0);
+                }
+                const monthScans = Object.entries(daily).reduce(
+                  (acc, [k, v]) => (k.startsWith(monthPrefix) ? acc + Number(v || 0) : acc),
+                  0
+                );
+                let peakHourLabel = "Not enough data";
+                let peakMax = 0;
+                for (const [hk, hv] of Object.entries(hourly)) {
+                  const n = Number(hv || 0);
+                  if (n > peakMax) {
+                    peakMax = n;
+                    const h = Number(hk);
+                    const fmt = (x: number) => `${x % 12 === 0 ? 12 : x % 12} ${x < 12 ? "AM" : "PM"}`;
+                    peakHourLabel = `${fmt(h)} - ${fmt((h + 1) % 24)}`;
+                  }
+                }
+                const clickItems = [
+                  { key: "review", label: "Google", count: Number(clicks.review || 0) },
+                  { key: "instagram", label: "Insta", count: Number(clicks.instagram || 0) },
+                  { key: "whatsapp", label: "WA", count: Number(clicks.whatsapp || 0) },
+                  { key: "youtube", label: "YT", count: Number(clicks.youtube || 0) },
+                  { key: "facebook", label: "FB", count: Number(clicks.facebook || 0) },
+                ];
+                const maxClick = Math.max(1, ...clickItems.map((x) => x.count));
+                const reportText = `TablePe Monthly Report (${cardRow.name} | ${activeCode})\nTotal Scans: ${Number(cardRow.settings?.scans || 0)}\nThis Month Scans: ${monthScans}\nToday Scans: ${todayScans}\nPeak Time: ${peakHourLabel}\nGoogle Clicks: ${clickItems[0].count}\nInstagram Clicks: ${clickItems[1].count}\nWhatsApp Clicks: ${clickItems[2].count}\nYouTube Clicks: ${clickItems[3].count}\nFacebook Clicks: ${clickItems[4].count}`;
                 return (
-                  <div className="space-y-1.5 pt-2 border-t border-white/[0.08]">
-                    <div className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">
-                      Link Clicks
+                  <div className="space-y-3 pt-3 border-t border-white/[0.08]">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-[10px] font-black uppercase tracking-[0.16em] text-yellow-400">
+                        Live Analytics Report
+                      </div>
+                      <span className="text-[9px] font-bold text-zinc-400">
+                        Peak: {peakHourLabel}
+                      </span>
                     </div>
-                    <div className="grid grid-cols-5 gap-1.5">
-                      {[
-                        { key: "review", label: "Google" },
-                        { key: "instagram", label: "Insta" },
-                        { key: "whatsapp", label: "WA" },
-                        { key: "youtube", label: "YT" },
-                        { key: "facebook", label: "FB" },
-                      ].map((item) => (
-                        <div
-                          key={item.key}
-                          className="rounded-xl bg-[#090d1a]/80 border border-white/[0.08] py-2 px-1 text-center"
-                        >
-                          <div className="text-sm font-black text-yellow-300 tabular-nums leading-none">
-                            {Number(clicks[item.key] || 0)}
+
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <div className="rounded-xl bg-[#090d1a]/80 border border-white/[0.08] py-2 px-1 text-center">
+                        <div className="text-sm font-black text-white tabular-nums">{todayScans}</div>
+                        <div className="text-[9px] font-bold text-zinc-400">Today</div>
+                      </div>
+                      <div className="rounded-xl bg-[#090d1a]/80 border border-white/[0.08] py-2 px-1 text-center">
+                        <div className="text-sm font-black text-yellow-300 tabular-nums">{weekScans}</div>
+                        <div className="text-[9px] font-bold text-zinc-400">7 Days</div>
+                      </div>
+                      <div className="rounded-xl bg-[#090d1a]/80 border border-white/[0.08] py-2 px-1 text-center">
+                        <div className="text-sm font-black text-emerald-300 tabular-nums">{monthScans}</div>
+                        <div className="text-[9px] font-bold text-zinc-400">This Month</div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {clickItems.map((item) => (
+                        <div key={item.key} className="flex items-center gap-2">
+                          <span className="w-12 text-[10px] font-bold text-zinc-400">{item.label}</span>
+                          <div className="flex-1 h-2 rounded-full bg-[#090d1a] overflow-hidden border border-white/[0.05]">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-300"
+                              style={{ width: `${Math.round((item.count / maxClick) * 100)}%` }}
+                            />
                           </div>
-                          <div className="text-[9px] font-bold text-slate-400 mt-1">{item.label}</div>
+                          <span className="w-7 text-right text-[10px] font-black text-yellow-300 tabular-nums">
+                            {item.count}
+                          </span>
                         </div>
                       ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(reportText)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="py-2 rounded-xl bg-gradient-to-b from-emerald-400 to-green-600 text-zinc-950 text-[10px] font-black uppercase tracking-wider text-center active:scale-95 transition"
+                      >
+                        Share WA Report
+                      </a>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(reportText);
+                            showMsg("Monthly report copied");
+                          } catch {}
+                        }}
+                        className="py-2 rounded-xl bg-[#090d1a] border border-yellow-400/35 text-yellow-300 text-[10px] font-black uppercase tracking-wider"
+                      >
+                        Copy Report
+                      </button>
                     </div>
                   </div>
                 );
@@ -690,6 +782,103 @@ export default function CardAdminApp() {
                     className={`${input3D} text-xs`}
                   />
                 </div>
+              </div>
+
+              {/* Shop Photo / Logo Upload (Brand Identity) */}
+              <div className="rounded-2xl bg-[#090d1a]/80 border border-white/[0.08] p-3.5 space-y-2.5">
+                <div className="text-[10px] font-black uppercase tracking-[0.16em] text-yellow-400">
+                  Shop Photo / Logo
+                </div>
+                <div className="flex items-center gap-3">
+                  {shopPhoto ? (
+                    <img
+                      src={shopPhoto}
+                      alt="Shop"
+                      className="w-14 h-14 rounded-2xl object-cover border border-yellow-400/45 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-14 h-14 rounded-2xl bg-zinc-900 border border-white/[0.08] flex items-center justify-center text-[10px] font-black text-zinc-500 shrink-0">
+                      NO PIC
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <label className="cursor-pointer px-3 py-2 rounded-xl bg-yellow-400/15 border border-yellow-400/40 text-yellow-300 text-[10px] font-black uppercase tracking-wider">
+                      Upload Photo
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePhotoUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    {shopPhoto && (
+                      <button
+                        type="button"
+                        onClick={() => setShopPhoto("")}
+                        className="px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300 text-[10px] font-black uppercase tracking-wider"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* PRO Digital Stamp / Loyalty Card Controls */}
+              <div className="rounded-2xl bg-yellow-400/[0.05] border border-yellow-400/25 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[10px] font-black uppercase tracking-[0.16em] text-yellow-400">
+                      Digital Stamp Card (PRO)
+                    </div>
+                    <p className="text-[10px] text-zinc-400 mt-0.5">
+                      Choose your own free reward product and visit count
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStampEnabled((v) => !v)}
+                    className={`px-3 py-1 rounded-full text-[10px] font-black uppercase border transition ${
+                      stampEnabled
+                        ? "bg-yellow-400 text-zinc-950 border-yellow-300"
+                        : "bg-zinc-900 text-zinc-400 border-zinc-700"
+                    }`}
+                  >
+                    {stampEnabled ? "ON" : "OFF"}
+                  </button>
+                </div>
+
+                {stampEnabled && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                    <div className="sm:col-span-2">
+                      <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-300 block mb-1">
+                        Free Product / Reward Name
+                      </label>
+                      <input
+                        value={stampReward}
+                        onChange={(e) => setStampReward(e.target.value)}
+                        placeholder="Free Cold Coffee / 10% Off"
+                        className={`${input3D} text-xs`}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-300 block mb-1">
+                        Visits Needed
+                      </label>
+                      <select
+                        value={stampTarget}
+                        onChange={(e) => setStampTarget(Number(e.target.value))}
+                        className={`${input3D} text-xs`}
+                      >
+                        {[3, 4, 5, 6, 7, 8, 9, 10, 12, 15].map((n) => (
+                          <option key={n} value={n} className="bg-[#0b1020] text-white">
+                            {n} Visits
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="rounded-2xl bg-yellow-400/[0.06] border border-yellow-400/25 p-3 space-y-1.5">

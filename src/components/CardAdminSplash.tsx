@@ -13,7 +13,7 @@ interface CardAdminSplashProps {
 
 export default function CardAdminSplash({
   word1 = "Social",
-  word2 = "Medical",
+  word2 = "Media",
   word3 = "TablePe",
   subtitle,
   onDone,
